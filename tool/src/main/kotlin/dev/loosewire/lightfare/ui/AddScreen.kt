@@ -421,11 +421,15 @@ class AddScreen(
     private val remoteSearch: RemoteFoodSearch? = FatSecretConfig(
         clientId = BuildConfig.FATSECRET_CLIENT_ID,
         clientSecret = BuildConfig.FATSECRET_CLIENT_SECRET,
+        proxyUrl = BuildConfig.LIGHTFARE_API_URL,
+        direct = BuildConfig.FATSECRET_DIRECT,
     ).takeIf { it.configured }?.let { config ->
         RemoteFoodSearch(
             bundled = foods,
             cache = RemoteFoodCache(database.remoteFoodDao(), database.remoteBarcodeDao()),
             client = FatSecretClient(config),
+            // One source of truth: the stored setting, read at the moment of the call.
+            enabled = { diary.settings().fatSecretEnabled },
         )
     }
 

@@ -13,12 +13,23 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Base64
 
-/** Client-credentials pair. Both halves must be present for the network path to turn on. */
+/**
+ * How this build reaches Fat Secret. A distributed build is [direct] = false and asks the proxy
+ * in `api/` by URL carrying no credentials at all; the owner's own build is [direct] = true and
+ * holds the client-credentials pair. [configured] is true when the chosen path can answer.
+ */
 data class FatSecretConfig(
-    val clientId: String,
-    val clientSecret: String,
+    val clientId: String = "",
+    val clientSecret: String = "",
+    val proxyUrl: String = "",
+    val direct: Boolean = true,
 ) {
-    val configured: Boolean get() = clientId.isNotBlank() && clientSecret.isNotBlank()
+    val configured: Boolean
+        get() = if (direct) {
+            clientId.isNotBlank() && clientSecret.isNotBlank()
+        } else {
+            proxyUrl.isNotBlank()
+        }
 }
 
 data class HttpRequest(
@@ -72,39 +83,59 @@ sealed interface RemoteResult<out T> {
 }
 
 /**
- * Fat Secret Platform client, ported from HealthForge's working implementation: a
- * client-credentials token in the `premier barcode` scope, `/rest/foods/search/v3`,
- * `/rest/food/v3` and `/rest/food/barcode/find-by-id/v3`. A token is minted once and cached until
- * five minutes before expiry; a 401 (or error 13) re-mints it exactly once. No other retries.
+ * The network seam [RemoteFoodSearch] holds, so a test can prove it is never called when the
+ * owner has the setting off.
+ */
+interface FoodProvider {
+    val configured: Boolean
+    suspend fun search(expression: String): RemoteResult<List<RemoteFood>>
+    suspend fun detail(foodId: String): RemoteResult<RemoteFood>
+    suspend fun barcode(code: String): RemoteResult<RemoteFood?>
+}
+
+/**
+ * Fat Secret Platform client, ported from HealthForge's working implementation. In direct mode it
+ * mints a client-credentials token in the `premier barcode` scope and calls the upstream REST
+ * paths; a token is minted once and cached until five minutes before expiry, and a 401
+ * (or error 13) re-mints it exactly once. No other retries. In proxy mode it calls the `api/`
+ * Worker's `/v1/...` paths and mints nothing: the credentials are Worker secrets.
  */
 class FatSecretClient(
     private val config: FatSecretConfig,
     private val transport: HttpTransport = UrlConnectionTransport(),
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : FoodProvider {
     private var token: Token? = null
 
-    val configured: Boolean get() = config.configured
+    override val configured: Boolean get() = config.configured
 
-    suspend fun search(expression: String): RemoteResult<List<RemoteFood>> {
-        val call = authorized(
-            endpoint(
-                SEARCH_PATH,
-                mapOf(
-                    "search_expression" to expression,
-                    "max_results" to MAX_RESULTS.toString(),
-                    "format" to "json",
+    override suspend fun search(expression: String): RemoteResult<List<RemoteFood>> {
+        val call = if (config.direct) {
+            authorized(
+                endpoint(
+                    SEARCH_PATH,
+                    mapOf(
+                        "search_expression" to expression,
+                        "max_results" to MAX_RESULTS.toString(),
+                        "format" to "json",
+                    ),
                 ),
-            ),
-        )
+            )
+        } else {
+            proxy(SEARCH_PROXY + "?q=" + encode(expression))
+        }
         if (call is Call.Failure) return call.asFailed()
         val parsed = parseSearch((call as Call.Success).json)
             ?: return RemoteResult.Failed(RemoteFailure.ERROR, "unrecognized Fat Secret search response")
         return RemoteResult.Ok(parsed)
     }
 
-    suspend fun detail(foodId: String): RemoteResult<RemoteFood> {
-        val call = authorized(endpoint(FOOD_PATH, mapOf("food_id" to foodId, "format" to "json")))
+    override suspend fun detail(foodId: String): RemoteResult<RemoteFood> {
+        val call = if (config.direct) {
+            authorized(endpoint(FOOD_PATH, mapOf("food_id" to foodId, "format" to "json")))
+        } else {
+            proxy(FOOD_PROXY + encode(foodId))
+        }
         if (call is Call.Failure) return call.asFailed()
         val food = parseFood((call as Call.Success).json)
             ?: return RemoteResult.Failed(RemoteFailure.ERROR, "no usable serving for Fat Secret food $foodId")
@@ -112,15 +143,19 @@ class FatSecretClient(
     }
 
     /** Not found is an answer (null); a Basic key's missing scope is [RemoteFailure.SCAN_UNSUPPORTED]. */
-    suspend fun barcode(code: String): RemoteResult<RemoteFood?> {
+    override suspend fun barcode(code: String): RemoteResult<RemoteFood?> {
         val gtin = toGtin13(code)
             ?: return RemoteResult.Failed(RemoteFailure.ERROR, "not a barcode: $code")
-        val call = authorized(
-            endpoint(
-                BARCODE_PATH,
-                mapOf("barcode" to gtin, "region" to "US", "format" to "json"),
-            ),
-        )
+        val call = if (config.direct) {
+            authorized(
+                endpoint(
+                    BARCODE_PATH,
+                    mapOf("barcode" to gtin, "region" to "US", "format" to "json"),
+                ),
+            )
+        } else {
+            proxy(BARCODE_PROXY + encode(gtin))
+        }
         if (call is Call.Failure) {
             if (call.isNotFound()) return RemoteResult.Ok(null)
             return call.asFailed()
@@ -128,6 +163,20 @@ class FatSecretClient(
         val food = parseFood((call as Call.Success).json)
             ?: return RemoteResult.Ok(null)
         return RemoteResult.Ok(food)
+    }
+
+    /** One proxy request: no token, and the Worker's JSON error reason is the notice to draw. */
+    private fun proxy(pathAndQuery: String): Call {
+        val base = config.proxyUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Call.Failure(RemoteFailure.NOT_CONFIGURED, "no proxy url")
+        return httpJson(
+            HttpRequest(
+                method = "GET",
+                url = base + pathAndQuery,
+                headers = mapOf("Accept" to "application/json"),
+            ),
+            proxy = true,
+        )
     }
 
     private suspend fun authorized(url: String): Call {
@@ -190,7 +239,7 @@ class FatSecretClient(
         return TokenResult.Ok(access)
     }
 
-    private fun httpJson(request: HttpRequest): Call {
+    private fun httpJson(request: HttpRequest, proxy: Boolean = false): Call {
         val response = try {
             transport.execute(request)
         } catch (error: IOException) {
@@ -210,14 +259,16 @@ class FatSecretClient(
                 response.status,
             )
         apiError(json)?.let { error ->
-            return Call.Failure(failureFor(error.code), error.message, response.status, error.code)
+            val failure = if (proxy) proxyFailure(error.code) else failureFor(error.code)
+            return Call.Failure(failure, error.message, response.status, error.code)
         }
         if (!response.ok) {
             return Call.Failure(
-                if (response.status == 401 || response.status == 403) {
-                    RemoteFailure.SIGN_IN_FAILED
-                } else {
-                    RemoteFailure.ERROR
+                when {
+                    response.status == 429 -> RemoteFailure.NETWORK_UNAVAILABLE
+                    response.status == 401 || response.status == 403 -> RemoteFailure.SIGN_IN_FAILED
+                    proxy && response.status == 404 -> RemoteFailure.NOT_FOUND
+                    else -> RemoteFailure.ERROR
                 },
                 "HTTP ${response.status}",
                 response.status,
@@ -240,6 +291,14 @@ class FatSecretClient(
         else -> RemoteFailure.ERROR
     }
 
+    /** The Worker's own reasons, mapped onto the notices the app already draws. */
+    private fun proxyFailure(reason: String): RemoteFailure = when (reason) {
+        "rate_limited" -> RemoteFailure.NETWORK_UNAVAILABLE
+        "not_configured" -> RemoteFailure.SIGN_IN_FAILED
+        "unknown_barcode", "not_found" -> RemoteFailure.NOT_FOUND
+        else -> RemoteFailure.ERROR
+    }
+
     private fun apiError(json: JsonElement): ApiError? {
         val obj = json as? JsonObject ?: return null
         return when (val error = obj["error"]) {
@@ -247,7 +306,7 @@ class FatSecretClient(
                 code = error["code"].textOrNull() ?: "",
                 message = error["message"].textOrNull() ?: "",
             )
-            is JsonPrimitive -> ApiError("", error.contentOrNull ?: "")
+            is JsonPrimitive -> ApiError(error.contentOrNull ?: "", "")
             else -> null
         }
     }
@@ -293,6 +352,9 @@ class FatSecretClient(
         const val SEARCH_PATH = "/rest/foods/search/v3"
         const val FOOD_PATH = "/rest/food/v3"
         const val BARCODE_PATH = "/rest/food/barcode/find-by-id/v3"
+        const val SEARCH_PROXY = "/v1/search"
+        const val FOOD_PROXY = "/v1/food/"
+        const val BARCODE_PROXY = "/v1/barcode/"
         const val TOKEN_SCOPE = "premier barcode"
         const val MAX_RESULTS = 8
         const val TOKEN_MARGIN_MS = 5 * 60_000L
