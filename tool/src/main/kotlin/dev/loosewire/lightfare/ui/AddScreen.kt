@@ -501,6 +501,7 @@ class AddScreen(
                                 { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
                             ) { viewModel.refreshWeight() }
                         },
+                        showHeading = false,
                     )
 
                     selected == null -> SearchPanel(
@@ -579,6 +580,11 @@ private fun MealPickerPanel(
     onWeight: () -> Unit,
     /** Quick add carries today's weigh-in; the library's meal step only chooses a meal. */
     showWeight: Boolean = true,
+    /**
+     * Quick add's top bar already reads `ADD TO`, so the body must not draw the same title again.
+     * The library's meal step keeps it: its top bar is `LIBRARY`, so `ADD TO` names the step.
+     */
+    showHeading: Boolean = true,
 ) {
     val rows = if (showWeight) QuickAdd.rows else Meals.ALL.map { QuickAddRow.Meal(it) }
     Column(
@@ -587,8 +593,10 @@ private fun MealPickerPanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        Kicker("ADD TO")
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        if (showHeading) {
+            Kicker("ADD TO")
+            Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        }
         rows.forEach { row ->
             when (row) {
                 is QuickAddRow.Meal -> MealRow(

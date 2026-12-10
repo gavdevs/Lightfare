@@ -314,43 +314,46 @@ private fun DayNav(
     onNext: () -> Unit,
     onToday: () -> Unit,
 ) {
-    Row(
+    // Three zones: back anchored at the left, the day-and-arrows group centred on the content
+    // width, and nothing between them. The chevrons belong to the day text, not the row edges.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The diary draws no title band: back sits on the day bar, level with the chevrons.
-        BackControl(onBack = onBack, modifier = Modifier.padding(end = 1f.gridUnitsAsDp()))
-        LightText(
-            text = "‹",
-            variant = LightTextVariant.Heading,
-            modifier = Modifier
-                .lightClickable(onClick = onPrevious)
-                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+        BackControl(
+            onBack = onBack,
+            modifier = Modifier.align(Alignment.CenterStart),
         )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .lightClickable(onClick = onToday),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            LightText(
+                text = "‹",
+                variant = LightTextVariant.Heading,
+                modifier = Modifier
+                    .lightClickable(onClick = onPrevious)
+                    .padding(horizontal = 0.5f.gridUnitsAsDp()),
+            )
             Kicker(
                 DiaryAccordion.kicker(
                     dayKicker = DayKey.kicker(state.date, state.today),
                     showingToday = state.date == state.today,
                     currentMeal = Meals.forClock(),
                 ),
-                modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
+                modifier = Modifier
+                    .lightClickable(onClick = onToday)
+                    .padding(horizontal = 0.5f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),
+            )
+            LightText(
+                text = "›",
+                variant = LightTextVariant.Heading,
+                modifier = Modifier
+                    .lightClickable(onClick = onNext)
+                    .padding(horizontal = 0.5f.gridUnitsAsDp()),
             )
         }
-        LightText(
-            text = "›",
-            variant = LightTextVariant.Heading,
-            modifier = Modifier
-                .lightClickable(onClick = onNext)
-                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-        )
     }
 }
 
