@@ -7,15 +7,26 @@ there is no exit affordance and no gesture fallback. The fix is chrome, not a ge
 panel keeps the same three-slot footer, and the left slot always means "leave this panel".
 
 ```
-[ HOME | FAST ]        [ ⊕ ]        [ DIARY ]
+[ BACK | HOME ]        [ ⊕ ]        [ DIARY ]
 ```
 
-- Home: `FAST` · `⊕` · `DIARY`
-- Diary, Meal, Add, Settings, Fast, Weight, Copy, Entry edit: `HOME` · `⊕` · `DIARY`
+- Home: `HOME` (idle) · `⊕` · `DIARY`
+- Diary, Meal, Add, Settings, Fast, Weight, Copy, Entry edit: `BACK` · `⊕` · `DIARY`
+- **One back position for the whole app.** The left footer slot is the only back control; a
+  panel may not add a second `BACK` at a different height or corner. Settings' `CLEAR DATA`,
+  `EXPORT JSON` and `COPY` become rows inside the panel, not footer slots.
 - The centre `⊕` is a 3-unit circle with a 1-unit plus, sitting on the footer baseline; it is
   the only filled shape on the screen.
-- Panels keep their own inside-panel actions (`BACK`, `SAVE`, `COPY`) above the footer; the
-  footer never replaces a panel's primary action, it guarantees an exit.
+- **The whole chrome is icon-only.** Footer slots are glyphs (fast, plus, diary), the header's
+  settings is a gear; no words in either. Text labels were eating the panel: the current
+  `FAST` / `DIARY` words are 24 dp+ and spend a fifth of the screen on nothing.
+- Footer height ≤ 4 grid units, header ≤ 3. Glyphs are 2 units, optically centred, single
+  stroke weight, from `LightIcons` (`FAST`, `LIST`, `BACK`, `SETTINGS`) plus local glyphs for
+  home and the circle-plus.
+- Every icon carries a content description (`Back`, `Home`, `Add food`, `Diary`, `Fasting`,
+  `Settings`) so the UI tests can find controls without pixels.
+- The footer is fixed height and never scrolls with panel content, so it cannot be scrolled
+  out of reach (the current Diary has no exit precisely because its action row scrolls).
 
 ## Quick add
 

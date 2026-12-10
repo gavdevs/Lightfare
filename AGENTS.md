@@ -11,8 +11,13 @@ stays free of Android imports.
 
 ## Non-negotiables
 
-- **No network in v1.** Food data ships in the APK. No accounts, no keys, no proxy, no analytics.
-  `INTERNET` is requested only for a future opt-in lookup; nothing may call it in v1.
+- **Network only for food lookup (owner decision 2026-12-10).** The single permitted network path is
+  Fat Secret: search, food detail and barcode, over `INTERNET`, using credentials injected at build
+  time from a file outside the repo. Every fetched food is cached locally before it can be logged, so
+  the app never needs the network to *read* a diary. No accounts, no analytics, no telemetry, no other
+  host. Every failure (offline, rejected key, unauthorised network) degrades to the bundled catalogue
+  with a visible, specific notice — never a dead screen, never a silent empty result. A build without
+  credentials ships bundled-only. This rule supersedes the earlier "no network in v1".
 - **Canonical units in storage.** Grams and millilitres only. Every display unit (oz, lb, fl oz,
   cup, serving) is a conversion at render time through `domain/Units.kt`. No stored value is ever
   imperial.
@@ -21,8 +26,10 @@ stays free of Android imports.
 - **Deterministic maths.** Targets, conversions, macro splits, fasting windows and net carbs are pure
   functions in `domain/`, covered by JVM unit tests. No `Float`, no locale-dependent formatting in
   the maths; rounding happens once, at display.
-- **Square corners, no chrome.** Black field, white/grey type, hairlines, wheel-first lists. No
-  Material3 components, no cards, no rounded corners, no icons where a word will do.
+- **Square corners, minimal chrome.** Black field, white/grey type, hairlines, wheel-first lists. No
+  Material3 components, no cards, no rounded corners. Icons are permitted — and preferred — for
+  navigation and section anchors where a glyph reads faster than a word (owner decision 2026-12-10);
+  body copy and row labels stay textual.
 
 ## SDK constraints that shape the code (verified against v0.4.2)
 
