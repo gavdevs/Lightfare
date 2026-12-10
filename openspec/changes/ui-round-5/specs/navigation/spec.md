@@ -88,3 +88,39 @@ tappable and opens today's diary.
 - **WHEN** the day-and-energy block on home is tapped
 - **THEN** the diary opens on today
 - **AND** the footer still shows the five slots
+
+### Requirement: The footer's glyphs are SDK icons
+
+Every footer slot SHALL use a glyph from the SDK's own icon set, so the five share one stroke mass and one
+optical size: `ALARM` for fasting, `ADD` for quick add, `SEARCH` for library, `SETTINGS` for settings. The
+library slot SHALL be a magnifier, not a list glyph.
+
+#### Scenario: reading the bar
+
+- **WHEN** the footer is drawn
+- **THEN** the library slot is a magnifier and the fasting slot an alarm
+- **AND** no slot uses a list glyph, which reads as the diary
+
+### Requirement: The home slot matches the SDK's weight
+
+The SDK ships no home glyph, so the home slot SHALL be drawn to the SDK's weight: a house whose stroke mass
+equals the SDK drawables' (1.9 units in a 30.4-unit viewport) and whose ink height matches the other four
+within one pixel. A hairline house beside four SDK glyphs is a defect.
+
+#### Scenario: judging the five together
+
+- **WHEN** the footer is drawn
+- **THEN** all five glyphs have the same optical height, within one pixel, measured from their ink boxes
+- **AND** the home glyph's stroke mass matches the SDK glyphs'
+
+### Requirement: The library's field is full width and its barcode row stands clear
+
+The library's search field SHALL span the content width, gutter to gutter. The barcode action SHALL sit on
+its own row below the field, separated by at least one grid unit, and SHALL NOT be drawn inline against
+the field's edge.
+
+#### Scenario: opening the library
+
+- **WHEN** the library panel opens
+- **THEN** the search field spans the full content width
+- **AND** the barcode row sits at least one grid unit below it, on its own row
