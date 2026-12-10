@@ -49,7 +49,9 @@ import dev.loosewire.lightfare.data.remote.FatSecretConfig
 import dev.loosewire.lightfare.data.remote.FoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteFoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteResult
+import dev.loosewire.lightfare.domain.DayLedger
 import dev.loosewire.lightfare.domain.FoodSource
+import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.RemoteFailure
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
@@ -79,8 +81,12 @@ data class AddState(
     val savedId: Long? = null,
     val error: String? = null,
 ) {
+    /** The amount under consideration; it is a draft and never part of the day's totals. */
+    val pending: NutrientAmounts?
+        get() = selected?.per100g?.forGrams(grams)
+
     val kcal: Double?
-        get() = selected?.per100g?.forGrams(grams)?.energyKcal
+        get() = pending?.let { DayLedger(pending = it).preview.energyKcal }
 
     /** The chosen named serving, or the food's single default when the provider sent none. */
     fun servingOf(choice: FoodChoice): FoodServing =
@@ -348,6 +354,12 @@ class AddViewModel(
                     _state.update { it.copy(error = error.message ?: "Could not save the entry") }
                 }
         }
+    }
+
+    /** Leaving or cancelling the add flow discards the draft; nothing was ever committed. */
+    override fun onCleared() {
+        _state.value = AddState(remoteConfigured = _state.value.remoteConfigured)
+        super.onCleared()
     }
 
     private data class BarcodeLookup(val choice: FoodChoice?, val failure: RemoteFailure?)
