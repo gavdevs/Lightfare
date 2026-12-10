@@ -32,6 +32,25 @@ empty at root.
 - **THEN** the left slot is the back control
 - **AND** pressing it pops one level
 
+### Requirement: The footer's slots follow the panel
+
+The footer SHALL carry the controls the current panel needs, and SHALL NOT duplicate a control that the
+panel already draws. On the home panel the slots are the fasting page, quick add and the diary. On the food
+detail panel the slots are **delete** and **save**, and the panel SHALL NOT draw its own delete/save row.
+
+#### Scenario: food detail
+
+- **WHEN** a logged food's detail panel is open
+- **THEN** the footer's left slot is delete and the right slot is save
+- **AND** no separate delete/save row is drawn inside the panel
+- **AND** the same actions keep their confirm and validation behaviour
+
+#### Scenario: home
+
+- **WHEN** the home panel is open
+- **THEN** the footer carries the fasting page, quick add and diary controls
+- **AND** no delete or save control is present
+
 ### Requirement: The diary's day bar is the first row
 
 The diary SHALL draw the day bar — previous day, the day, next day — as its first row. No title band, no
