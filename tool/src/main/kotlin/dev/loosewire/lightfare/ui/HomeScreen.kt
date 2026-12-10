@@ -3,7 +3,6 @@ package dev.loosewire.lightfare.ui
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,7 +41,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
@@ -58,15 +55,12 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
-import dev.loosewire.lightfare.data.FastAlerts
-import dev.loosewire.lightfare.data.LightFastAlertSink
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayLedger
 import dev.loosewire.lightfare.domain.DayTotals
-import dev.loosewire.lightfare.domain.Fasting
 import dev.loosewire.lightfare.domain.Gauge
 import dev.loosewire.lightfare.domain.GaugeReading
 import dev.loosewire.lightfare.domain.HomeSection
@@ -102,9 +96,6 @@ data class HomeState(
     val waterGoalMl: Double = 2500.0,
     val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
-    val activeFastStart: Long? = null,
-    val fastingEnabled: Boolean = false,
-    val fastPresetHours: Int = 16,
     val weekKcal: Map<String, Double?> = emptyMap(),
     val hasEntries: Boolean = false,
     val error: String? = null,
@@ -181,27 +172,9 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
         }
     }
 
-    fun toggleFast() {
-        val current = _state.value
-        if (!current.fastingEnabled) return
-        viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    if (current.activeFastStart != null) {
-                        repository.stopFast()
-                    } else {
-                        repository.startFast(current.fastPresetHours)
-                    }
-                }
-            }
-            refresh()
-        }
-    }
-
     private suspend fun load(): HomeState {
         val settings = repository.settings()
         val today = repository.today()
-        val active = repository.activeFastEntity()
         val dayEntries = repository.entries(today)
         val ledger = DayLedger(dayEntries.map { it.amounts() })
         return HomeState(
@@ -213,9 +186,6 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             waterGoalMl = settings.waterGoalMl,
             waterContainerMl = settings.waterContainerMl,
             unitSystem = settings.unitSystem(),
-            activeFastStart = active?.takeIf { it.endMillis == null }?.startMillis,
-            fastingEnabled = settings.fastingEnabled,
-            fastPresetHours = active?.presetHours ?: settings.fastingPresetHours,
             weekKcal = repository.kcalByDay(Sparkline.datesEnding(today)),
             hasEntries = ledger.hasEntries,
         )
@@ -226,10 +196,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
 class HomeScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, HomeViewModel>(sealedActivity) {
 
-    private val repository = DiaryRepository(
-        Databases.user(lightContext),
-        alerts = FastAlerts(LightFastAlertSink(lightContext.notifications)),
-    )
+    private val repository = DiaryRepository(Databases.user(lightContext))
 
     override val viewModelClass: Class<HomeViewModel>
         get() = HomeViewModel::class.java
@@ -268,8 +235,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                         state = state,
                         onWaterJump = viewModel::jumpWater,
                         onWaterCustom = ::openWaterCustom,
-                        onFast = viewModel::toggleFast,
-                        onFastWindow = ::openFastWindow,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -332,13 +297,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
         ) { viewModel.refresh() }
     }
 
-    /** The window picker: presets, a custom length, and the alarm the fast ends with. */
-    private fun openFastWindow() {
-        navigateTo(
-            { FastScreen(it, PanelHistory.ROOT.push(Panel.FAST)) },
-        ) { viewModel.refresh() }
-    }
-
     @Composable
     private fun LoadingPane(modifier: Modifier = Modifier) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -352,8 +310,6 @@ private fun HomePanel(
     state: HomeState,
     onWaterJump: (Int) -> Unit,
     onWaterCustom: () -> Unit,
-    onFast: () -> Unit,
-    onFastWindow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val targets = state.targets
@@ -370,7 +326,7 @@ private fun HomePanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         scrollBarPosition = LightScrollBarPosition.None,
     ) {
-        HomeSection.order(state.fastingEnabled).forEachIndexed { index, section ->
+        HomeSection.ORDER.forEachIndexed { index, section ->
             if (index > 0) SectionDivider()
             when (section) {
                 HomeSection.REMAINING -> RemainingSection(
@@ -389,13 +345,6 @@ private fun HomePanel(
                     unitSystem = state.unitSystem,
                     onJump = onWaterJump,
                     onCustom = onWaterCustom,
-                )
-
-                HomeSection.FASTING -> FastingSection(
-                    start = state.activeFastStart,
-                    presetHours = state.fastPresetHours,
-                    onFast = onFast,
-                    onWindow = onFastWindow,
                 )
 
                 HomeSection.MICRONUTRIENTS -> MicronutrientsSection(
@@ -491,22 +440,14 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
         // Stacked, one macro a line. Three pairs across the width only fitted by shrinking the
         // type to Superfine, and each macro's amount is the number people actually read.
         MacroLine(MacroShade.PROTEIN, "PROTEIN", totals.proteinG, targets?.proteinG)
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         MacroLine(MacroShade.CARBOHYDRATE, "CARBS", totals.carbohydrateG, targets?.carbohydrateG)
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         MacroLine(MacroShade.FAT, "FAT", totals.fatG, targets?.fatG)
-        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+        // Two grid units keep each boundary from reading as one block: row, energy bar, net carbs.
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         MacroEnergyBar(shares)
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-        // The percentages answer "where did my macro energy come from", not "how much of the day
-        // did I eat": say so, or the bar is three numbers with no referent.
-        LightText(
-            text = "SHARE OF MACRO ENERGY",
-            variant = LightTextVariant.Detail,
-            lighten = true,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -626,7 +567,7 @@ private fun WaterSection(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(0.45f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         // A row of identical glasses says nothing about what it counts. Name the container, the
         // count and both gestures under it; a number over a goal stays the headline.
         Row(
@@ -723,125 +664,12 @@ private fun DrawScope.drawGlass(fill: Float, content: Color, secondary: Color) {
 }
 
 @Composable
-private fun FastingSection(
-    start: Long?,
-    presetHours: Int,
-    onFast: () -> Unit,
-    onWindow: () -> Unit,
-) {
-    if (start == null) {
-        FastingIdle(presetHours = presetHours, onFast = onFast, onWindow = onWindow)
-    } else {
-        FastingActive(start = start, presetHours = presetHours, onFast = onFast, onWindow = onWindow)
-    }
-}
-
-/**
- * The fast is a button, not a caption: a two-unit row carrying the alarm it will set, the window
- * it runs, and the word START. The window keeps its own action so changing it never starts a fast,
- * and the alarm is why this lives on home at all — it tells you when the window opens.
- */
-@Composable
-private fun FastingIdle(presetHours: Int, onFast: () -> Unit, onWindow: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(
-            label = "FASTING",
-            trailing = {
-                LightText(
-                    text = "CHANGE WINDOW",
-                    variant = LightTextVariant.Detail,
-                    modifier = Modifier
-                        .lightClickable(onClick = onWindow)
-                        .padding(start = 0.5f.gridUnitsAsDp()),
-                )
-            },
-        )
-        Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 2.5f.gridUnitsAsDp())
-                .border(1.dp, LightThemeTokens.colors.contentSecondary)
-                .lightClickable(onClick = onFast)
-                .padding(horizontal = 0.5f.gridUnitsAsDp())
-                .semantics {
-                    contentDescription = "Start a ${windowLabel(presetHours)} fast, with the alarm at the end"
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LightIcon(icon = LightIcons.ALARM, size = 1f)
-            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightText(
-                text = "START ${windowLabel(presetHours)} FAST",
-                variant = LightTextVariant.Button,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun FastingActive(start: Long, presetHours: Int, onFast: () -> Unit, onWindow: () -> Unit) {
-    val now = rememberNow()
-    val elapsed = Fasting.elapsedMillis(start, null, now)
-    val target = Fasting.targetEndMillis(start, presetHours)
-    val met = Fasting.isTargetMet(start, presetHours, now) == true
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(
-            label = if (met) "FAST COMPLETE" else "FASTING",
-            trailing = {
-                LightText(
-                    text = "CHANGE WINDOW",
-                    variant = LightTextVariant.Detail,
-                    modifier = Modifier
-                        .lightClickable(onClick = onWindow)
-                        .padding(start = 0.5f.gridUnitsAsDp()),
-                )
-            },
-        )
-        Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 2.5f.gridUnitsAsDp())
-                .border(1.dp, LightThemeTokens.colors.contentSecondary)
-                .lightClickable(onClick = onFast)
-                .padding(horizontal = 0.5f.gridUnitsAsDp())
-                .semantics { contentDescription = "End the fast" },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LightIcon(icon = LightIcons.ALARM, size = 1f)
-            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightText(
-                text = Fasting.formatElapsed(elapsed),
-                variant = LightTextVariant.Button,
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightText(
-                text = buildString {
-                    if (presetHours > 0) append("OF ${presetHours}H · ")
-                    if (target != null) append("EATS ${Format.clockTime(target)} · ")
-                    append("TAP TO END")
-                },
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                maxLines = 2,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
 private fun MicronutrientsSection(micros: List<NutrientStatus>, tracked: Int) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(label = "MICRONUTRIENTS · $tracked OF ${Nutrients.microDefinitions.size} TRACKED")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         micros.take(3).forEachIndexed { index, status ->
-            if (index > 0) Spacer(modifier = Modifier.height(0.35f.gridUnitsAsDp()))
+            if (index > 0) Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
             MicronutrientRow(status)
         }
     }
@@ -886,9 +714,9 @@ private fun MicronutrientRow(status: NutrientStatus) {
 private fun WeekSection(points: List<SparkPoint>, goalKcal: Double, today: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(label = "LAST 7 DAYS")
-        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         SparklineChart(points = points, goalKcal = goalKcal, today = today)
-        Spacer(modifier = Modifier.height(0.3f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         Row(modifier = Modifier.fillMaxWidth()) {
             LightText(
                 text = if (goalKcal > 0.0) "GOAL ${Format.integer(goalKcal)}" else "NO GOAL",
@@ -904,7 +732,3 @@ private fun WeekSection(points: List<SparkPoint>, goalKcal: Double, today: Strin
         }
     }
 }
-
-/** "16:8" for the preset hour count; anything outside a day has no fixed window. */
-private fun windowLabel(hours: Int): String =
-    if (hours in 1 until 24) "$hours:${24 - hours}" else "CUSTOM"

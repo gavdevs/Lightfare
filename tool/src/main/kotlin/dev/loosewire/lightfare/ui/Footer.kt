@@ -1,10 +1,17 @@
 package dev.loosewire.lightfare.ui
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightBottomBarItem
 import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+
+/** The approved footer: a three-unit bar with one-and-a-half-unit glyphs. */
+private const val FOOTER_HEIGHT_UNITS = 3f
+private const val FOOTER_GLYPH_UNITS = 1.5f
 
 /** Every panel the user can stand on. Home is the root and is never stacked above another. */
 enum class Panel { HOME, DIARY, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT, WATER }
@@ -44,6 +51,7 @@ fun Footer(
     onDiary: () -> Unit,
 ) {
     LightBottomBar(
+        modifier = Modifier.height(FOOTER_HEIGHT_UNITS.gridUnitsAsDp()),
         items = listOf<LightBottomBarItem?>(
             if (history.atRoot) {
                 null
@@ -52,6 +60,7 @@ fun Footer(
                     icon = LightIcons.BACK,
                     onClick = onBack,
                     contentDescription = history.exitDescription(),
+                    sizeUnits = FOOTER_GLYPH_UNITS,
                 )
             },
             onAdd?.let { add ->
@@ -59,12 +68,14 @@ fun Footer(
                     icon = LightIcons.ADD,
                     onClick = add,
                     contentDescription = "Add food",
+                    sizeUnits = FOOTER_GLYPH_UNITS,
                 )
             },
             LightBarButton.LightIcon(
                 icon = LightIcons.LIST,
                 onClick = onDiary,
                 contentDescription = "Diary",
+                sizeUnits = FOOTER_GLYPH_UNITS,
             ),
         ),
     )
