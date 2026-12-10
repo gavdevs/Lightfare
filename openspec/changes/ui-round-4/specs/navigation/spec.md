@@ -1,0 +1,44 @@
+# navigation specification (delta, ui-round-4)
+
+## ADDED Requirements
+
+### Requirement: The settings glyph matches the icon family's size
+
+The gear in a panel's top bar SHALL be drawn in the same glyph box as the footer's controls. It SHALL NOT
+be larger than them, and it SHALL sit inside the bar's insets rather than against the frame.
+
+#### Scenario: home top bar
+
+- **WHEN** the home panel draws its top bar
+- **THEN** the gear's box equals the footer glyph box
+- **AND** the gear does not touch the screen edge
+- **AND** the title and the gear share one baseline
+
+### Requirement: The footer's left slot opens the fasting page at root
+
+At the root panel the footer's left slot SHALL show the alarm glyph and SHALL open the fasting page. On
+any panel above root the slot SHALL show the back control and pop one level. The slot SHALL never be
+empty at root.
+
+#### Scenario: root
+
+- **WHEN** the home panel is showing
+- **THEN** the left slot is the alarm glyph, described as the fasting page
+- **AND** pressing it opens the fasting page
+
+#### Scenario: sub-panel
+
+- **WHEN** any panel above home is showing
+- **THEN** the left slot is the back control
+- **AND** pressing it pops one level
+
+### Requirement: The diary's day bar is the first row
+
+The diary SHALL draw the day bar — previous day, the day, next day — as its first row. No title band, no
+reserved top-bar height and no empty strip SHALL sit above it.
+
+#### Scenario: opening the diary
+
+- **WHEN** the diary panel opens
+- **THEN** the day bar is the topmost element under the top inset
+- **AND** the gap between it and the first meal row is one section gap
