@@ -58,13 +58,13 @@ stays free of Android imports.
 
 ```bash
 export PATH="/usr/sbin:/usr/bin:$PATH"
-./gradlew -PlightSdk.path=. :tool:testDebugUnitTest     # JVM domain tests
-./gradlew -PlightSdk.path=. :tool:assembleDebug         # APK
-./gradlew -PlightSdk.path=. :tool:lightSdkValidateDependencies
-openspec validate add-lightfare-mvp --strict
-scripts/check-square-corners.sh                          # if present
+export ANDROID_HOME=$HOME/.local/share/light-tern-toolchain/android-sdk
+export JAVA_HOME=$HOME/.local/opt/temurin21
+./gradlew :tool:testDebugUnitTest      # JVM domain tests
+./gradlew :tool:assembleDebug          # APK
+./gradlew :tool:lightSdkValidateDependencies
+npx -y @fission-ai/openspec@latest validate add-lightfare-mvp --strict
 ```
 
-`lightSdk.path=.` matters: the root has no `gradle.properties` `sdkVersion` hack, the SDK is in-tree.
-If a gate needs the Android SDK, export `ANDROID_HOME=$HOME/.local/share/light-tern-toolchain/android-sdk`
-and `JAVA_HOME=$HOME/.local/opt/temurin21`.
+The SDK is in-tree and included by `settings.gradle.kts` directly — there is no `lightSdk.path`
+property to pass (that pattern belongs to the separate-checkout repos). See `docs/BUILD.md`.
