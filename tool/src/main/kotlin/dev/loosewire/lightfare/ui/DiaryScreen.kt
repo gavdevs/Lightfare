@@ -15,14 +15,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
@@ -37,10 +35,8 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
-import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
-import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +51,7 @@ data class DiaryState(
     val today: String,
     val entries: List<EntryEntity> = emptyList(),
     val skipped: Set<String> = emptySet(),
+    val openMeals: Set<String> = emptySet(),
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
@@ -88,7 +85,15 @@ class DiaryViewModel(
 
     fun show(date: String) {
         if (date > _state.value.today) return
-        _state.update { it.copy(date = date, loaded = false) }
+        _state.update {
+            it.copy(
+                date = date,
+                loaded = false,
+                // Open meals belong to the day they were opened on; carrying them to another
+                // date would expand a meal the user never chose there.
+                openMeals = if (it.date == date) it.openMeals else emptySet(),
+            )
+        }
         refresh()
     }
 
@@ -98,6 +103,13 @@ class DiaryViewModel(
 
     fun showToday() {
         show(_state.value.today)
+    }
+
+    /** Routes a row hit; returns true when the screen should open the add flow. */
+    fun rowHit(hit: MealRowHit): Boolean {
+        val response = DiaryAccordion.hit(_state.value.openMeals, hit)
+        _state.update { it.copy(openMeals = response.openMeals) }
+        return response.opensAdd
     }
 
     /** Skipping is a label on the meal; entries and day totals are never touched. */
@@ -202,12 +214,28 @@ class DiaryScreen(
                                 meal = meal,
                                 entries = state.entries.filter { it.meal == meal },
                                 unitSystem = state.unitSystem,
+                                open = meal in state.openMeals,
                                 editable = state.date == state.today,
                                 skipped = meal in state.skipped,
-                                onOpen = {
-                                    navigateTo({ MealScreen(it, state.date, meal, depth + 1) })
+                                onToggle = { viewModel.rowHit(MealRowHit.Toggle(meal)) },
+                                onAdd = {
+                                    if (viewModel.rowHit(MealRowHit.Add(meal))) {
+                                        navigateTo({ AddScreen(it, state.date, meal, depth + 1) }) {
+                                            viewModel.refresh()
+                                        }
+                                    }
+                                },
+                                onEntry = { entryId ->
+                                    navigateTo({ EntryEditScreen(it, entryId, depth + 1) })
                                 },
                                 onSkip = { viewModel.toggleSkip(meal) },
+                                onCopy = {
+                                    navigateTo(
+                                        { CopyScreen(it, state.today, state.date, depth + 1, meal) },
+                                    ) { count ->
+                                        if (count > 0) viewModel.refresh()
+                                    }
+                                },
                             )
                         }
                         state.error?.let {
@@ -221,21 +249,6 @@ class DiaryScreen(
                         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
                     }
                 }
-
-                LightBottomBar(
-                    items = listOf(
-                        LightBarButton.Text(
-                            text = "COPY",
-                            onClick = {
-                                navigateTo(
-                                    { CopyScreen(it, state.today, state.date, depth + 1) },
-                                ) { count ->
-                                    if (count > 0) viewModel.refresh()
-                                }
-                            },
-                        ),
-                    ),
-                )
 
                 Footer(
                     panel = Panel.DIARY,
@@ -278,7 +291,14 @@ private fun DayNav(
                 .lightClickable(onClick = onToday),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Kicker(DayKey.kicker(state.date, state.today), modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()))
+            Kicker(
+                DiaryAccordion.kicker(
+                    dayKicker = DayKey.kicker(state.date, state.today),
+                    showingToday = state.date == state.today,
+                    currentMeal = Meals.forClock(),
+                ),
+                modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
+            )
         }
         LightText(
             text = "›",
@@ -290,90 +310,115 @@ private fun DayNav(
     }
 }
 
+/**
+ * A collapsed meal row and, when open, its entries inline. The left area toggles; the trailing
+ * plus is its own target, so adding food never opens or closes the accordion.
+ */
 @Composable
 private fun MealSection(
     meal: String,
     entries: List<EntryEntity>,
     unitSystem: Units.UnitSystem,
+    open: Boolean,
     editable: Boolean,
     skipped: Boolean,
-    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    onAdd: () -> Unit,
+    onEntry: (Long) -> Unit,
     onSkip: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     val kcal = entries.sumOf { it.energyKcal ?: 0.0 }
-    val totals = DayTotals.sum(entries.map { it.amounts() })
     Column(modifier = Modifier.fillMaxWidth()) {
+        // Two grid units above every meal row; with the rule below, meals stay far apart.
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .lightClickable(onClick = onOpen)
                 .padding(vertical = 0.5f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlyphIcon(glyph = Glyph.BOWL)
-            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightText(
-                text = Meals.label(meal).uppercase(),
-                variant = LightTextVariant.Fine,
-                modifier = Modifier.weight(1f),
-            )
-            LightText(
-                text = "${entries.size} · ${Format.integer(kcal)} KCAL",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-            )
-            LightText(
-                text = if (skipped) "  UNSKIP" else "  SKIP",
-                variant = LightTextVariant.Detail,
-                modifier = Modifier.lightClickable(onClick = onSkip),
-            )
-            if (editable) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .lightClickable(onClick = onToggle),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlyphIcon(glyph = Glyph.BOWL)
+                Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
                 LightText(
-                    text = "  ADD",
-                    variant = LightTextVariant.Detail,
-                    modifier = Modifier.lightClickable(onClick = onOpen),
+                    text = Meals.label(meal).uppercase(),
+                    variant = LightTextVariant.Fine,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-        }
-
-        if (skipped) {
-            LightText(
-                text = "SKIPPED",
-                variant = LightTextVariant.Detail,
-                modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
-            )
-        } else {
-            MacroEnergyBar(
-                proteinG = totals.proteinG,
-                carbohydrateG = totals.carbohydrateG,
-                fatG = totals.fatG,
-            )
-        }
-
-        if (entries.isEmpty()) {
-            if (!skipped) {
                 LightText(
-                    text = "EMPTY",
+                    text = "${entries.size} · ${Format.integer(kcal)} KCAL",
                     variant = LightTextVariant.Detail,
                     lighten = true,
-                    modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
                 )
             }
-        } else {
-            Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-            entries.forEach { entry ->
-                EntryRow(entry, unitSystem)
+            LightText(
+                text = "+",
+                variant = LightTextVariant.Heading,
+                modifier = Modifier
+                    .lightClickable(onClick = onAdd)
+                    .padding(
+                        start = 1f.gridUnitsAsDp(),
+                        end = 0.5f.gridUnitsAsDp(),
+                        top = 0.25f.gridUnitsAsDp(),
+                        bottom = 0.25f.gridUnitsAsDp(),
+                    ),
+            )
+        }
+
+        if (open) {
+            Hairline()
+            DiaryAccordion.emptyLabel(entries.size, skipped)?.let { label ->
+                LightText(
+                    text = label,
+                    variant = LightTextVariant.Detail,
+                    lighten = true,
+                    modifier = Modifier.padding(vertical = 0.75f.gridUnitsAsDp()),
+                )
             }
-            if (skipped) {
-                Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+            entries.forEach { entry ->
+                EntryRow(
+                    entry = entry,
+                    unitSystem = unitSystem,
+                    onClick = { onEntry(entry.id) },
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 0.75f.gridUnitsAsDp()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LightText(
+                    text = if (skipped) "UNSKIP" else "SKIP",
+                    variant = LightTextVariant.Detail,
+                    modifier = Modifier.lightClickable(onClick = onSkip),
+                )
+                if (!editable && entries.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(1f.gridUnitsAsDp()))
+                    LightText(
+                        text = "COPY TO TODAY",
+                        variant = LightTextVariant.Detail,
+                        modifier = Modifier.lightClickable(onClick = onCopy),
+                    )
+                }
             }
         }
+        Hairline()
     }
-    Hairline()
 }
 
 @Composable
-private fun EntryRow(entry: EntryEntity, unitSystem: Units.UnitSystem) {
+private fun EntryRow(
+    entry: EntryEntity,
+    unitSystem: Units.UnitSystem,
+    onClick: () -> Unit,
+) {
     val shown = Units.displayQuantity(
         quantity = entry.quantity,
         unitLabel = entry.unit,
@@ -383,21 +428,29 @@ private fun EntryRow(entry: EntryEntity, unitSystem: Units.UnitSystem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 0.4f.gridUnitsAsDp()),
+            .lightClickable(onClick = onClick)
+            .padding(vertical = 0.6f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            LightText(entry.name, variant = LightTextVariant.Detail, maxLines = 2)
-            LightText(
-                text = "${Format.quantity(shown.amount)} ${shown.label.uppercase()}",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-            )
-        }
         LightText(
-            text = entry.energyKcal?.let { "${Format.integer(it)} KCAL" } ?: "UNKNOWN",
+            text = entry.name,
             variant = LightTextVariant.Detail,
-            align = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+        LightText(
+            text = "${Format.quantity(shown.amount)} ${shown.label.uppercase()} · " +
+                (entry.energyKcal?.let { "${Format.integer(it)} KCAL" } ?: "UNKNOWN"),
+            variant = LightTextVariant.Detail,
+            lighten = true,
+        )
+        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+        LightText(
+            text = "›",
+            variant = LightTextVariant.Detail,
+            lighten = true,
         )
     }
 }

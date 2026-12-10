@@ -2,9 +2,15 @@
 
 ## 1. Footer chrome
 
-- [x] 1.1 One `Footer` composable: left slot, centre circle-plus, right `DIARY` slot.
-- [x] 1.2 Every panel renders it; left slot is `HOME` off home and `FAST` on home.
-- [x] 1.3 Remove any exit path that assumed a system back gesture.
+- [x] 1.1 One `Footer` composable: left glyph slot, centre circle-plus, right glyph slot.
+- [x] 1.2 Icon-only chrome: fast/list/back/settings glyphs, no words in the footer; header
+      settings becomes the gear; footer ≤ 4 grid units, header ≤ 3.
+- [x] 1.3 Every icon carries a content description (`Back`, `Home`, `Add food`, `Diary`,
+      `Fasting`, `Settings`) for tests and accessibility.
+- [x] 1.4 Every panel renders the footer in a fixed (non-scrolling) position; left slot
+      `BACK`, or `HOME` on home. No panel adds a second back control elsewhere.
+- [ ] 1.5 Remove any exit path that assumed a system back gesture; move `CLEAR DATA`,
+      `EXPORT JSON`, `COPY`, `SAVE` out of the footer into panel rows.
 
 ## 2. Quick add
 

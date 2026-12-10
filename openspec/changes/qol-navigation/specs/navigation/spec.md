@@ -2,7 +2,7 @@
 
 ### Requirement: Every panel has a visible exit
 
-Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer whose left slot leaves the panel: `FAST` on home, `HOME` on every other panel. No screen may depend on a system back button or gesture to be escapable.
+Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer in the same place, and the left slot MUST leave the panel: `BACK` on any panel that sits above home, `HOME` on home itself. No screen may depend on a system back button or gesture to be escapable.
 
 #### Scenario: Leaving the diary
 
@@ -13,7 +13,41 @@ Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show 
 #### Scenario: Footer exists everywhere
 
 - **WHEN** any panel is rendered
-- **THEN** the footer is present with the left slot reading `HOME` unless the panel is home
+- **THEN** the footer is present with the left slot reading `BACK`, or `HOME` when the panel is home
+
+### Requirement: Back lives in one place
+
+The back affordance MUST occupy the same slot, at the same size, on every panel: the footer's left position. Panel-specific actions (`SAVE`, `COPY`, `CLEAR DATA`, `EXPORT`) MUST NOT occupy that slot or move the footer; they belong above the footer or as rows in the panel. A second back control MUST NOT appear anywhere else on screen.
+
+#### Scenario: Same place on every screen
+
+- **WHEN** the user moves between home, diary, add, settings and the weight screen
+- **THEN** the back control is at the identical position and size each time
+
+
+### Requirement: Footer and header are icon-only
+
+The footer and the header MUST use glyphs, not words: settings, fasting and diary each render as one icon with no text label, and the centre action stays a circled plus. Icons MUST come from `LightIcons` where a glyph exists (`BACK`, `FAST`, `LIST`, `SETTINGS`) and from the tool's local one-unit-stroke glyphs otherwise. Footer height MUST NOT exceed four grid units including the centre circle, and the header MUST NOT exceed three.
+
+#### Scenario: No text in the footer
+
+- **WHEN** the footer is rendered on any panel
+- **THEN** it contains icons only, with no word labels
+- **AND** its height is at most four grid units
+
+#### Scenario: Settings is a glyph
+
+- **WHEN** the header is rendered
+- **THEN** settings appears as the gear icon, not the word `SETTINGS`
+
+### Requirement: Icons keep a spoken name
+
+Every icon-only control MUST carry a content description equal to its action (`Back`, `Home`, `Add food`, `Diary`, `Fasting`, `Settings`) so that tests and accessibility can identify it without pixels.
+
+#### Scenario: Described controls
+
+- **WHEN** the footer and header are rendered
+- **THEN** each icon exposes a content description naming its action
 
 ### Requirement: Centre quick-add action
 

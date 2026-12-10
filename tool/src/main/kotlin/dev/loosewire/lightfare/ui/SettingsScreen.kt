@@ -513,7 +513,6 @@ class SettingsScreen(
                     else -> LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "CLEAR DATA", onClick = viewModel::requestClear),
-                            LightBarButton.Text(text = "BACK", onClick = { goBack() }),
                         ),
                     )
                 }

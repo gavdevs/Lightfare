@@ -14,6 +14,8 @@
 
 ## 3. Custom plan
 
+- [ ] 3.0 Goal editor: `LOSE` / `MAINTAIN` / `GAIN` plus a cycled rate (0.5–2.0 lb/wk);
+      sign derived, never typed; `MAINTAIN` hides the rate.
 - [ ] 3.1 `DietPreset.CUSTOM` with three percentages enforced to total 100.
 - [ ] 3.2 Remaining-percent feedback while editing; refuse invalid saves.
 - [ ] 3.3 Macro targets follow the split; kcal maths untouched.
