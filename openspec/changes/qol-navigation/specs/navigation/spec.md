@@ -2,7 +2,7 @@
 
 ### Requirement: Every panel has a visible exit
 
-Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer in the same place, and the left slot MUST leave the panel by performing a back action — returning to the panel the user came from — and MUST read `HOME` only when the user is at the root (home itself). The footer back control MUST NOT be implemented as a jump to a fixed destination such as home; it pops the panel history one step, so two levels deep it returns to the intermediate panel, not to home. No screen may depend on a system back button or gesture to be escapable.
+Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer in the same place, and the left slot MUST perform a back action that returns to the panel the user came from. It MUST read `HOME` only at the root, and MUST NOT be implemented as a jump to a fixed destination. No screen may depend on a system back button or gesture to be escapable.
 
 #### Scenario: Leaving the diary
 
