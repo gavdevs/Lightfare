@@ -355,15 +355,18 @@ private fun FastPanel(
 
         SectionDivider()
 
-        Kicker("HISTORY")
-        Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
-        StatsRows(stats = state.stats)
-
-        SectionDivider()
-
+        // The chart is the fastest read on the page, so it opens the history: at rest its bars
+        // and target line sit fully above the footer, and the streak/average/longest block
+        // follows it.
         SectionHeader(glyph = Glyph.WEEK, label = "LAST 7 DAYS")
         Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
         FastWeekChart(days = state.week, targetHours = state.windowHours)
+
+        SectionDivider()
+
+        Kicker("HISTORY")
+        Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
+        StatsRows(stats = state.stats)
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
     }

@@ -554,12 +554,6 @@ private fun MealPickerPanel(
             }
             Hairline()
         }
-        LightText(
-            text = "PRESELECTED FROM THE CLOCK",
-            variant = LightTextVariant.Detail,
-            lighten = true,
-            modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-        )
     }
 }
 
@@ -605,11 +599,6 @@ private fun MealRow(
         label = Meals.label(meal).uppercase(Locale.US),
         variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
         onClick = onClick,
-        trailing = if (suggested) {
-            { LightText(text = "SUGGESTED", variant = LightTextVariant.Detail, lighten = true) }
-        } else {
-            null
-        },
     )
 }
 
