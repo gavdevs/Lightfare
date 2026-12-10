@@ -16,7 +16,7 @@ import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
 
 /** Every panel the user can stand on; the footer derives its exit glyph from this. */
-enum class Panel { HOME, DIARY, MEAL, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT }
+enum class Panel { HOME, DIARY, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT }
 
 /** Back lives in exactly one place: the footer's left slot, on every panel above home. */
 fun Panel.leftFooterIcon(): LightIconConfiguration =

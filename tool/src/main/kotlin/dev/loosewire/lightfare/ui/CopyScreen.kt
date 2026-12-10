@@ -66,6 +66,7 @@ class CopyViewModel(
     private val repository: DiaryRepository,
     private val targetDate: String,
     private val initialSource: String?,
+    private val initialMeal: String? = null,
 ) : LightViewModel<Int>() {
     private val _state = MutableStateFlow(CopyState(targetDate = targetDate))
     val state: StateFlow<CopyState> = _state.asStateFlow()
@@ -85,11 +86,16 @@ class CopyViewModel(
                 }
             }
             result.onSuccess { (days, source, entries) ->
+                // A copy started from a meal row arrives with that meal already chosen.
+                val pending = initialMeal
+                    ?.takeIf { meal -> entries.any { it.meal == meal } }
+                    ?.let(::CopyScope)
                 _state.update {
                     it.copy(
                         days = days,
                         sourceDate = source,
                         sourceEntries = entries,
+                        pending = pending,
                         loaded = true,
                         error = null,
                     )
@@ -152,6 +158,7 @@ class CopyScreen(
     private val targetDate: String,
     private val initialSource: String?,
     private val depth: Int,
+    private val initialMeal: String? = null,
 ) : LightScreen<Int, CopyViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -160,7 +167,7 @@ class CopyScreen(
         get() = CopyViewModel::class.java
 
     override fun createViewModel(): CopyViewModel =
-        CopyViewModel(repository, targetDate, initialSource)
+        CopyViewModel(repository, targetDate, initialSource, initialMeal)
 
     @Composable
     override fun Content() {
@@ -252,18 +259,14 @@ class CopyScreen(
                     }
                 }
 
-                LightBottomBar(
-                    items = if (pending == null) {
-                        listOf(
-                            LightBarButton.Text(text = "BACK", onClick = { goBack(0) }),
-                        )
-                    } else {
-                        listOf(
+                if (pending != null) {
+                    LightBottomBar(
+                        items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancel),
                             LightBarButton.Text(text = "CONFIRM COPY", onClick = viewModel::confirm),
-                        )
-                    },
-                )
+                        ),
+                    )
+                }
 
                 Footer(
                     panel = Panel.COPY,

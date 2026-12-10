@@ -206,12 +206,10 @@ class FastScreen(
                 LightBottomBar(
                     items = if (state.activeStart != null) {
                         listOf(
-                            LightBarButton.Text(text = "BACK", onClick = { goBack() }),
                             LightBarButton.Text(text = "STOP FAST", onClick = viewModel::stop),
                         )
                     } else {
                         listOf(
-                            LightBarButton.Text(text = "BACK", onClick = { goBack() }),
                             LightBarButton.Text(
                                 text = "START ${presetLabel(state)}",
                                 onClick = viewModel::start,

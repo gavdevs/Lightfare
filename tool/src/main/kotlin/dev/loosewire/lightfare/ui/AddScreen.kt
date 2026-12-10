@@ -137,10 +137,6 @@ class AddViewModel(
         }
     }
 
-    fun clearSelection() {
-        _state.update { it.copy(selected = null, knownBarcode = null) }
-    }
-
     fun changeQuantity(delta: Double) {
         _state.update { current ->
             val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
@@ -305,36 +301,28 @@ class AddScreen(
                     )
                 }
 
-                when {
-                    targetMeal == null -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                        ),
-                    )
-
-                    selected == null -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                            LightBarButton.Text(
-                                text = "BARCODE",
-                                onClick = {
-                                    navigateTo({ BarcodeScreen(it) }) { code ->
-                                        viewModel.onBarcode(code)
-                                    }
-                                },
-                            ),
-                        ),
-                    )
-
-                    else -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                            LightBarButton.Text(text = "BACK", onClick = viewModel::clearSelection),
-                            LightBarButton.Text(
-                                text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
-                                onClick = viewModel::save,
-                            ),
-                        ),
+                // The footer is the only exit; the bar carries this step's action only.
+                if (targetMeal != null) {
+                    LightBottomBar(
+                        items = if (selected == null) {
+                            listOf(
+                                LightBarButton.Text(
+                                    text = "BARCODE",
+                                    onClick = {
+                                        navigateTo({ BarcodeScreen(it) }) { code ->
+                                            viewModel.onBarcode(code)
+                                        }
+                                    },
+                                ),
+                            )
+                        } else {
+                            listOf(
+                                LightBarButton.Text(
+                                    text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
+                                    onClick = viewModel::save,
+                                ),
+                            )
+                        },
                     )
                 }
 
