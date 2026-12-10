@@ -72,8 +72,8 @@ last seven completed fasts, and the longest fast in that window. Each SHALL be a
 The page SHALL draw seven columns, one per calendar day ending today. A fast belongs to the local
 day it completed, so an overnight fast fills the day its eating window opened. A day with no
 recorded fast SHALL draw no bar at all: no baseline, no zero-height bar, and no fill in its column.
-Corners SHALL stay square, and the only text on the chart SHALL be one day initial per column, at
-`Detail`.
+Corners SHALL stay square, and the only text on the chart SHALL be one day initial per column at
+`Detail`, except for the empty-week line below.
 
 #### Scenario: a week with a gap
 
@@ -81,6 +81,30 @@ Corners SHALL stay square, and the only text on the chart SHALL be one day initi
 - **THEN** three bars are drawn
 - **AND** the other four columns are empty
 - **AND** the target hairline still crosses the whole chart
+
+### Requirement: A week without a completed fast says so
+
+When none of the seven days holds a completed fast, the chart SHALL draw no bars and no target
+hairline. It SHALL draw one lightened `Detail` line reading `NO COMPLETED FASTS YET` inside the chart
+area. It SHALL NOT draw a zero bar, a zero-height bar, or a bare dashed baseline with nothing else.
+
+#### Scenario: an empty week
+
+- **WHEN** the last seven days hold no completed fast
+- **THEN** no bar and no target hairline are drawn
+- **AND** `NO COMPLETED FASTS YET` is drawn inside the chart area at `Detail`, lightened
+
+### Requirement: The history heading is never cut by the fold
+
+The `HISTORY` heading and the streak, average and longest rows it titles SHALL be drawn at their full
+height. When the page is taller than the viewport it SHALL scroll without a visible bar, and no
+heading or row SHALL be partially cut by the footer when the page opens.
+
+#### Scenario: opening the fasting page
+
+- **WHEN** the fasting page opens with no completed fasts
+- **THEN** the `HISTORY` heading is drawn whole above the footer
+- **AND** the streak, average and longest rows are reachable by scrolling at full height
 
 ### Requirement: Bars read against the window
 

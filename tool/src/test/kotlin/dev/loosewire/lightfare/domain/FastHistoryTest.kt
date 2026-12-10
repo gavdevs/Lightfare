@@ -5,6 +5,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FastHistoryTest {
     private val zone = ZoneOffset.UTC
@@ -43,6 +44,20 @@ class FastHistoryTest {
         assertEquals(12.0, days[5].hours!!, 1e-9)
         assertEquals(FastBucket.SHORT, days[5].bucket)
         assertEquals(FastBucket.ABSENT, days[6].bucket)
+    }
+
+    @Test
+    fun aWeekWithNoCompletedFastIsEntirelyAbsent() {
+        val days = FastHistory.week(
+            today = "2026-12-10",
+            targetHours = 16,
+            fasts = emptyList(),
+            zone = zone,
+        )
+
+        assertEquals(FastHistory.DAY_COUNT, days.size)
+        assertTrue(days.all { it.hours == null })
+        assertTrue(days.all { it.bucket == FastBucket.ABSENT })
     }
 
     @Test
