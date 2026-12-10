@@ -23,16 +23,34 @@ The agent build SHALL NOT be submitted to the Light Tool Library.
 - **THEN** its manifest declares no permission and no host beyond what Fat Secret needs
 - **AND** no token, key or account is required to use it
 
-### Requirement: The phone calls the API, not MCP
+### Requirement: The app is a client of the MCP's database
 
-The agent build SHALL exchange data with the owner's HealthForge API over HTTPS with a bearer token, and SHALL
-NOT speak MCP from the device. MCP remains the surface chat agents use.
+The agent build SHALL read and write the same HealthForge database the MCP tools use, through the same
+services and validation, and SHALL NOT keep a second source of truth.
 
-#### Scenario: adding a food from chat
+#### Scenario: two clients, one row
 
-- **WHEN** the owner tells an agent to add a food to today
-- **THEN** the agent writes it through the server
-- **AND** the agent build sees it on its next sync without the phone having to speak MCP
+- **WHEN** an entry is written by either client
+- **THEN** the other client sees that same row
+- **AND** neither client holds a copy that could disagree
+
+### Requirement: The phone does not speak MCP
+
+The transport to the phone SHALL be authenticated HTTPS built on the existing data layer. MCP SHALL remain
+the surface chat agents use, and the agent build's local database SHALL be a cache keyed by the server's row
+identity.
+
+#### Scenario: an agent logs a food
+
+- **WHEN** an agent logs a food through the MCP tool for today
+- **THEN** the agent build shows that entry for today when it next syncs
+- **AND** the entry carries the server's row identity, not a second local one
+
+#### Scenario: the phone logs a food while an agent is reading
+
+- **WHEN** a food is logged in the agent build
+- **THEN** it is written to the HealthForge database through the same validation the MCP tool uses
+- **AND** the day summary an agent asks for includes it
 
 #### Scenario: the token is not in the repository
 

@@ -23,9 +23,11 @@ So: **one codebase, two builds**, and the same shape for the workout app that co
 - **The agent build is a fork of the same repository**, not a second app: a long-lived branch that adds one
   network adapter and the surfaces that depend on it. Upstream reaches it by merge, so the UI never diverges
   into two apps.
-- **The phone speaks the server's HTTP API; MCP stays on the server.** MCP is how a chat agent calls
-  HealthForge, not a transport a phone should carry. The agent build authenticates to the owner's API and
-  exchanges diary days and plans; the agent talks to the same data over MCP.
+- **One database, three clients.** The system of record is HealthForge's SQLite database. The web app, the
+  MCP tools and the agent build all read and write those same tables through the same services — MCP is not
+  a transport the phone carries, and the phone does not get a second store. The transport to the phone is an
+  authenticated HTTP surface built on the existing data layer; the identity of an entry is the server's row,
+  and the phone's Room database in the agent build is a cache of it, not another source of truth.
 - **The plan belongs to the agent build.** In the clean app a diary lists meals and nothing else. In the agent
   build the day's plan arrives from the server and the diary shows it — a plan selector in place of the plain
   meal header — and the app carries no workout information, because workouts get their own app.
