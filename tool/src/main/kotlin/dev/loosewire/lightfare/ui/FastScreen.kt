@@ -58,6 +58,9 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
 private const val ROW_GAP_UNITS = 0.6f
+
+/** Statistics sit close under the chart so the three rows clear the footer at rest. */
+private const val STATS_GAP_UNITS = 0.4f
 private const val HEADER_GAP_UNITS = 0.4f
 private const val ROW_MIN_HEIGHT_UNITS = 1.5f
 
@@ -344,16 +347,13 @@ private fun FastPanel(
 
         SectionDivider()
 
-        // The chart is the fastest read on the page, so it opens the history: at rest its bars
-        // and target line sit fully above the footer, and the streak/average/longest block
-        // follows it.
+        // The chart is the fastest read on the page, so it opens the history; the streak/average/
+        // longest rows follow directly, with no second section rule, so all three sit above the
+        // footer at rest instead of being cut at the fold.
         SectionHeader(glyph = Glyph.WEEK, label = "LAST 7 DAYS")
         Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
         FastWeekChart(days = state.week, targetHours = state.windowHours)
 
-        SectionDivider()
-
-        Kicker("HISTORY")
         Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
         StatsRows(stats = state.stats)
 
@@ -524,7 +524,7 @@ private fun AlarmRow(on: Boolean, onClick: () -> Unit) {
 private fun StatsRows(stats: FastHistoryStats) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP_UNITS.gridUnitsAsDp()),
+        verticalArrangement = Arrangement.spacedBy(STATS_GAP_UNITS.gridUnitsAsDp()),
     ) {
         StatRow("STREAK", stats.streakDays?.let { days -> "$days DAY${if (days == 1) "" else "S"}" })
         StatRow("AVG FAST", hoursText(stats.averageHours))
