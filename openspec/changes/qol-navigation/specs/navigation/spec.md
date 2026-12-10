@@ -1,0 +1,49 @@
+## ADDED Requirements
+
+### Requirement: Every panel has a visible exit
+
+Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer whose left slot leaves the panel: `FAST` on home, `HOME` on every other panel. No screen may depend on a system back button or gesture to be escapable.
+
+#### Scenario: Leaving the diary
+
+- **WHEN** the user is on the diary and selects the left footer slot
+- **THEN** the home panel is shown
+- **AND** no system gesture was required
+
+#### Scenario: Footer exists everywhere
+
+- **WHEN** any panel is rendered
+- **THEN** the footer is present with the left slot reading `HOME` unless the panel is home
+
+### Requirement: Centre quick-add action
+
+The footer MUST show a circled plus action in the centre on every panel. Selecting it MUST open the add-food flow with a meal picker offering breakfast, lunch, dinner and snacks, preselecting the meal implied by the current time (04–10 breakfast, 10–15 lunch, 15–21 dinner, otherwise snacks). The saved entry MUST land in the chosen meal and the flow MUST return to the panel it was opened from.
+
+#### Scenario: Quick add from home
+
+- **WHEN** the user selects the circled plus on the home panel at 12:30 and chooses lunch
+- **THEN** the add screen opens with lunch as the target
+- **AND** a saved food appears in that day's lunch
+- **AND** the user returns to the home panel
+
+#### Scenario: Meal already known
+
+- **WHEN** the user uses the add action inside a diary meal
+- **THEN** no meal picker is shown and the entry goes to that meal
+
+### Requirement: A meal can be skipped
+
+The diary MUST allow marking a meal skipped for a given day, and clearing that mark. A skipped meal MUST render `SKIPPED`, MUST keep any entries it already holds, and MUST NOT alter day totals.
+
+#### Scenario: Skip and unskip
+
+- **WHEN** the user marks lunch skipped
+- **THEN** lunch reads `SKIPPED`
+- **AND** any lunch entries remain listed and still count in the day totals
+- **AND** clearing the mark removes `SKIPPED`
+
+#### Scenario: Empty versus skipped
+
+- **WHEN** a meal has no entries and was never skipped
+- **THEN** it reads `EMPTY`
+- **AND** it does not read `SKIPPED`
