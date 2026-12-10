@@ -143,3 +143,33 @@ private fun DrawScope.drawBowl(color: Color, stroke: Stroke) {
         cap = StrokeCap.Round,
     )
 }
+
+/**
+ * A one-unit disclosure chevron for a row that opens in place: pointing down while the row is
+ * closed, up while it is open. [LightIcons] has arrows but no chevron, so this is local.
+ */
+@Composable
+fun ChevronGlyph(
+    pointingUp: Boolean,
+    modifier: Modifier = Modifier,
+    sizeUnits: Float = 1f,
+    color: Color = LightThemeTokens.colors.content,
+) {
+    Canvas(modifier = modifier.size(sizeUnits.gridUnitsAsDp())) {
+        val stroke = Stroke(
+            width = 1.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+        val w = size.width
+        val h = size.height
+        val arms = if (pointingUp) h * 0.62f else h * 0.38f
+        val tip = if (pointingUp) h * 0.3f else h * 0.7f
+        val path = Path().apply {
+            moveTo(w * 0.2f, arms)
+            lineTo(w * 0.5f, tip)
+            lineTo(w * 0.8f, arms)
+        }
+        drawPath(path, color, style = stroke)
+    }
+}

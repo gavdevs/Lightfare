@@ -15,6 +15,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewModelScope
@@ -30,7 +32,6 @@ import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class DiaryState(
+    val history: PanelHistory,
     val date: String,
     val today: String,
     val entries: List<EntryEntity> = emptyList(),
@@ -74,9 +76,10 @@ private data class LoadedDay(
 class DiaryViewModel(
     private val repository: DiaryRepository,
     initialDate: String,
+    history: PanelHistory,
 ) : LightViewModel<Unit>() {
     private val _state = MutableStateFlow(
-        DiaryState(date = initialDate, today = DayKey.today()),
+        DiaryState(history = history, date = initialDate, today = DayKey.today()),
     )
     val state: StateFlow<DiaryState> = _state.asStateFlow()
     private var generation = 0
@@ -190,7 +193,7 @@ class DiaryViewModel(
 class DiaryScreen(
     sealedActivity: SealedLightActivity,
     private val initialDate: String = DayKey.today(),
-    private val depth: Int,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, DiaryViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -198,7 +201,8 @@ class DiaryScreen(
     override val viewModelClass: Class<DiaryViewModel>
         get() = DiaryViewModel::class.java
 
-    override fun createViewModel(): DiaryViewModel = DiaryViewModel(repository, initialDate)
+    override fun createViewModel(): DiaryViewModel =
+        DiaryViewModel(repository, initialDate, history)
 
     @Composable
     override fun Content() {
@@ -210,7 +214,7 @@ class DiaryScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("DIARY"))
+                LightTopBar()
                 DayNav(
                     state = state,
                     onPrevious = { viewModel.shift(-1) },
@@ -246,21 +250,46 @@ class DiaryScreen(
                                 onAction = { viewModel.rowHit(MealRowHit.Action(meal)) },
                                 onChooserAdd = {
                                     viewModel.closeChooser()
-                                    navigateTo({ AddScreen(it, state.date, meal, depth + 1) }) {
+                                    navigateTo(
+                                        {
+                                            AddScreen(
+                                                it,
+                                                state.date,
+                                                meal,
+                                                state.history.push(Panel.ADD),
+                                            )
+                                        },
+                                    ) {
                                         viewModel.refresh()
                                     }
                                 },
                                 onChooserCopy = {
                                     viewModel.closeChooser()
                                     navigateTo(
-                                        { CopyScreen(it, state.date, state.previousDate, depth + 1, meal) },
+                                        {
+                                            CopyScreen(
+                                                it,
+                                                state.date,
+                                                state.previousDate,
+                                                state.history.push(Panel.COPY),
+                                                meal,
+                                            )
+                                        },
                                     ) { count ->
                                         if (count > 0) viewModel.refresh()
                                     }
                                 },
                                 onChooserCancel = viewModel::closeChooser,
                                 onEntry = { entryId ->
-                                    navigateTo({ EntryEditScreen(it, entryId, depth + 1) })
+                                    navigateTo(
+                                        {
+                                            EntryEditScreen(
+                                                it,
+                                                entryId,
+                                                state.history.push(Panel.ENTRY_EDIT),
+                                            )
+                                        },
+                                    )
                                 },
                                 onSkip = { viewModel.toggleSkip(meal) },
                             )
@@ -278,11 +307,14 @@ class DiaryScreen(
                 }
 
                 Footer(
-                    panel = Panel.DIARY,
-                    onLeft = { goHome(depth) },
+                    history = state.history,
+                    // Back pops exactly one panel: the food detail returns to this diary.
+                    onBack = { goBack() },
                     onAdd = if (DiaryAccordion.addAllowed(state.date, state.today)) {
                         {
-                            navigateTo({ AddScreen(it, state.date, null, depth + 1) }) {
+                            navigateTo(
+                                { AddScreen(it, state.date, null, state.history.push(Panel.ADD)) },
+                            ) {
                                 viewModel.refresh()
                             }
                         }
@@ -406,6 +438,22 @@ private fun MealSection(
                             bottom = 0.25f.gridUnitsAsDp(),
                         ),
                 )
+            }
+            // The disclosure sits at the very end and toggles like the row itself; the plus
+            // above it is a separate target that always opens the add flow.
+            Box(
+                modifier = Modifier
+                    .lightClickable(onClick = onToggle)
+                    .padding(
+                        start = 0.5f.gridUnitsAsDp(),
+                        top = 0.25f.gridUnitsAsDp(),
+                        bottom = 0.25f.gridUnitsAsDp(),
+                    )
+                    .semantics {
+                        contentDescription = DiaryAccordion.disclosureLabel(meal, open)
+                    },
+            ) {
+                ChevronGlyph(pointingUp = open)
             }
         }
 

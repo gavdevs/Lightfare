@@ -202,7 +202,7 @@ class EntryEditViewModel(
 class EntryEditScreen(
     sealedActivity: SealedLightActivity,
     private val entryId: Long,
-    private val depth: Int,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -279,13 +279,15 @@ class EntryEditScreen(
                 }
 
                 Footer(
-                    panel = Panel.ENTRY_EDIT,
-                    onLeft = { goHome(depth) },
+                    history = history,
+                    onBack = { goBack() },
                     onAdd = {
-                        navigateTo({ AddScreen(it, DayKey.today(), null, depth + 1) })
+                        navigateTo(
+                            { AddScreen(it, DayKey.today(), null, history.push(Panel.ADD)) },
+                        )
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, DayKey.today(), depth + 1) })
+                        navigateTo({ DiaryScreen(it, DayKey.today(), history.push(Panel.DIARY)) })
                     },
                 )
             }

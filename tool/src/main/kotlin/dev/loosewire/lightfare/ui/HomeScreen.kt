@@ -246,7 +246,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                         icon = LightIcons.SETTINGS,
                         contentDescription = "Settings",
                         onClick = {
-                            navigateTo({ SettingsScreen(it, 1) }) {
+                            navigateTo(
+                                { SettingsScreen(it, PanelHistory.ROOT.push(Panel.SETTINGS)) },
+                            ) {
                                 viewModel.refresh()
                             }
                         },
@@ -266,15 +268,31 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                 }
 
                 Footer(
-                    panel = Panel.HOME,
-                    onLeft = {
-                        navigateTo({ FastScreen(it, 1) }) { viewModel.refresh() }
-                    },
+                    history = PanelHistory.ROOT,
+                    // Home is the root: the left slot is the Home marker, with no panel behind it.
+                    onBack = null,
                     onAdd = {
-                        navigateTo({ AddScreen(it, state.today, null, 1) }) { viewModel.refresh() }
+                        navigateTo(
+                            {
+                                AddScreen(
+                                    it,
+                                    state.today,
+                                    null,
+                                    PanelHistory.ROOT.push(Panel.ADD),
+                                )
+                            },
+                        ) { viewModel.refresh() }
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, state.today, 1) }) { viewModel.refresh() }
+                        navigateTo(
+                            {
+                                DiaryScreen(
+                                    it,
+                                    state.today,
+                                    PanelHistory.ROOT.push(Panel.DIARY),
+                                )
+                            },
+                        ) { viewModel.refresh() }
                     },
                 )
             }
@@ -302,7 +320,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
     private fun openWaterCustom() {
         val today = viewModel.state.value.today
-        navigateTo({ WaterCustomScreen(it, today, 1) }) { viewModel.refresh() }
+        navigateTo(
+            { WaterCustomScreen(it, today, PanelHistory.ROOT.push(Panel.WATER)) },
+        ) { viewModel.refresh() }
     }
 
     @Composable

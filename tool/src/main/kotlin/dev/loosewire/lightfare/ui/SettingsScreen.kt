@@ -394,7 +394,7 @@ class SettingsViewModel(
 
 class SettingsScreen(
     sealedActivity: SealedLightActivity,
-    private val depth: Int,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, SettingsViewModel>(sealedActivity) {
 
     private val diary = DiaryRepository(
@@ -544,13 +544,17 @@ class SettingsScreen(
                 }
 
                 Footer(
-                    panel = Panel.SETTINGS,
-                    onLeft = { goHome(depth) },
+                    history = history,
+                    onBack = { goBack() },
                     onAdd = {
-                        navigateTo({ AddScreen(it, DayKey.today(), null, depth + 1) })
+                        navigateTo(
+                            { AddScreen(it, DayKey.today(), null, history.push(Panel.ADD)) },
+                        )
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, DayKey.today(), depth + 1) })
+                        navigateTo(
+                            { DiaryScreen(it, DayKey.today(), history.push(Panel.DIARY)) },
+                        )
                     },
                 )
             }

@@ -15,10 +15,10 @@
 - [x] 2.4 Diary opens with all meals collapsed; the current meal is marked in the kicker.
 - [x] 2.5 Retire the page-level `COPY` bar; the meal row's action offers `ADD FOOD` and
       `COPY FROM <previous day>` with the source named before writing.
-- [ ] 2.6 Drop the `DIARY` page title; the day bar with its chevrons is the first row of the panel.
-- [ ] 2.7 Each meal row gets a disclosure chevron (down collapsed, up expanded) with a content
+- [x] 2.6 Drop the `DIARY` page title; the day bar with its chevrons is the first row of the panel.
+- [x] 2.7 Each meal row gets a disclosure chevron (down collapsed, up expanded) with a content
       description naming the meal and state.
-- [ ] 2.8 Footer back performs a real back action: the app keeps a panel history and the left slot
+- [x] 2.8 Footer back performs a real back action: the app keeps a panel history and the left slot
       pops it, reading `HOME` only at the root (see `qol-navigation`).
 
 ## 3. Verification

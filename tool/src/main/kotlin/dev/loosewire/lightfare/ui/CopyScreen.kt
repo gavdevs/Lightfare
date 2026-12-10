@@ -157,7 +157,7 @@ class CopyScreen(
     sealedActivity: SealedLightActivity,
     private val targetDate: String,
     private val initialSource: String?,
-    private val depth: Int,
+    private val history: PanelHistory,
     private val initialMeal: String? = null,
 ) : LightScreen<Int, CopyViewModel>(sealedActivity) {
 
@@ -269,13 +269,13 @@ class CopyScreen(
                 }
 
                 Footer(
-                    panel = Panel.COPY,
-                    onLeft = { goHome(depth) },
+                    history = history,
+                    onBack = { goBack() },
                     onAdd = {
-                        navigateTo({ AddScreen(it, targetDate, null, depth + 1) })
+                        navigateTo({ AddScreen(it, targetDate, null, history.push(Panel.ADD)) })
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, targetDate, depth + 1) })
+                        navigateTo({ DiaryScreen(it, targetDate, history.push(Panel.DIARY)) })
                     },
                 )
             }

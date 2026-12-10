@@ -149,7 +149,7 @@ class WaterCustomViewModel(
 class WaterCustomScreen(
     sealedActivity: SealedLightActivity,
     private val date: String,
-    private val depth: Int,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, WaterCustomViewModel>(sealedActivity) {
 
     private val diary = DiaryRepository(Databases.user(lightContext))
@@ -213,13 +213,13 @@ class WaterCustomScreen(
                 )
 
                 Footer(
-                    panel = Panel.WATER,
-                    onLeft = { goHome(depth) },
+                    history = history,
+                    onBack = { goBack() },
                     onAdd = {
-                        navigateTo({ AddScreen(it, date, null, depth + 1) })
+                        navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, date, depth + 1) })
+                        navigateTo({ DiaryScreen(it, date, history.push(Panel.DIARY)) })
                     },
                 )
             }
