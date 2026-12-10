@@ -14,4 +14,4 @@ A full USDA catalogue ships in the app and the diary is local, so a day can be r
 A fresh install makes no request. `Fat Secret Search` sits in Settings, off by default; turning it on names what leaves the phone — search words, a barcode, a food id — and says meals, weight, fasts and history never do.
 
 ## No accounts, analytics or ads
-Fat Secret's token is minted server-side by the open-source proxy in `api/`, so the APK holds no credential. MIT, Light SDK.
+Fat Secret's token is minted server-side by the open-source proxy in `api/`, so the APK holds no credential. The proxy keeps no request logs, no stored IPs, no identifiers. MIT, Light SDK.
