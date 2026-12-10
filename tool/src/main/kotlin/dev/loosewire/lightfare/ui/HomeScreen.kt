@@ -420,7 +420,11 @@ private fun RemainingSection(
     rail: GaugeReading?,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(glyph = Glyph.FLAME, label = "TODAY · ${DayKey.shortLabel(today)}")
+        SectionHeader(
+            glyph = Glyph.FLAME,
+            label = "TODAY · ${DayKey.shortLabel(today)}",
+            compact = true,
+        )
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
         Row(verticalAlignment = Alignment.Bottom) {
             LightText(
@@ -474,7 +478,7 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(glyph = Glyph.LEAF, label = "MACROS")
+        SectionHeader(glyph = Glyph.LEAF, label = "MACROS", compact = true)
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
         // A day with an unlogged macro needs the longer "unknown" text; one smaller step keeps
         // all three pairs on the line instead of clipping the last target.
@@ -592,6 +596,7 @@ private fun WaterSection(
         SectionHeader(
             glyph = Glyph.DROP,
             label = "WATER",
+            compact = true,
             trailing = {
                 LightText(
                     text = Units.formatVolume(waterMl, unitSystem),
@@ -735,7 +740,7 @@ private fun FastingIdle(presetHours: Int, onFast: () -> Unit) {
             .fillMaxWidth()
             .lightClickable(onClick = onFast),
     ) {
-        SectionHeader(glyph = Glyph.CLOCK, label = "FASTING")
+        SectionHeader(glyph = Glyph.CLOCK, label = "FASTING", compact = true)
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -772,6 +777,7 @@ private fun FastingActive(start: Long, presetHours: Int, onFast: () -> Unit) {
         SectionHeader(
             glyph = Glyph.CLOCK,
             label = if (met) "FAST COMPLETE" else "FASTING",
+            compact = true,
         )
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
         Row(
@@ -804,6 +810,7 @@ private fun MicronutrientsSection(micros: List<NutrientStatus>, tracked: Int) {
         SectionHeader(
             icon = LightIcons.STAR,
             label = "MICRONUTRIENTS · $tracked OF ${Nutrients.microDefinitions.size} TRACKED",
+            compact = true,
         )
         Spacer(modifier = Modifier.height(0.1f.gridUnitsAsDp()))
         micros.take(3).forEachIndexed { index, status ->
@@ -851,7 +858,7 @@ private fun MicronutrientRow(status: NutrientStatus) {
 @Composable
 private fun WeekSection(points: List<SparkPoint>, goalKcal: Double, today: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(glyph = Glyph.TREND, label = "LAST 7 DAYS")
+        SectionHeader(glyph = Glyph.TREND, label = "LAST 7 DAYS", compact = true)
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         SparklineChart(points = points, goalKcal = goalKcal, today = today)
         Spacer(modifier = Modifier.height(0.3f.gridUnitsAsDp()))

@@ -65,10 +65,10 @@ fun Hairline(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Kicker(text: String, modifier: Modifier = Modifier) {
+fun Kicker(text: String, modifier: Modifier = Modifier, compact: Boolean = false) {
     LightText(
         text = text,
-        variant = LightTextVariant.Superfine,
+        variant = if (compact) LightTextVariant.Superfine else LightTextVariant.Detail,
         lighten = true,
         modifier = modifier,
     )
@@ -93,15 +93,16 @@ fun SectionHeader(
     glyph: Glyph,
     label: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlyphIcon(glyph, sizeUnits = 0.8f)
+        GlyphIcon(glyph, sizeUnits = if (compact) 0.8f else 1f)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f))
+        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
         trailing?.invoke()
     }
 }
@@ -111,15 +112,16 @@ fun SectionHeader(
     icon: LightIconConfiguration,
     label: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightIcon(icon = icon, size = 0.8f)
+        LightIcon(icon = icon, size = if (compact) 0.8f else 1f)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f))
+        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
         trailing?.invoke()
     }
 }
