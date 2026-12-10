@@ -45,10 +45,10 @@ sealed interface EntryUnit {
             if (servingGrams > 0.0) grams / servingGrams else 0.0
     }
 
-    /** A USDA portion: one household measure is [portion].grams, regardless of the food's serving. */
+    /** A USDA portion is a whole household measure, so a step adds or removes one count. */
     data class Portion(val portion: FoodPortion) : EntryUnit {
         override val label: String get() = portion.label
-        override val step = ServingEdit.STEP
+        override val step = 1.0
         override fun gramsFor(count: Double, servingGrams: Double): Double =
             count * portion.grams
         override fun countFor(grams: Double, servingGrams: Double): Double =

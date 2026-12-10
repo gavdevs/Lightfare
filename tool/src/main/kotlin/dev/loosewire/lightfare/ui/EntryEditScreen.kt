@@ -410,18 +410,17 @@ private fun DetailPanel(
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
+        LightText(
+            text = "AMOUNT",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
+                .padding(vertical = 0.5f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
-                text = "AMOUNT",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                modifier = Modifier.weight(1f),
-            )
             LightText(
                 text = "-",
                 variant = LightTextVariant.Heading,
@@ -433,6 +432,7 @@ private fun DetailPanel(
                 text = amountText(state.quantity, state.unit),
                 variant = LightTextVariant.Fine,
                 align = TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
             LightText(
                 text = "+",
@@ -554,7 +554,11 @@ private fun optionLabel(unit: EntryUnit): String = when (unit) {
 /** The current count and unit, keeping the count distinct from a portion's own name. */
 private fun amountText(quantity: Double, unit: EntryUnit): String =
     if (unit is EntryUnit.Portion) {
-        "${Format.quantity(quantity)} × ${optionLabel(unit)}"
+        if (quantity == 1.0) {
+            optionLabel(unit)
+        } else {
+            "${Format.quantity(quantity)} × ${optionLabel(unit)}"
+        }
     } else {
         "${Format.quantity(quantity)} ${optionLabel(unit)}"
     }

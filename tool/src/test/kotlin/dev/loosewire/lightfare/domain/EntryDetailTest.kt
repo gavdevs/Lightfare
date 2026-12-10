@@ -113,7 +113,7 @@ class EntryDetailTest {
         assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Ounce), 1e-9)
         assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Serving), 1e-9)
         assertEquals(
-            0.25,
+            1.0,
             EntryDetail.stepFor(EntryUnit.Portion(FoodPortion("1 pork chop", 85.0))),
             1e-9,
         )
