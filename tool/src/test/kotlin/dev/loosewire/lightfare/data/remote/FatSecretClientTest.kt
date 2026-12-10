@@ -206,7 +206,7 @@ class FatSecretClientTest {
             if (request.method == "POST") {
                 HttpResponse(200, tokenBody("token"))
             } else {
-                HttpResponse(200, """{"error":{"code":8,"message":"Food not found"}}""")
+                HttpResponse(200, """{"error":{"code":211,"message":"No food item detected"}}""")
             }
         }
         val client = FatSecretClient(FatSecretConfig("id", "secret"), transport)

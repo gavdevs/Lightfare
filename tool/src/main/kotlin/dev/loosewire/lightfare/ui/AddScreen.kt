@@ -625,6 +625,17 @@ private fun SearchPanel(
     }
 }
 
+/**
+ * A result row's second line: source, then the brand or browse category, then the serving.
+ * A generic Fat Secret or custom food has no brand or category, so that segment is dropped
+ * rather than repeating the provider's name.
+ */
+internal fun rowDetail(choice: FoodChoice): String =
+    listOf(choice.source, choice.category.trim(), "${Format.grams(choice.servingGrams)} G")
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
+        .uppercase()
+
 @Composable
 private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
     Row(
@@ -637,8 +648,7 @@ private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             LightText(choice.name, variant = LightTextVariant.Detail, maxLines = 2)
             LightText(
-                text = "${choice.source} · ${choice.category.uppercase()} · " +
-                    "${Format.grams(choice.servingGrams)} G",
+                text = rowDetail(choice),
                 variant = LightTextVariant.Detail,
                 lighten = true,
                 maxLines = 1,
@@ -672,7 +682,11 @@ private fun ServingPanel(
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         LightText(choice.name, variant = LightTextVariant.Heading, maxLines = 3)
         Kicker(
-            "${choice.category.uppercase()} · ${choice.per100g.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL / 100 G",
+            listOf(
+                choice.category,
+                choice.per100g.energyKcal
+                    ?.let { "${Format.integer(it)} KCAL / 100 G" } ?: "UNKNOWN KCAL / 100 G",
+            ).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
         )
         state.knownBarcode?.let { code ->
             LightText(
