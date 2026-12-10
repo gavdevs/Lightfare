@@ -41,8 +41,21 @@ Section boundaries SHALL carry two grid units. No element SHALL shrink or tighte
 - **AND** the gaps match the values above, measured in pixels from a UI dump
 - **AND** content below the fold is reached by scrolling, never by shrinking
 
-### Requirement: Footer height is fixed and small
+### Requirement: Micronutrient rows get extra air
 
+The micronutrient list SHALL be spaced more generously than the macro block: one full grid unit between
+micronutrient rows, and 0.6 grid units from the section header to the first row. Each row's own content
+keeps its size; only the separation grows. The list SHALL still scroll, and no row may be dropped to make
+the list fit.
+
+#### Scenario: twelve tracked micronutrients
+
+- **WHEN** the panel draws the micronutrient list
+- **THEN** consecutive rows are separated by one grid unit
+- **AND** the header sits 0.6 units above the first row
+- **AND** rows below the fold are reached by scrolling
+
+### Requirement: Footer height is fixed and small
 The footer SHALL use glyph boxes smaller than the approved round's previous size and SHALL keep one grid
 unit of stroke weight. Its total height SHALL NOT change when the left slot's glyph changes between the
 alarm and the back control.
