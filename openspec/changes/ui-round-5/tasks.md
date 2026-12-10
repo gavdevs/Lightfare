@@ -13,8 +13,8 @@
 
 ## Card M — back at the top left, item view dynamic
 
-- [ ] M1 A shared top-bar component: back at the left, title centred, nothing at the right except home's
-      settings slot. Used by diary, fasting, quick add, library, settings, water, weight, height.
+- [ ] M1 A shared top-bar component: back at the left, title centred, nothing at the right. Used by diary,
+      fasting, quick add, library, settings, water, weight, height.
 - [ ] M2 Back pops one level and is described `Back`; home draws no back.
 - [ ] M3 `ENTRY_EDIT` footer is `TRASH` + `ACCEPT` (check in a circle) only; the centre is empty; the panel
       keeps no delete or save row of its own.
@@ -28,6 +28,13 @@
 - [ ] N2 Quick add is unchanged: four meals, weight row, clock preselection, no explanation copy.
 - [ ] N3 The day-and-energy block on home opens today's diary; the block keeps its current drawing.
 - [ ] N4 Fasting page's footer is the five slots; its old back/plus slots are gone.
+
+## Card U — home's top bar is title-only
+
+- [ ] U1 Home's top bar is `LIGHTFARE` and nothing else: no back at the left, no settings control at the
+      right. Settings opens from the footer's fifth slot.
+- [ ] U2 Audit every panel's top bar for a control the footer already carries; none may repeat one.
+- [ ] U3 Home's bar stays three grid units tall, so the first content row keeps its y.
 
 ## Gates
 
