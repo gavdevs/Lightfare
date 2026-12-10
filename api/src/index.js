@@ -113,15 +113,46 @@ function rateLimited(ip, perMinute) {
   return entry.count > (perMinute || 30);
 }
 
+/**
+ * Serves from cache, or calls the provider and caches the result — but never caches a provider error.
+ * Fat Secret reports failures as HTTP 200 with an `error` object, so the body has to be inspected:
+ * an error must reach the caller as a failure, and must not sit in the cache for days.
+ */
 async function cached(env, key, ttl, produce) {
   const hit = await env.FATSECRET_CACHE.get(key);
-  if (hit) return new Response(hit, { headers: Object.assign({}, JSON_HEADERS, { 'x-lightfare-cache': 'hit' }) });
+  if (hit) {
+    return new Response(hit, { headers: Object.assign({}, JSON_HEADERS, { 'x-lightfare-cache': 'hit' }) });
+  }
 
   const res = await produce();
   const text = await res.text();
-  if (res.ok) await env.FATSECRET_CACHE.put(key, text, { expirationTtl: ttl });
+
+  if (!res.ok) {
+    return new Response(text, {
+      status: res.status,
+      headers: Object.assign({}, JSON_HEADERS, { 'x-lightfare-cache': 'miss' }),
+    });
+  }
+
+  let upstream = null;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && parsed.error) upstream = parsed.error;
+  } catch (ignored) {
+    upstream = { code: 'unparsed', message: 'provider returned a body that is not JSON' };
+  }
+
+  if (upstream) {
+    // 21 is Fat Secret's "this address is not allowed" — a deployment problem, not a user's typo.
+    if (Number(upstream.code) === 21) {
+      return fail('upstream_ip_rejected', 503, String(upstream.message || 'provider rejected this address'));
+    }
+    if (Number(upstream.code) === 211) return fail('unknown_barcode', 404);
+    return fail('upstream_error', 502, String(upstream.code || '') + ' ' + String(upstream.message || ''));
+  }
+
+  await env.FATSECRET_CACHE.put(key, text, { expirationTtl: ttl });
   return new Response(text, {
-    status: res.status,
     headers: Object.assign({}, JSON_HEADERS, { 'x-lightfare-cache': 'miss' }),
   });
 }
@@ -172,12 +203,8 @@ export default {
       const code = url.pathname.slice('/v1/barcode/'.length);
       if (!/^\d{6,14}$/.test(code)) return fail('bad_request', 400, 'barcode is 6-14 digits');
       if (!(await underBudget(env))) return fail('rate_limited', 429, 'daily budget');
-      return cached(env, 'b:' + code, TTL_BARCODE, async function () {
-        const found = await call(env, '/rest/food/barcode/find-by-id/v3', { barcode: code, format: 'json' });
-        if (!found.ok) return found;
-        const text = (await found.text()).trim();
-        if (text.indexOf('"error"') >= 0) return fail('unknown_barcode', 404);
-        return new Response(text, { headers: JSON_HEADERS });
+      return cached(env, 'b:' + code, TTL_BARCODE, function () {
+        return call(env, '/rest/food/barcode/find-by-id/v3', { barcode: code, format: 'json' });
       });
     }
 
