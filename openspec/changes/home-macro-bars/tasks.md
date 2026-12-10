@@ -31,5 +31,5 @@
       at 1 and reports over, no-ceiling case renders nothing.
 - [x] 5.2 Gates: `:tool:testDebugUnitTest`, `:tool:assembleDebug`,
       `:tool:lightSdkValidateDependencies`, `openspec validate --strict`.
-- [ ] 5.3 Device: confirm the rail no longer reads as a divider, each row's marker matches a
+- [x] 5.3 Device: confirm the rail no longer reads as a divider, each row's marker matches a
       segment, and the keto gauge shows 33 g over 30 g.
