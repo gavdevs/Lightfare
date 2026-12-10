@@ -15,3 +15,12 @@
 - [x] `./gradlew :tool:assembleDebug`
 - [x] `./gradlew :tool:lightSdkValidateDependencies`
 - [x] `npx -y @fission-ai/openspec@latest validate ui-round-4 --strict`
+
+## Card G — bring the icons back
+
+- [x] G1 All five section headers carry a one-unit local glyph on the leading edge: flame (remaining), leaf (macros), drop (water), star (micronutrients), seven-day chart (week).
+- [x] G2 Diary and quick-add meal rows carry the breakfast/lunch/dinner/snacks glyph beside the name, inside the row's existing height.
+- [x] G3 One local family: shared 1 dp stroke, square caps, mitred joins, no fills; SDK `LightIcons` stays on bar controls.
+- [x] G4 Decorative glyphs cleared from semantics; a glyph that labels a control keeps a content description.
+- [x] G5 Micronutrient rows: one unit between rows, 0.6 above the first, every ranked row drawn and the list scrolls.
+- [x] G6 Meal glyph mapping covered by JVM test; one meal row measured before and after.

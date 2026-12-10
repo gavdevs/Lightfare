@@ -65,3 +65,28 @@ alarm and the back control.
 - **WHEN** the left slot changes from the alarm glyph to back
 - **THEN** the bar's height stays identical
 - **AND** no glyph exceeds the box
+
+### Requirement: Section anchors and meal rows draw local glyphs
+
+Every home section header SHALL carry a one-unit local glyph on its leading edge, centred with the
+kicker and never changing the header's height: flame (remaining calories), leaf (macros), water drop
+(water), star (micronutrients), seven-day chart (week). Diary and quick-add meal rows SHALL carry a
+one-unit glyph beside the meal name for breakfast, lunch, dinner and snacks, inside the row's height.
+
+#### Scenario: reading home and the diary
+
+- **WHEN** home, the diary or quick add draws
+- **THEN** each section header and meal row shows its glyph
+- **AND** no header or row is taller than it was without its glyph
+
+### Requirement: Local glyphs share one stroke and clear accessibility roles
+
+Local glyphs SHALL use one stroke family: one weight, square caps, mitred joins, no fills. Decorative
+glyphs SHALL be hidden from accessibility services; a glyph that is a control's only label SHALL carry
+a content description.
+
+#### Scenario: a glyph beside a label
+
+- **WHEN** a screen reader traverses a header or meal row
+- **THEN** the decorative glyph is not announced
+- **AND** the row's text remains the label

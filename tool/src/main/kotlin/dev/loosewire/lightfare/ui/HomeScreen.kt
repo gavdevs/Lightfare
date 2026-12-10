@@ -381,7 +381,7 @@ private fun RemainingSection(
     rail: GaugeReading?,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(label = "TODAY · ${DayKey.shortLabel(today)}")
+        SectionHeader(glyph = Glyph.FLAME, label = "TODAY · ${DayKey.shortLabel(today)}")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         Row(verticalAlignment = Alignment.Bottom) {
             LightText(
@@ -435,7 +435,7 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(label = "MACROS")
+        SectionHeader(glyph = Glyph.LEAF, label = "MACROS")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         // Stacked, one macro a line. Three pairs across the width only fitted by shrinking the
         // type to Superfine, and each macro's amount is the number people actually read.
@@ -523,6 +523,7 @@ private fun WaterSection(
     val scale = Water.scale(waterMl, goalMl, containerMl)
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
+            glyph = Glyph.DROP,
             label = "WATER",
             trailing = {
                 LightText(
@@ -666,10 +667,14 @@ private fun DrawScope.drawGlass(fill: Float, content: Color, secondary: Color) {
 @Composable
 private fun MicronutrientsSection(micros: List<NutrientStatus>, tracked: Int) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(label = "MICRONUTRIENTS · $tracked OF ${Nutrients.microDefinitions.size} TRACKED")
-        Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
-        micros.take(3).forEachIndexed { index, status ->
-            if (index > 0) Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+        SectionHeader(
+            glyph = Glyph.STAR,
+            label = "MICRONUTRIENTS · $tracked OF ${Nutrients.microDefinitions.size} TRACKED",
+        )
+        // More air than the macro block: each row is its own read, and the list scrolls.
+        Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+        micros.forEachIndexed { index, status ->
+            if (index > 0) Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
             MicronutrientRow(status)
         }
     }
@@ -713,7 +718,7 @@ private fun MicronutrientRow(status: NutrientStatus) {
 @Composable
 private fun WeekSection(points: List<SparkPoint>, goalKcal: Double, today: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(label = "LAST 7 DAYS")
+        SectionHeader(glyph = Glyph.WEEK, label = "LAST 7 DAYS")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         SparklineChart(points = points, goalKcal = goalKcal, today = today)
         Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))

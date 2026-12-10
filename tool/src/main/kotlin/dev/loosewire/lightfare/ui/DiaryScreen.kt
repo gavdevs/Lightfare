@@ -412,6 +412,8 @@ private fun MealSection(
                     .lightClickable(onClick = onToggle),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                GlyphIcon(mealGlyph(meal))
+                Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
                 LightText(
                     text = Meals.label(meal).uppercase(),
                     variant = LightTextVariant.Fine,
