@@ -38,6 +38,8 @@ data class EntryEntity(
     @ColumnInfo(name = "date") val date: String,
     @ColumnInfo(name = "meal") val meal: String,
     @ColumnInfo(name = "food_id") val foodId: Long?,
+    /** Fat Secret's food id when the row came from the remote cache; null for bundled/custom. */
+    @ColumnInfo(name = "remote_food_id") val remoteFoodId: String? = null,
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "grams") val grams: Double,
     @ColumnInfo(name = "quantity") val quantity: Double,
@@ -146,6 +148,29 @@ data class SettingsEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "fasting_enabled", defaultValue = "0") val fastingEnabled: Boolean = false,
     @ColumnInfo(name = "net_carb_ceiling_g") val netCarbCeilingG: Double? = null,
+)
+
+/**
+ * A food fetched from Fat Secret, cached before it can be logged so a diary row stays readable
+ * offline. Nutrients and servings are JSON because a row is only ever read whole by food id.
+ */
+@Entity(tableName = "remote_foods")
+data class RemoteFoodEntity(
+    @PrimaryKey @ColumnInfo(name = "food_id") val foodId: String,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "brand") val brand: String?,
+    @ColumnInfo(name = "nutrients_json") val nutrientsJson: String,
+    @ColumnInfo(name = "servings_json") val servingsJson: String,
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+)
+
+/** A scanned code resolved to a cached Fat Secret food, so the next scan works offline. */
+@Entity(tableName = "remote_barcodes")
+data class RemoteBarcodeEntity(
+    @PrimaryKey @ColumnInfo(name = "barcode") val barcode: String,
+    @ColumnInfo(name = "remote_food_id") val remoteFoodId: String,
+    @ColumnInfo(name = "food_name") val foodName: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 @Entity(tableName = "targets")

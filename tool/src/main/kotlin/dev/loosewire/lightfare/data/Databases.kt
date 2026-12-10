@@ -31,8 +31,10 @@ abstract class FoodDatabase : RoomDatabase() {
         MealSkipEntity::class,
         SettingsEntity::class,
         TargetEntity::class,
+        RemoteFoodEntity::class,
+        RemoteBarcodeEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -45,6 +47,8 @@ abstract class LightfareDatabase : RoomDatabase() {
     abstract fun mealSkipDao(): MealSkipDao
     abstract fun settingsDao(): SettingsDao
     abstract fun targetDao(): TargetDao
+    abstract fun remoteFoodDao(): RemoteFoodDao
+    abstract fun remoteBarcodeDao(): RemoteBarcodeDao
 }
 
 /**
@@ -164,8 +168,36 @@ private val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(database: SupportSQLiteDatabase) = WaterMigrationV6.apply(database)
 }
 
+/**
+ * v7 adds the Fat Secret cache and the entry's remote id. Both are additive: an install that has
+ * no remote foods keeps every entry, and an entry with no remote id reads back as bundled/custom.
+ */
+internal object RemoteFoodMigrationV7 {
+    const val CREATE_FOODS =
+        "CREATE TABLE IF NOT EXISTS remote_foods (" +
+            "food_id TEXT NOT NULL, name TEXT NOT NULL, brand TEXT, " +
+            "nutrients_json TEXT NOT NULL, servings_json TEXT NOT NULL, fetched_at INTEGER NOT NULL, " +
+            "PRIMARY KEY(food_id))"
+    const val ADD_ENTRY_COLUMN =
+        "ALTER TABLE entries ADD COLUMN remote_food_id TEXT"
+    const val CREATE_BARCODES =
+        "CREATE TABLE IF NOT EXISTS remote_barcodes (" +
+            "barcode TEXT NOT NULL, remote_food_id TEXT NOT NULL, food_name TEXT NOT NULL, " +
+            "created_at INTEGER NOT NULL, PRIMARY KEY(barcode))"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(CREATE_FOODS)
+        database.execSQL(ADD_ENTRY_COLUMN)
+        database.execSQL(CREATE_BARCODES)
+    }
+}
+
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(database: SupportSQLiteDatabase) = RemoteFoodMigrationV7.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {

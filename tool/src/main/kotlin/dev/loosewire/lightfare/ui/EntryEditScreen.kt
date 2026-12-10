@@ -38,10 +38,12 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
 import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.EntryDetail
+import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.NutrientStatus
 import dev.loosewire.lightfare.domain.ServingEdit
@@ -74,6 +76,7 @@ data class EntryEditState(
 class EntryEditViewModel(
     private val repository: DiaryRepository,
     private val foods: FoodRepository,
+    private val remote: RemoteFoodCache?,
     private val entryId: Long,
 ) : LightViewModel<Unit>() {
     private val _state = MutableStateFlow(EntryEditState())
@@ -90,7 +93,8 @@ class EntryEditViewModel(
                     val stored = repository.entry(entryId)
                     val unitSystem = repository.settings().unitSystem()
                     val per100g = stored?.let { entry ->
-                        entry.foodId?.let { foods.byId(it)?.per100g }
+                        entry.remoteFoodId?.let { remote?.food(it)?.per100g }
+                            ?: entry.foodId?.let { foods.byId(it)?.per100g }
                             ?: EntryDetail.per100g(entry.amounts(), entry.grams)
                     } ?: NutrientAmounts()
                     Triple(stored, unitSystem, per100g)
@@ -113,7 +117,7 @@ class EntryEditViewModel(
                             grams = stored.grams,
                             servingGrams = servingGrams,
                             per100g = per100g,
-                            source = EntryDetail.source(stored.foodId),
+                            source = EntryDetail.source(stored.foodId, stored.remoteFoodId),
                             loaded = true,
                             error = null,
                         )
@@ -201,16 +205,19 @@ class EntryEditScreen(
     private val depth: Int,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
-    private val repository = DiaryRepository(Databases.user(lightContext))
+    private val database = Databases.user(lightContext)
+    private val repository = DiaryRepository(database)
     private val foods = FoodRepository(
         Databases.foods(lightContext).foodDao(),
-        Databases.user(lightContext).customFoodDao(),
+        database.customFoodDao(),
     )
+    private val remote = RemoteFoodCache(database.remoteFoodDao(), database.remoteBarcodeDao())
 
     override val viewModelClass: Class<EntryEditViewModel>
         get() = EntryEditViewModel::class.java
 
-    override fun createViewModel(): EntryEditViewModel = EntryEditViewModel(repository, foods, entryId)
+    override fun createViewModel(): EntryEditViewModel =
+        EntryEditViewModel(repository, foods, remote, entryId)
 
     @Composable
     override fun Content() {
@@ -435,6 +442,14 @@ private fun DetailPanel(
         ) {
             Kicker("SOURCE", modifier = Modifier.weight(1f))
             LightText(state.source, variant = LightTextVariant.Detail)
+        }
+        if (entry.remoteFoodId != null) {
+            LightText(
+                text = FoodSource.FAT_SECRET_CREDIT,
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
+            )
         }
         if (state.servingGrams > 0.0) {
             Kicker("1 SVC = ${Format.grams(state.servingGrams)} G")

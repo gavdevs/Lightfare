@@ -194,6 +194,7 @@ class DiaryRepository(
             date = date,
             meal = meal,
             foodId = choice.foodId,
+            remoteFoodId = choice.remoteId,
             name = choice.name,
             grams = grams,
             quantity = quantity,
