@@ -45,7 +45,7 @@ The app talks to a small open-source API that lives in this repository at **`api
 from a server and require calls to come from an approved address, so the credential cannot ship inside an
 APK.
 
-It is deployed at **https://lightfare-api.wise-joy6279.workers.dev** as a Cloudflare Worker — one JavaScript
+It is deployed at **https://lightfare.loosewire.dev** as a Cloudflare Worker — one JavaScript
 file, no build step, no framework, no database of its own. Every line of it is in `api/src/index.js`.
 
 | the app calls | the proxy does | cached for |
