@@ -85,6 +85,8 @@ data class AddState(
     /** Today's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
     val todayWeightKg: Double? = null,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
+    /** The library opens with the search field focused; consuming it stops a second focus. */
+    val focusOnOpen: Boolean = false,
 ) {
     /** The amount under consideration; it is a draft and never part of the day's totals. */
     val pending: NutrientAmounts?
@@ -105,9 +107,14 @@ class AddViewModel(
     private val remote: RemoteFoodSearch?,
     private val date: String,
     initialMeal: String?,
+    private val library: Boolean = false,
 ) : LightViewModel<Long>() {
     private val _state = MutableStateFlow(
-        AddState(meal = initialMeal, remoteConfigured = remote?.configured == true),
+        AddState(
+            meal = initialMeal,
+            remoteConfigured = remote?.configured == true,
+            focusOnOpen = library,
+        ),
     )
     val state: StateFlow<AddState> = _state.asStateFlow()
     private var searchGeneration = 0
@@ -117,7 +124,12 @@ class AddViewModel(
         viewModelScope.launch {
             defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
         }
-        refreshWeight()
+        // The library has no weigh-in row; quick add still opens with today's value.
+        if (!library) refreshWeight()
+    }
+
+    fun consumeFocusOnOpen() {
+        _state.update { it.copy(focusOnOpen = false) }
     }
 
     /** The quick-add WEIGHT row: today's logged value, never a stored zero for a missing day. */
@@ -396,6 +408,8 @@ class AddScreen(
     private val date: String,
     private val meal: String?,
     private val history: PanelHistory,
+    /** The library variant: search first, then the meal, then the amount. */
+    private val library: Boolean = false,
 ) : LightScreen<Long, AddViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -419,12 +433,25 @@ class AddScreen(
         get() = AddViewModel::class.java
 
     override fun createViewModel(): AddViewModel =
-        AddViewModel(diary, foods, remoteSearch, date, meal)
+        AddViewModel(diary, foods, remoteSearch, date, meal, library)
 
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
         val targetMeal = state.meal
+        val searchEditor: (String, String, (LightTextEditResult) -> Unit) -> Unit =
+            { _, text, onResult ->
+                editText(
+                    title = "Search",
+                    text = text,
+                    singleLine = true,
+                    submitLabel = "SEARCH",
+                    onResult = onResult,
+                )
+            }
+        val openBarcode = {
+            navigateTo({ BarcodeScreen(it) }) { code -> viewModel.onBarcode(code) }
+        }
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -433,7 +460,11 @@ class AddScreen(
                     .background(LightThemeTokens.colors.background),
             ) {
                 PanelTopBar(
-                    title = targetMeal?.let { "ADD · ${Meals.label(it).uppercase()}" } ?: "ADD TO",
+                    title = when {
+                        library -> "LIBRARY"
+                        targetMeal != null -> "ADD · ${Meals.label(targetMeal).uppercase()}"
+                        else -> "ADD TO"
+                    },
                     onBack = {
                         viewModel.discardDraft()
                         goBack()
@@ -442,7 +473,26 @@ class AddScreen(
 
                 val selected = state.selected
                 when {
-                    targetMeal == null -> MealPickerPanel(
+                    // The library starts on the search surface, with the meal still to choose.
+                    library && selected == null -> SearchPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onSearch = viewModel::search,
+                        onSelect = viewModel::select,
+                        editText = searchEditor,
+                        onBarcode = openBarcode,
+                    )
+
+                    // A chosen food asks for its meal before the amount.
+                    library && targetMeal == null -> MealPickerPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onMeal = viewModel::selectMeal,
+                        onWeight = {},
+                        showWeight = false,
+                    )
+
+                    !library && targetMeal == null -> MealPickerPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
@@ -458,9 +508,7 @@ class AddScreen(
                         modifier = Modifier.weight(1f),
                         onSearch = viewModel::search,
                         onSelect = viewModel::select,
-                        editText = { title, text, onResult ->
-                            editText(title = title, text = text, singleLine = true, submitLabel = "SEARCH", onResult = onResult)
-                        },
+                        editText = searchEditor,
                     )
 
                     else -> ServingPanel(
@@ -474,41 +522,46 @@ class AddScreen(
                 }
 
                 // The footer is the only exit; the bar carries this step's action only.
-                if (targetMeal != null) {
+                if (selected != null && targetMeal != null) {
                     LightBottomBar(
-                        items = if (selected == null) {
-                            listOf(
-                                LightBarButton.Text(
-                                    text = "BARCODE",
-                                    onClick = {
-                                        navigateTo({ BarcodeScreen(it) }) { code ->
-                                            viewModel.onBarcode(code)
-                                        }
-                                    },
-                                ),
-                            )
-                        } else {
-                            listOf(
-                                LightBarButton.Text(
-                                    text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
-                                    onClick = viewModel::save,
-                                ),
-                            )
-                        },
+                        items = listOf(
+                            LightBarButton.Text(
+                                text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
+                                onClick = viewModel::save,
+                            ),
+                        ),
+                    )
+                } else if (!library && targetMeal != null) {
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "BARCODE", onClick = openBarcode),
+                        ),
                     )
                 }
 
+                val panel = if (library) Panel.LIBRARY else Panel.ADD
                 Footer(
-                    panel = Panel.ADD,
+                    panel = panel,
                     onOpen = { target ->
                         // A door is a destination: leaving the add flow drops the draft, while
-                        // tapping quick add on itself does nothing.
-                        if (target != Panel.ADD) {
+                        // tapping the panel itself does nothing.
+                        if (target != panel) {
                             viewModel.discardDraft()
-                            openPanel(target, Panel.ADD, history)
+                            openPanel(target, panel, history)
                         }
                     },
                 )
+            }
+
+            // The library opens with the search field focused: one edit, then no repeat when
+            // the scanner or the meal step returns to this panel.
+            LaunchedEffect(Unit) {
+                if (library && viewModel.state.value.focusOnOpen) {
+                    viewModel.consumeFocusOnOpen()
+                    searchEditor("Search", viewModel.state.value.query) { result ->
+                        if (result is LightTextEditResult.Submitted) viewModel.search(result.text)
+                    }
+                }
             }
 
             LaunchedEffect(state.savedId) {
@@ -524,7 +577,10 @@ private fun MealPickerPanel(
     modifier: Modifier,
     onMeal: (String) -> Unit,
     onWeight: () -> Unit,
+    /** Quick add carries today's weigh-in; the library's meal step only chooses a meal. */
+    showWeight: Boolean = true,
 ) {
+    val rows = if (showWeight) QuickAdd.rows else Meals.ALL.map { QuickAddRow.Meal(it) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -533,7 +589,7 @@ private fun MealPickerPanel(
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         Kicker("ADD TO")
         Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-        QuickAdd.rows.forEach { row ->
+        rows.forEach { row ->
             when (row) {
                 is QuickAddRow.Meal -> MealRow(
                     meal = row.meal,
@@ -630,6 +686,8 @@ private fun SearchPanel(
     onSearch: (String) -> Unit,
     onSelect: (FoodChoice) -> Unit,
     editText: (String, String, (LightTextEditResult) -> Unit) -> Unit,
+    /** The library carries the scanner as a row of its own; quick add uses its action bar. */
+    onBarcode: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -667,6 +725,16 @@ private fun SearchPanel(
                     }
                 },
             )
+        }
+
+        onBarcode?.let { scan ->
+            QuickAddActionRow(
+                glyph = Glyph.BARCODE,
+                label = "BARCODE",
+                variant = LightTextVariant.Detail,
+                onClick = scan,
+            )
+            Hairline()
         }
 
         state.error?.let { error ->

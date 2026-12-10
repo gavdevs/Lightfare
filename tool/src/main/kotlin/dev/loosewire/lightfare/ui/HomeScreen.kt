@@ -233,6 +233,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                         state = state,
                         onWaterJump = viewModel::jumpWater,
                         onWaterCustom = ::openWaterCustom,
+                        onDiary = ::openDiary,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -264,6 +265,12 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
         if (WheelKeys.of(event) != null) true else super.onKeyUp(keyCode, event)
 
+    /** The day block is the way in: today's diary, rooted, and back returns here. */
+    private fun openDiary() {
+        val door = diaryDoor()
+        navigateTo({ DiaryScreen(it, door.date, door.history) }) { viewModel.refresh() }
+    }
+
     private fun openWaterCustom() {
         val today = viewModel.state.value.today
         navigateTo(
@@ -284,6 +291,7 @@ private fun HomePanel(
     state: HomeState,
     onWaterJump: (Int) -> Unit,
     onWaterCustom: () -> Unit,
+    onDiary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val targets = state.targets
@@ -309,6 +317,7 @@ private fun HomePanel(
                     consumedKcal = consumed,
                     goalKcal = goalKcal,
                     rail = rail,
+                    onOpen = onDiary,
                 )
 
                 HomeSection.MACROS -> MacrosSection(state.totals, targets)
@@ -353,8 +362,10 @@ private fun RemainingSection(
     consumedKcal: Double?,
     goalKcal: Double,
     rail: GaugeReading?,
+    onOpen: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // The block draws exactly as before; only its touch makes it the diary's door.
+    Column(modifier = Modifier.fillMaxWidth().lightClickable(onClick = onOpen)) {
         SectionHeader(glyph = Glyph.FLAME, label = "TODAY · ${DayKey.shortLabel(today)}")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         Row(verticalAlignment = Alignment.Bottom) {

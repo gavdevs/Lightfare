@@ -52,6 +52,7 @@ enum class Glyph {
     DINNER,
     SNACKS,
     SEARCH,
+    BARCODE,
     WEIGHT,
     HOUSE,
     CHECK_CIRCLE,
@@ -140,6 +141,7 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color, stroke: Stroke) {
         Glyph.DINNER -> drawDinner(color, stroke)
         Glyph.SNACKS -> drawSnacks(color, stroke)
         Glyph.SEARCH -> drawSearch(color, stroke)
+        Glyph.BARCODE -> drawBarcode(color)
         Glyph.WEIGHT -> drawWeight(color, stroke)
         Glyph.HOUSE -> drawHouse(color, stroke)
         Glyph.CHECK_CIRCLE -> drawCheckCircle(color, stroke)
@@ -331,6 +333,30 @@ private fun DrawScope.drawSearch(color: Color, stroke: Stroke) {
         strokeWidth = stroke.width,
         cap = stroke.cap,
     )
+}
+
+/** A product code: bars of alternating width on a plain field. */
+private fun DrawScope.drawBarcode(color: Color) {
+    val w = size.width
+    val h = size.height
+    val bars = listOf(
+        0.08f to 0.035f,
+        0.19f to 0.02f,
+        0.28f to 0.05f,
+        0.41f to 0.02f,
+        0.50f to 0.035f,
+        0.61f to 0.02f,
+        0.70f to 0.05f,
+        0.83f to 0.02f,
+        0.91f to 0.035f,
+    )
+    bars.forEach { (left, width) ->
+        drawRect(
+            color = color,
+            topLeft = Offset(w * left, h * 0.14f),
+            size = Size(w * width, h * 0.72f),
+        )
+    }
 }
 
 /** A bathroom scale: the body, its dial and the needle. */
