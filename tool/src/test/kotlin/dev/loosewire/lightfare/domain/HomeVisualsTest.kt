@@ -291,7 +291,6 @@ class HomeSectionOrderTest {
                 HomeSection.REMAINING,
                 HomeSection.MACROS,
                 HomeSection.WATER,
-                HomeSection.FASTING,
                 HomeSection.MICRONUTRIENTS,
                 HomeSection.WEEK,
             ),
@@ -301,16 +300,5 @@ class HomeSectionOrderTest {
             HomeSection.ORDER.indexOf(HomeSection.MICRONUTRIENTS) >
                 HomeSection.ORDER.indexOf(HomeSection.WATER),
         )
-        assertTrue(
-            HomeSection.ORDER.indexOf(HomeSection.MICRONUTRIENTS) >
-                HomeSection.ORDER.indexOf(HomeSection.FASTING),
-        )
-    }
-
-    @Test
-    fun fastingSectionOnlyExistsWhenEnabled() {
-        assertFalse(HomeSection.order(fastingEnabled = false).contains(HomeSection.FASTING))
-        assertTrue(HomeSection.order(fastingEnabled = true).contains(HomeSection.FASTING))
-        assertEquals(HomeSection.ORDER, HomeSection.order(fastingEnabled = true))
     }
 }

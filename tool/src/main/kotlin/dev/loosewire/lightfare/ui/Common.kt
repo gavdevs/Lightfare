@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -80,12 +79,12 @@ fun ActionWord(text: String, variant: LightTextVariant = LightTextVariant.Button
     LightText(text = text, variant = variant)
 }
 
-/** A hairline with the gap of a section around it: sections breathe, and the panel scrolls. */
+/** A hairline with two grid units either side: sections breathe, and the panel scrolls. */
 @Composable
 fun SectionDivider() {
-    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
     Hairline()
-    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
 }
 
 /**
@@ -199,8 +198,9 @@ fun MacroShade.contentColor(): Color = lerp(
 
 /**
  * Three energy-share segments in the macro shade ladder, each labelled underneath with its whole
- * percentage of the day's macro energy. Unknown or zero macros are omitted; a day with no macro
- * energy draws nothing at all.
+ * percentage of the day's macro energy. The bar itself carries no text: the labels sit below it,
+ * centred under their own segment on the same weights. Unknown or zero macros are omitted; a day
+ * with no macro energy draws nothing at all.
  */
 @Composable
 fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
@@ -218,25 +218,29 @@ fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             segments.forEach { (shade, share) ->
-                val shadeColor = shade.contentColor()
                 Box(
                     modifier = Modifier
                         .weight(share.toFloat())
                         .fillMaxHeight()
-                        .background(shadeColor),
+                        .background(shade.contentColor()),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(0.35f.gridUnitsAsDp()))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            segments.forEach { (shade, share) ->
+                Box(
+                    modifier = Modifier.weight(share.toFloat()),
                     contentAlignment = Alignment.Center,
                 ) {
                     percentages.percentOf(shade)?.let { percent ->
                         LightText(
                             text = "$percent%",
-                            variant = LightTextVariant.Superfine,
-                            // The darkest shade is nearly the field colour: ink by luminance, or the
-                            // third percentage is white-on-black printed in black.
-                            color = if (shadeColor.luminance() > 0.5f) {
-                                LightThemeTokens.colors.background
-                            } else {
-                                LightThemeTokens.colors.content
-                            },
+                            variant = LightTextVariant.Detail,
+                            lighten = true,
                             maxLines = 1,
                         )
                     }
