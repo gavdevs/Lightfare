@@ -15,12 +15,16 @@ The segmented macro-energy bar SHALL contain no text. Each macro's percentage of
 drawn beneath the bar, centred under that macro's own segment, at `Detail` size, lightened. A macro with
 no share SHALL print nothing. The caption `SHARE OF MACRO ENERGY` SHALL NOT be drawn.
 
+The labels SHALL be laid out at full text height: a label whose measured height is smaller than one line
+of `Detail` is a defect, and a label that lands under the footer is a defect.
+
 #### Scenario: all three macros present
 
 - **WHEN** the day has protein, carbohydrate and fat
 - **THEN** the bar is three plain segments
 - **AND** beneath it three percentages sit centred under their respective segments, in the same order
 - **AND** no percentage is printed inside a segment
+- **AND** each label measures at least one line of `Detail` in height and is fully on screen
 
 #### Scenario: one macro absent
 

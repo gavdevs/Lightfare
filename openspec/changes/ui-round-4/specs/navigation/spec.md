@@ -81,3 +81,15 @@ reserved top-bar height and no empty strip SHALL sit above it.
 - **WHEN** the diary panel opens
 - **THEN** the day bar is the topmost element under the top inset
 - **AND** the gap between it and the first meal row is one section gap
+
+### Requirement: The fasting graph is visible without clipping
+
+The seven-day fast chart SHALL be drawn where it can be read: fully above the footer when the page opens,
+or reachable by scrolling with its full height preserved. A chart cut by the fold or the footer is a
+defect.
+
+#### Scenario: opening the fasting page
+
+- **WHEN** the fasting page opens with recorded fasts
+- **THEN** the chart's tallest bar and its target hairline are both fully on screen
+- **AND** no part of the chart sits under the footer
