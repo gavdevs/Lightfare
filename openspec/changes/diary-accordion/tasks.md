@@ -13,6 +13,8 @@
 - [x] 2.3 `SKIP`/`UNSKIP` and copy move onto the expanded meal; retire `MealScreen` as a
       destination and reuse its logic.
 - [x] 2.4 Diary opens with all meals collapsed; the current meal is marked in the kicker.
+- [ ] 2.5 Retire the page-level `COPY` bar; the meal row's action offers `ADD FOOD` and
+      `COPY FROM <previous day>` with the source named before writing.
 
 ## 3. Verification
 
