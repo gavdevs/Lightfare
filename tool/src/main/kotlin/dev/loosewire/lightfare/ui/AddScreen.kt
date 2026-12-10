@@ -709,33 +709,23 @@ private fun SearchPanel(
                 modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
             )
         }
-        // The glyph sits at the field's leading edge; the label, value and rule keep one left edge.
-        Row(
+        // The field is the panel's whole width: gutter to gutter, with no glyph taking its edge.
+        LightTextField(
+            label = "SEARCH",
+            value = state.query,
+            placeholder = "type a food name",
+            underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-        ) {
-            GlyphIcon(
-                glyph = Glyph.SEARCH,
-                sizeUnits = CONTROL_GLYPH_UNITS,
-                modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
-            )
-            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightTextField(
-                label = "SEARCH",
-                value = state.query,
-                placeholder = "type a food name",
-                // The field is a panel input, not an inset box: its rule shares the body's edges.
-                underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    editText("Search", state.query) { result ->
-                        if (result is LightTextEditResult.Submitted) onSearch(result.text)
-                    }
-                },
-            )
-        }
+            onClick = {
+                editText("Search", state.query) { result ->
+                    if (result is LightTextEditResult.Submitted) onSearch(result.text)
+                }
+            },
+        )
 
         onBarcode?.let { scan ->
+            // The scanner sits on its own row, clear of the field's rule.
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
             QuickAddActionRow(
                 glyph = Glyph.BARCODE,
                 label = "BARCODE",
