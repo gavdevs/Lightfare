@@ -139,6 +139,14 @@ data class FastEntity(
     @ColumnInfo(name = "preset_hours") val presetHours: Int,
 )
 
+/** One weigh-in per day: the date is the key, so a re-weigh replaces rather than appends. */
+@Entity(tableName = "weights")
+data class WeightEntity(
+    @PrimaryKey @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "kg") val kg: Double,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @PrimaryKey val id: Int = 1,

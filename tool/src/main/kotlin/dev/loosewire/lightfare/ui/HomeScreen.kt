@@ -84,9 +84,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** The optical wheel sends two key notches per detent a thumb feels. */
-private const val NOTCHES_PER_STEP = 2
-
 data class HomeState(
     val loaded: Boolean = false,
     val today: String = DayKey.today(),
@@ -133,12 +130,12 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
     /** One wheel notch; a detent (two notches) moves the total by one container. */
     fun wheelNotch(direction: Int) {
         wheelNotches += direction
-        while (wheelNotches >= NOTCHES_PER_STEP) {
-            wheelNotches -= NOTCHES_PER_STEP
+        while (wheelNotches >= WHEEL_NOTCHES_PER_STEP) {
+            wheelNotches -= WHEEL_NOTCHES_PER_STEP
             stepWater(1)
         }
-        while (wheelNotches <= -NOTCHES_PER_STEP) {
-            wheelNotches += NOTCHES_PER_STEP
+        while (wheelNotches <= -WHEEL_NOTCHES_PER_STEP) {
+            wheelNotches += WHEEL_NOTCHES_PER_STEP
             stepWater(-1)
         }
     }

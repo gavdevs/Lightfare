@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -30,6 +31,12 @@ import kotlin.math.sin
  */
 private val GlyphStrokeWidth = 1.dp
 
+/**
+ * The one glyph box the footer's bar controls use. Quick-add rows match it, so an icon beside a
+ * label is the same optical size as the control below it.
+ */
+const val CONTROL_GLYPH_UNITS = 1.5f
+
 /** Local one-weight glyphs for the shapes the SDK set either lacks or draws filled. */
 enum class Glyph {
     FLAME,
@@ -41,6 +48,8 @@ enum class Glyph {
     LUNCH,
     DINNER,
     SNACKS,
+    SEARCH,
+    WEIGHT,
     CHEVRON_DOWN,
     CHEVRON_UP,
 }
@@ -88,6 +97,8 @@ fun GlyphIcon(
             Glyph.LUNCH -> drawLunch(color, stroke)
             Glyph.DINNER -> drawDinner(color, stroke)
             Glyph.SNACKS -> drawSnacks(color, stroke)
+            Glyph.SEARCH -> drawSearch(color, stroke)
+            Glyph.WEIGHT -> drawWeight(color, stroke)
             Glyph.CHEVRON_DOWN, Glyph.CHEVRON_UP -> drawChevron(
                 color = color,
                 stroke = stroke,
@@ -258,6 +269,55 @@ private fun DrawScope.drawSnacks(color: Color, stroke: Stroke) {
         cubicTo(w * 0.7f, h * 0.26f, w * 0.62f, h * 0.24f, w * 0.56f, h * 0.18f)
     }
     drawPath(leaf, color, style = stroke)
+}
+
+/** A magnifier at the search row's leading edge: one ring and one handle. */
+private fun DrawScope.drawSearch(color: Color, stroke: Stroke) {
+    val w = size.width
+    val h = size.height
+    drawCircle(
+        color = color,
+        radius = minOf(w, h) * 0.28f,
+        center = Offset(w * 0.42f, h * 0.42f),
+        style = stroke,
+    )
+    drawLine(
+        color = color,
+        start = Offset(w * 0.63f, h * 0.63f),
+        end = Offset(w * 0.88f, h * 0.88f),
+        strokeWidth = stroke.width,
+        cap = stroke.cap,
+    )
+}
+
+/** A bathroom scale: the body, its dial and the needle. */
+private fun DrawScope.drawWeight(color: Color, stroke: Stroke) {
+    val w = size.width
+    val h = size.height
+    val body = Path().apply {
+        moveTo(w * 0.14f, h * 0.18f)
+        lineTo(w * 0.86f, h * 0.18f)
+        lineTo(w * 0.86f, h * 0.82f)
+        lineTo(w * 0.14f, h * 0.82f)
+        close()
+    }
+    drawPath(body, color, style = stroke)
+    drawArc(
+        color = color,
+        startAngle = 180f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(w * 0.32f, h * 0.34f),
+        size = Size(w * 0.36f, h * 0.36f),
+        style = stroke,
+    )
+    drawLine(
+        color = color,
+        start = Offset(w * 0.5f, h * 0.52f),
+        end = Offset(w * 0.61f, h * 0.4f),
+        strokeWidth = stroke.width,
+        cap = stroke.cap,
+    )
 }
 
 private fun DrawScope.drawChevron(color: Color, stroke: Stroke, pointingUp: Boolean) {

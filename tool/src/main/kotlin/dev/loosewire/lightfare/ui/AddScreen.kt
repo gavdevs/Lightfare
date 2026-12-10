@@ -45,11 +45,13 @@ import dev.loosewire.lightfare.data.FoodRepository
 import dev.loosewire.lightfare.data.FoodServing
 import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.defaultEntryUnit
+import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.data.remote.FatSecretClient
 import dev.loosewire.lightfare.data.remote.FatSecretConfig
 import dev.loosewire.lightfare.data.remote.FoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteFoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteResult
+import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayLedger
 import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
@@ -63,6 +65,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 data class AddState(
     val meal: String? = null,
@@ -81,6 +84,9 @@ data class AddState(
     val remoteNotice: String? = null,
     val savedId: Long? = null,
     val error: String? = null,
+    /** Today's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
+    val todayWeightKg: Double? = null,
+    val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
 ) {
     /** The amount under consideration; it is a draft and never part of the day's totals. */
     val pending: NutrientAmounts?
@@ -112,6 +118,22 @@ class AddViewModel(
     init {
         viewModelScope.launch {
             defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
+        }
+        refreshWeight()
+    }
+
+    /** The quick-add WEIGHT row: today's logged value, never a stored zero for a missing day. */
+    fun refreshWeight() {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val settings = diary.settings()
+                    diary.weightKg(DayKey.today()) to settings.unitSystem()
+                }
+            }
+            loaded.onSuccess { (kilograms, system) ->
+                _state.update { it.copy(todayWeightKg = kilograms, unitSystem = system) }
+            }
         }
     }
 
@@ -424,6 +446,11 @@ class AddScreen(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
+                        onWeight = {
+                            navigateTo(
+                                { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
+                            ) { viewModel.refreshWeight() }
+                        },
                     )
 
                     selected == null -> SearchPanel(
@@ -498,6 +525,7 @@ private fun MealPickerPanel(
     state: AddState,
     modifier: Modifier,
     onMeal: (String) -> Unit,
+    onWeight: () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -507,29 +535,21 @@ private fun MealPickerPanel(
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         Kicker("ADD TO")
         Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-        Meals.ALL.forEach { meal ->
-            val suggested = meal == state.suggestedMeal
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .lightClickable(onClick = { onMeal(meal) })
-                    .padding(vertical = 0.75f.gridUnitsAsDp()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlyphIcon(mealGlyph(meal))
-                Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-                LightText(
-                    text = if (suggested) "> ${Meals.label(meal).uppercase()}" else Meals.label(meal).uppercase(),
-                    variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
-                    modifier = Modifier.weight(1f),
+        QuickAdd.rows.forEach { row ->
+            when (row) {
+                is QuickAddRow.Meal -> MealRow(
+                    meal = row.meal,
+                    suggested = row.meal == state.suggestedMeal,
+                    glyph = row.glyph,
+                    onClick = { onMeal(row.meal) },
                 )
-                if (suggested) {
-                    LightText(
-                        text = "SUGGESTED",
-                        variant = LightTextVariant.Detail,
-                        lighten = true,
-                    )
-                }
+
+                QuickAddRow.Weight -> WeightRow(
+                    glyph = row.glyph,
+                    todayKg = state.todayWeightKg,
+                    system = state.unitSystem,
+                    onClick = onWeight,
+                )
             }
             Hairline()
         }
@@ -540,6 +560,80 @@ private fun MealPickerPanel(
             modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
         )
     }
+}
+
+/**
+ * One quick-add row: the glyph in the footer's box, then the label on the group's single left
+ * edge and an optional trailing value. The mark never indents the label differently per row.
+ */
+@Composable
+private fun QuickAddActionRow(
+    glyph: Glyph,
+    label: String,
+    variant: LightTextVariant,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onClick)
+            .padding(vertical = 0.75f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(glyph, sizeUnits = CONTROL_GLYPH_UNITS)
+        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+        LightText(
+            text = label,
+            variant = variant,
+            modifier = Modifier.weight(1f),
+        )
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun MealRow(
+    meal: String,
+    suggested: Boolean,
+    glyph: Glyph,
+    onClick: () -> Unit,
+) {
+    QuickAddActionRow(
+        glyph = glyph,
+        label = Meals.label(meal).uppercase(Locale.US),
+        variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
+        onClick = onClick,
+        trailing = if (suggested) {
+            { LightText(text = "SUGGESTED", variant = LightTextVariant.Detail, lighten = true) }
+        } else {
+            null
+        },
+    )
+}
+
+@Composable
+private fun WeightRow(
+    glyph: Glyph,
+    todayKg: Double?,
+    system: Units.UnitSystem,
+    onClick: () -> Unit,
+) {
+    QuickAddActionRow(
+        glyph = glyph,
+        label = "WEIGHT",
+        variant = LightTextVariant.Detail,
+        onClick = onClick,
+        trailing = {
+            LightText(
+                text = todayKg
+                    ?.let { Units.formatWeight(it, system).uppercase(Locale.US) }
+                    ?: "LOG TODAY",
+                variant = LightTextVariant.Detail,
+                lighten = todayKg == null,
+            )
+        },
+    )
 }
 
 @Composable
@@ -562,18 +656,31 @@ private fun SearchPanel(
                 modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
             )
         }
-        LightTextField(
-            label = "SEARCH",
-            value = state.query,
-            placeholder = "type a food name",
-            // The field is a panel input, not an inset box: its rule shares the body's edges.
-            underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
-            onClick = {
-                editText("Search", state.query) { result ->
-                    if (result is LightTextEditResult.Submitted) onSearch(result.text)
-                }
-            },
-        )
+        // The glyph sits at the field's leading edge; the label, value and rule keep one left edge.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            GlyphIcon(
+                glyph = Glyph.SEARCH,
+                sizeUnits = CONTROL_GLYPH_UNITS,
+                modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
+            )
+            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+            LightTextField(
+                label = "SEARCH",
+                value = state.query,
+                placeholder = "type a food name",
+                // The field is a panel input, not an inset box: its rule shares the body's edges.
+                underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    editText("Search", state.query) { result ->
+                        if (result is LightTextEditResult.Submitted) onSearch(result.text)
+                    }
+                },
+            )
+        }
 
         state.error?.let { error ->
             LightText(

@@ -17,9 +17,13 @@ it."* This change restores the approved home and applies only what he actually a
   rows, 0.4 from a header to its first row, two units at section boundaries. Nothing shrinks to fit.
 - **The footer returns to its small height**: smaller glyph boxes, same stroke weight, and the bar does
   not resize when the left slot's glyph changes.
+- **Quick add gains marks and a weigh-in**: every row that opens something carries a glyph in the
+  footer's box, the search field gains its mark at the leading edge, and a `WEIGHT` row opens today's
+  weigh-in. The weight write is one row per day and leaves the diary untouched.
 
 ## Impact
 
-Affected specs: `home` (new delta here). Code: `ui/HomeScreen.kt`, `ui/Common.kt`, `ui/Footer.kt`,
-`domain/HomeSection.kt`. Quick add is only restored to its approved layout, not extended — extensions are
-a later change. No schema, network or permission change.
+Affected specs: `home` (new delta here), `quick-add` (new delta here). Code: `ui/HomeScreen.kt`,
+`ui/Common.kt`, `ui/Footer.kt`, `domain/HomeSection.kt`, `ui/AddScreen.kt`, `ui/WeightEntryScreen.kt`,
+`ui/Glyphs.kt`, `ui/QuickAdd.kt`. Data: additive `weights(date, kg, created_at)` (schema v8). No network
+or permission change.
