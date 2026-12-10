@@ -1,5 +1,5 @@
 name = "lightfare-api"
-main = "src/index.ts"
+main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 # Top-level keys must stay above the first table header.

@@ -33,17 +33,49 @@ export JAVA_HOME=$HOME/.local/opt/temurin21
 ./gradlew :tool:lightSdkValidateDependencies # dependency allowlist and import policy
 ```
 
-A build that talks to Fat Secret reads credentials from `~/.config/lightfare/fatsecret.env`
+A direct-mode build (`-PfatSecretDirect=true`) reads credentials
 (`FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET`), which is outside the repository and never committed. A
 build without that file fails loudly unless `-PallowNoFatSecret=true` is passed, which produces a
 bundled-catalogue-only binary.
 
-## Fat Secret and the proxy
+## The API, spelled out
 
-Fat Secret's terms require tokens to be minted from a proxy and calls to come from an approved address, so the
-**distributed** build must not carry the client secret — it goes through `api/`, a Cloudflare Worker that holds
-the credentials, caches the token and the answers, and passes Fat Secret's own JSON through. A personal build
-may inject the credentials at build time and talk to Fat Secret directly.
+The app talks to a small open-source API that lives in this repository at **`api/`** (see
+`api/README.md`). It exists for exactly one reason: Fat Secret's terms require the OAuth token to be minted
+from a server and require calls to come from an approved address, so the credential cannot ship inside an
+APK.
+
+It is deployed at **https://lightfare-api.wise-joy6279.workers.dev** as a Cloudflare Worker — one JavaScript
+file, no build step, no framework, no database of its own. Every line of it is in `api/src/index.js`.
+
+| the app calls | the proxy does | cached for |
+|---|---|---|
+| `GET /v1/search?q=&page=` | `foods.search.v3` | 10 minutes |
+| `GET /v1/food/{id}` | `food.v3` | 7 days |
+| `GET /v1/barcode/{code}` | `food.barcode.find-by-id.v3` | 30 days |
+| `GET /v1/health` | reports whether its credentials are configured | — |
+
+Responses are Fat Secret's own JSON, unchanged. Errors are a small fixed set — `not_configured`,
+`rate_limited`, `unknown_barcode`, `bad_request`, `not_found` — which the app turns into its one-line
+notices.
+
+**What the proxy keeps:** the Fat Secret client id and secret, as Worker secrets; a cached OAuth token; the
+cached responses above; and a counter of the day's upstream calls so it degrades politely instead of being
+cut off. **What it does not keep:** request logs, IP addresses, user ids, or anything that links one search to
+another. There is no analytics and no third-party code in it.
+
+**Verify it yourself:** the health endpoint answers without credentials (`{"ok":true,...}`), and the whole
+service can be run locally with `cd api && npx wrangler dev`. Anyone can deploy their own copy and point a
+build at it with `-PlightfareApiUrl=` — the app has no dependency on this particular deployment.
+
+**Opt-in.** A fresh install makes no network calls at all: search reads the bundled catalogue, and Settings
+carries a `FAT SECRET SEARCH` row that is off until the owner turns it on, behind a panel that names the only
+three things that leave the phone — the words typed into a search, a barcode, and the id of a food opened —
+and states that meals, weight, fasts, water and history never do.
+
+A personal build may instead inject credentials at build time and talk to Fat Secret directly
+(`-PfatSecretDirect=true`); that path is not used for distribution.
+
 
 ## Layout
 
