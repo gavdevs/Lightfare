@@ -31,13 +31,26 @@ The detail MUST list every tracked nutrient with its value, unit and percent of 
 
 ### Requirement: The amount can be changed with a live preview
 
-The detail MUST let the user change the entry's amount by stepping the current unit and by cycling unit between grams, ounces and servings. The displayed calories and macros MUST recalculate from the pending amount before saving, and saving MUST persist the new amount and refreshed totals.
+The detail MUST let the user change the entry's amount by stepping it with plus and minus in the current unit, and by selecting the unit from a dropdown that lists grams, ounces and servings. The amount itself MUST be selectable for direct entry: tapping the number opens numeric entry, and the entered value MUST be validated and clamped to the allowed range rather than silently ignored. Whichever way the value changes, the displayed calories and macros MUST recalculate from the pending amount before saving, and saving MUST persist the new amount and refreshed totals.
 
 #### Scenario: Stepping the amount
 
 - **WHEN** the user increases 16 g to 32 g
 - **THEN** the displayed calories and macros double before the user saves
 - **AND** saving stores 32 g with the doubled totals
+
+#### Scenario: Unit chosen from a dropdown
+
+- **WHEN** the user opens the unit control
+- **THEN** a list offers grams, ounces and servings
+- **AND** choosing one re-expresses the same quantity in that unit
+- **AND** there are no cycle arrows for the unit
+
+#### Scenario: Typing the amount
+
+- **WHEN** the user taps the amount and enters 47
+- **THEN** the field holds 47 in the selected unit and the preview recalculates
+- **AND** an out-of-range or non-numeric entry is clamped or rejected, never silently dropped
 
 #### Scenario: Discarding a change
 
