@@ -73,7 +73,7 @@ val lightfareApiUrl = providers.gradleProperty("lightfareApiUrl").orNull?.trim()
     ?: envValues(File(System.getProperty("user.home"), ".config/lightfare/api.env"))["LIGHTFARE_API_URL"]
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
-    ?: "https://lightfare-api.wise-joy6279.workers.dev"
+    ?: "https://lightfare.loosewire.dev"
 
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
