@@ -145,6 +145,11 @@ class MealScreen(
                                 MealEntryRow(
                                     entry = entry,
                                     selected = entry.id == state.selectedId,
+                                    onClick = if (date == state.today) {
+                                        { navigateTo({ EntryEditScreen(it, entry.id) }) }
+                                    } else {
+                                        null
+                                    },
                                 )
                                 Hairline()
                             }
@@ -183,11 +188,13 @@ class MealScreen(
 }
 
 @Composable
-private fun MealEntryRow(entry: EntryEntity, selected: Boolean) {
+private fun MealEntryRow(entry: EntryEntity, selected: Boolean, onClick: (() -> Unit)?) {
+    val modifier = Modifier
+        .fillMaxWidth()
+        .let { base -> if (onClick != null) base.lightClickable(onClick = onClick) else base }
+        .padding(vertical = 0.75f.gridUnitsAsDp())
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 0.75f.gridUnitsAsDp()),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

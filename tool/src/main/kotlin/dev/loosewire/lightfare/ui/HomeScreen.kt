@@ -134,7 +134,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             waterGoalMl = settings.waterGoalMl,
             unitSystem = settings.unitSystem(),
             activeFastStart = active?.takeIf { it.endMillis == null }?.startMillis,
-            fastPresetHours = settings.fastingPresetHours,
+            fastPresetHours = active?.presetHours ?: settings.fastingPresetHours,
         )
     }
 }
@@ -176,6 +176,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                 LightBottomBar(
                     items = listOf(
                         LightBarButton.Text(
+                            text = "FAST",
+                            onClick = {
+                                navigateTo({ FastScreen(it) }) {
+                                    viewModel.refresh()
+                                }
+                            },
+                        ),
+                        LightBarButton.Text(
                             text = "DIARY",
                             onClick = {
                                 navigateTo({ DiaryScreen(it) })
@@ -205,7 +213,6 @@ private fun HomePanel(
     val targets = state.targets
     val goalKcal = targets?.kcal ?: 0.0
     val remaining = DayTotals.remainingKcal(goalKcal, state.totals)
-    val now = System.currentTimeMillis()
 
     LightScrollView(
         modifier = modifier
@@ -320,8 +327,12 @@ private fun HomePanel(
 
         val waterText = Units.formatVolume(state.waterMl, state.unitSystem)
         val waterGoal = Units.formatVolume(state.waterGoalMl, state.unitSystem)
+        val glass = Units.formatWaterQuickAdd(
+            Units.waterGlassMillilitres(state.unitSystem),
+            state.unitSystem,
+        )
         LightText(
-            text = "WATER $waterText / $waterGoal",
+            text = "WATER $waterText / $waterGoal · ADD $glass",
             variant = LightTextVariant.Copy,
             modifier = Modifier
                 .fillMaxWidth()
@@ -329,22 +340,10 @@ private fun HomePanel(
                 .padding(vertical = 0.5f.gridUnitsAsDp()),
         )
 
-        val start = state.activeFastStart
-        val fastText = if (start != null) {
-            val elapsed = Fasting.formatElapsed(Fasting.elapsedMillis(start, null, now))
-            val end = Fasting.targetEndMillis(start, state.fastPresetHours)
-            val eatsAt = end?.let { " · EATS AT ${Format.clockTime(it)}" } ?: ""
-            "FAST $elapsed$eatsAt"
-        } else {
-            "FAST · TAP TO START"
-        }
-        LightText(
-            text = fastText.uppercase(Locale.US),
-            variant = LightTextVariant.Copy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lightClickable(onClick = onFast)
-                .padding(vertical = 0.5f.gridUnitsAsDp()),
+        HomeFastLine(
+            start = state.activeFastStart,
+            presetHours = state.fastPresetHours,
+            onFast = onFast,
         )
 
         state.error?.let {
@@ -356,6 +355,28 @@ private fun HomePanel(
             )
         }
     }
+}
+
+/** Only the fast line ticks, so the rest of Home does not recompose every second. */
+@Composable
+private fun HomeFastLine(start: Long?, presetHours: Int, onFast: () -> Unit) {
+    val text = if (start == null) {
+        "FAST · TAP TO START"
+    } else {
+        val now = rememberNow()
+        val elapsed = Fasting.formatElapsed(Fasting.elapsedMillis(start, null, now))
+        val end = Fasting.targetEndMillis(start, presetHours)
+        val eatsAt = end?.let { " · EATS AT ${Format.clockTime(it)}" } ?: ""
+        "FAST $elapsed$eatsAt"
+    }
+    LightText(
+        text = text.uppercase(Locale.US),
+        variant = LightTextVariant.Copy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onFast)
+            .padding(vertical = 0.5f.gridUnitsAsDp()),
+    )
 }
 
 @Composable

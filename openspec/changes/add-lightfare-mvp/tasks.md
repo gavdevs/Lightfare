@@ -27,11 +27,11 @@ Phased so the app is testable as early as possible. Card 1 = phases 1–3.
 
 ## 4. Diary depth
 
-- [ ] 4.1 Copy a meal or a whole day forward from any previous day, with confirm
-- [ ] 4.2 Edit and delete an entry; servings in 0.25 steps, unit switch recomputes, never rewrites stored grams
-- [ ] 4.3 Barcode: scan via the SDK camera, look up, link-unknown flow
-- [ ] 4.4 Water: quick add in the configured unit, goal from settings
-- [ ] 4.5 Fasting: start/stop, preset windows, elapsed derived from timestamps, survives restart
+- [x] 4.1 Copy a meal or a whole day forward from any previous day, with confirm
+- [x] 4.2 Edit and delete an entry; servings in 0.25 steps, unit switch recomputes, never rewrites stored grams
+- [x] 4.3 Barcode: scan via the SDK camera, look up, link-unknown flow
+- [x] 4.4 Water: quick add in the configured unit, goal from settings
+- [x] 4.5 Fasting: start/stop, preset windows, elapsed derived from timestamps, survives restart
 
 ## 5. Settings
 

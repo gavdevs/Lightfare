@@ -177,6 +177,21 @@ class DiaryScreen(
                         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
                     }
                 }
+
+                LightBottomBar(
+                    items = listOf(
+                        LightBarButton.Text(
+                            text = "COPY",
+                            onClick = {
+                                navigateTo(
+                                    { CopyScreen(it, state.today, state.date) },
+                                ) { count ->
+                                    if (count > 0) viewModel.refresh()
+                                }
+                            },
+                        ),
+                    ),
+                )
             }
         }
     }

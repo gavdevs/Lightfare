@@ -44,6 +44,8 @@ fun SettingsEntity.dietPreset(): DietPreset =
     DietPreset.entries.firstOrNull { it.name.equals(dietPreset, ignoreCase = true) }
         ?: DietPreset.BALANCED
 
+data class CopyDay(val date: String, val items: Int, val kcal: Double)
+
 class DiaryRepository(
     private val database: LightfareDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -52,6 +54,7 @@ class DiaryRepository(
     private val days = database.dayDao()
     private val water = database.waterDao()
     private val fasts = database.fastDao()
+    private val barcodes = database.barcodeDao()
     private val settingsDao = database.settingsDao()
     private val targetDao = database.targetDao()
 
@@ -123,8 +126,9 @@ class DiaryRepository(
         meal: String,
         quantity: Double,
         unit: Units.ServingUnit,
+        gramsOverride: Double? = null,
     ): Long {
-        val grams = unit.gramsFor(quantity, choice.servingGrams)
+        val grams = gramsOverride ?: unit.gramsFor(quantity, choice.servingGrams)
         val amounts = choice.per100g.forGrams(grams)
         val entry = EntryEntity(
             date = date,
@@ -134,6 +138,7 @@ class DiaryRepository(
             grams = grams,
             quantity = quantity,
             unit = unit.label,
+            servingGrams = choice.servingGrams,
             energyKcal = amounts.energyKcal,
             proteinG = amounts.proteinG,
             fatG = amounts.fatG,
@@ -157,6 +162,65 @@ class DiaryRepository(
         val id = entries.insert(entry)
         days.insert(DayEntity(date = date, createdAt = clock()))
         return id
+    }
+
+    /** Re-derives the nutrient snapshot from the entry's own mass, never from a display unit. */
+    suspend fun updateEntry(
+        id: Long,
+        quantity: Double,
+        unit: Units.ServingUnit,
+        grams: Double,
+    ) {
+        val stored = entries.byId(id) ?: return
+        val amounts = if (stored.grams > 0.0) {
+            stored.amounts().scaledBy(grams / stored.grams)
+        } else {
+            stored.amounts()
+        }
+        entries.update(
+            stored.withAmounts(amounts).copy(
+                quantity = quantity,
+                unit = unit.label,
+                grams = grams,
+            ),
+        )
+    }
+
+    suspend fun deleteEntry(id: Long) {
+        entries.deleteById(id)
+    }
+
+    /** Copies fresh rows into [toDate]; a null [meal] copies the whole day. */
+    suspend fun copyEntries(fromDate: String, toDate: String, meal: String?): Int {
+        val source = if (meal == null) entries.forDate(fromDate) else entries.forMeal(fromDate, meal)
+        if (source.isEmpty()) return 0
+        val copies = CopyForward.copies(source, toDate, clock())
+        entries.insertAll(copies)
+        days.insert(DayEntity(date = toDate, createdAt = clock()))
+        return copies.size
+    }
+
+    suspend fun copyableDays(before: String): List<CopyDay> =
+        entries.datesBefore(before).map { date ->
+            val dayEntries = entries.forDate(date)
+            CopyDay(
+                date = date,
+                items = dayEntries.size,
+                kcal = dayEntries.sumOf { it.energyKcal ?: 0.0 },
+            )
+        }
+
+    suspend fun barcode(code: String): BarcodeEntity? = barcodes.byBarcode(code)
+
+    suspend fun linkBarcode(code: String, foodId: Long, foodName: String) {
+        barcodes.upsert(
+            BarcodeEntity(barcode = code, foodId = foodId, foodName = foodName),
+        )
+    }
+
+    suspend fun saveFastPreset(hours: Int) {
+        val stored = settings()
+        settingsDao.upsert(stored.copy(fastingPresetHours = hours, updatedAt = clock()))
     }
 
     fun today(): String = DayKey.today()

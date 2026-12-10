@@ -42,6 +42,8 @@ data class EntryEntity(
     @ColumnInfo(name = "grams") val grams: Double,
     @ColumnInfo(name = "quantity") val quantity: Double,
     @ColumnInfo(name = "unit") val unit: String,
+    @ColumnInfo(name = "serving_grams", defaultValue = "100.0")
+    val servingGrams: Double,
     @ColumnInfo(name = "energy_kcal") val energyKcal: Double?,
     @ColumnInfo(name = "protein_g") val proteinG: Double?,
     @ColumnInfo(name = "fat_g") val fatG: Double?,
