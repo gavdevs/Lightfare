@@ -42,6 +42,87 @@ class MacroSharesTest {
     }
 }
 
+class MacroPercentagesTest {
+    @Test
+    fun aFullDaySumsToHundred() {
+        val percentages = Macros.percentages(Macros.energyShares(142.0, 68.0, 134.0))
+        assertEquals(28, percentages.protein)
+        assertEquals(13, percentages.carbohydrate)
+        assertEquals(59, percentages.fat)
+        assertEquals(100, percentages.total)
+    }
+
+    @Test
+    fun roundingKeepsTheLeftoverPointOnTheLargestRemainder() {
+        val thirds = Macros.percentages(MacroShares(1.0 / 3, 1.0 / 3, 1.0 / 3))
+        assertEquals(34, thirds.protein)
+        assertEquals(33, thirds.carbohydrate)
+        assertEquals(33, thirds.fat)
+        assertEquals(100, thirds.total)
+    }
+
+    @Test
+    fun unknownAndZeroMacrosHaveNoPercentage() {
+        val percentage = Macros.percentages(MacroShares(protein = null, carbohydrate = 0.4, fat = 0.6))
+        assertNull(percentage.protein)
+        assertEquals(40, percentage.carbohydrate)
+        assertEquals(60, percentage.fat)
+        assertEquals(100, percentage.total)
+
+        val zeroed = Macros.percentages(MacroShares(0.0, 0.4, 0.6))
+        assertNull(zeroed.protein)
+        assertEquals(100, zeroed.total)
+
+        val none = Macros.percentages(MacroShares(null, null, null))
+        assertNull(none.percentOf(MacroShade.PROTEIN))
+        assertEquals(0, none.total)
+    }
+}
+
+class MacroShadeLadderTest {
+    @Test
+    fun everyMacroHasItsOwnStepFromContentToField() {
+        val steps = MacroShade.entries.map { it.mix }
+        assertEquals(3, steps.size)
+        assertEquals(steps.size, steps.toSet().size)
+        assertEquals(0f, MacroShade.PROTEIN.mix)
+        assertTrue(MacroShade.PROTEIN.mix < MacroShade.CARBOHYDRATE.mix)
+        assertTrue(MacroShade.CARBOHYDRATE.mix < MacroShade.FAT.mix)
+        assertTrue(MacroShade.FAT.mix < 1f)
+    }
+}
+
+class GaugeTest {
+    @Test
+    fun fillIsTheValueShareOfTheCeiling() {
+        val reading = assertNotNull(Gauge.of(1995.0, 2387.0))
+        assertEquals(1995.0 / 2387.0, reading.fill.toDouble(), 1e-6)
+        assertEquals(1f, reading.ceiling)
+        assertFalse(reading.over)
+
+        val half = assertNotNull(Gauge.of(15.0, 30.0))
+        assertEquals(0.5f, half.fill)
+        assertEquals(1f, half.ceiling)
+    }
+
+    @Test
+    fun overClampsTheFillAndKeepsTheCeilingInside() {
+        val reading = assertNotNull(Gauge.of(33.0, 30.0))
+        assertEquals(1f, reading.fill)
+        assertEquals(30.0 / 33.0, reading.ceiling.toDouble(), 1e-6)
+        assertTrue(reading.over)
+        assertEquals(false, DayTotals.underNetCarbCeiling(33.0, 30.0))
+    }
+
+    @Test
+    fun noCeilingMeansNoGauge() {
+        assertNull(Gauge.of(33.0, null))
+        assertNull(Gauge.of(null, 30.0))
+        assertNull(Gauge.of(33.0, 0.0))
+        assertNull(DayTotals.underNetCarbCeiling(33.0, null))
+    }
+}
+
 class WaterScaleTest {
     @Test
     fun steppingAddsOneContainerAndFillsOneGlyph() {
