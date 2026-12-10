@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -515,6 +516,8 @@ private fun MealPickerPanel(
                     .padding(vertical = 0.75f.gridUnitsAsDp()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                GlyphIcon(mealGlyph(meal))
+                Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
                 LightText(
                     text = if (suggested) "> ${Meals.label(meal).uppercase()}" else Meals.label(meal).uppercase(),
                     variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,

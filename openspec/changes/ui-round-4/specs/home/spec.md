@@ -41,8 +41,21 @@ Section boundaries SHALL carry two grid units. No element SHALL shrink or tighte
 - **AND** the gaps match the values above, measured in pixels from a UI dump
 - **AND** content below the fold is reached by scrolling, never by shrinking
 
-### Requirement: Footer height is fixed and small
+### Requirement: Micronutrient rows get extra air
 
+The micronutrient list SHALL be spaced more generously than the macro block: one full grid unit between
+micronutrient rows, and 0.6 grid units from the section header to the first row. Each row's own content
+keeps its size; only the separation grows. The list SHALL still scroll, and no row may be dropped to make
+the list fit.
+
+#### Scenario: twelve tracked micronutrients
+
+- **WHEN** the panel draws the micronutrient list
+- **THEN** consecutive rows are separated by one grid unit
+- **AND** the header sits 0.6 units above the first row
+- **AND** rows below the fold are reached by scrolling
+
+### Requirement: Footer height is fixed and small
 The footer SHALL use glyph boxes smaller than the approved round's previous size and SHALL keep one grid
 unit of stroke weight. Its total height SHALL NOT change when the left slot's glyph changes between the
 alarm and the back control.
@@ -52,3 +65,28 @@ alarm and the back control.
 - **WHEN** the left slot changes from the alarm glyph to back
 - **THEN** the bar's height stays identical
 - **AND** no glyph exceeds the box
+
+### Requirement: Section anchors and meal rows draw local glyphs
+
+Every home section header SHALL carry a one-unit local glyph on its leading edge, centred with the
+kicker and never changing the header's height: flame (remaining calories), leaf (macros), water drop
+(water), star (micronutrients), seven-day chart (week). Diary and quick-add meal rows SHALL carry a
+one-unit glyph beside the meal name for breakfast, lunch, dinner and snacks, inside the row's height.
+
+#### Scenario: reading home and the diary
+
+- **WHEN** home, the diary or quick add draws
+- **THEN** each section header and meal row shows its glyph
+- **AND** no header or row is taller than it was without its glyph
+
+### Requirement: Local glyphs share one stroke and clear accessibility roles
+
+Local glyphs SHALL use one stroke family: one weight, square caps, mitred joins, no fills. Decorative
+glyphs SHALL be hidden from accessibility services; a glyph that is a control's only label SHALL carry
+a content description.
+
+#### Scenario: a glyph beside a label
+
+- **WHEN** a screen reader traverses a header or meal row
+- **THEN** the decorative glyph is not announced
+- **AND** the row's text remains the label

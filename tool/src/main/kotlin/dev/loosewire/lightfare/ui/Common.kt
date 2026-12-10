@@ -88,13 +88,13 @@ fun SectionDivider() {
 }
 
 /**
- * Caps label on its own line, with an optional trailing action keeping the right edge.
- *
- * No icon: the SDK set carries no flame, leaf, drop or trend, and the local one-unit glyphs that
- * stood in for them drew a second stroke weight beside the SDK alarm. A text anchor is one family.
+ * A local glyph and caps label on the same line, with an optional trailing action keeping the
+ * right edge. The glyph is one unit square, so the row is still the height of the kicker's line
+ * box and the glyph sits on the kicker's optical centre.
  */
 @Composable
 fun SectionHeader(
+    glyph: Glyph,
     label: String,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
@@ -103,6 +103,8 @@ fun SectionHeader(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        GlyphIcon(glyph)
+        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
         Kicker(label, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
