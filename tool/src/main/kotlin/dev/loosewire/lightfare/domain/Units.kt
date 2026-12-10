@@ -63,6 +63,8 @@ object Units {
 
         fun next(): ServingUnit = entries[(ordinal + 1) % entries.size]
 
+        fun previous(): ServingUnit = entries[(ordinal + entries.size - 1) % entries.size]
+
         private enum class Kind { MASS, VOLUME, SERVING }
     }
 
@@ -98,6 +100,12 @@ object Units {
     fun waterGlassMillilitres(system: UnitSystem): Double = when (system) {
         UnitSystem.METRIC -> 250.0
         UnitSystem.IMPERIAL -> 8.0 * MILLILITRES_PER_FLUID_OUNCE
+    }
+
+    /** Quick-add label in the unit the glass is actually measured in. */
+    fun formatWaterQuickAdd(ml: Double, system: UnitSystem): String = when (system) {
+        UnitSystem.METRIC -> "${ml.roundToLong()} ml"
+        UnitSystem.IMPERIAL -> "${oneDecimal(ml / MILLILITRES_PER_FLUID_OUNCE)} fl oz"
     }
 
     private fun oneDecimal(value: Double): String {

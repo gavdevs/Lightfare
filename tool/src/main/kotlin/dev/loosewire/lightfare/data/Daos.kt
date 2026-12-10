@@ -30,8 +30,20 @@ interface EntryDao {
     @Insert
     suspend fun insert(entry: EntryEntity): Long
 
+    @Insert
+    suspend fun insertAll(entries: List<EntryEntity>): List<Long>
+
+    @Update
+    suspend fun update(entry: EntryEntity)
+
+    @Query("DELETE FROM entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("SELECT * FROM entries WHERE date = :date ORDER BY id")
     suspend fun forDate(date: String): List<EntryEntity>
+
+    @Query("SELECT DISTINCT date FROM entries WHERE date < :before ORDER BY date DESC")
+    suspend fun datesBefore(before: String): List<String>
 
     @Query("SELECT * FROM entries WHERE date = :date AND meal = :meal ORDER BY id")
     suspend fun forMeal(date: String, meal: String): List<EntryEntity>

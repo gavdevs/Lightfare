@@ -30,27 +30,30 @@ data class NutrientAmounts(
     /** Scale a per-100 g vector to [grams] of food. */
     fun forGrams(grams: Double): NutrientAmounts {
         val factor = grams / 100.0
-        return NutrientAmounts(
-            energyKcal = energyKcal?.times(factor),
-            proteinG = proteinG?.times(factor),
-            fatG = fatG?.times(factor),
-            saturatedFatG = saturatedFatG?.times(factor),
-            carbohydrateG = carbohydrateG?.times(factor),
-            fibreG = fibreG?.times(factor),
-            sugarsG = sugarsG?.times(factor),
-            sodiumMg = sodiumMg?.times(factor),
-            potassiumMg = potassiumMg?.times(factor),
-            calciumMg = calciumMg?.times(factor),
-            ironMg = ironMg?.times(factor),
-            magnesiumMg = magnesiumMg?.times(factor),
-            zincMg = zincMg?.times(factor),
-            vitaminAMcg = vitaminAMcg?.times(factor),
-            vitaminCMg = vitaminCMg?.times(factor),
-            vitaminDMcg = vitaminDMcg?.times(factor),
-            vitaminB12Mcg = vitaminB12Mcg?.times(factor),
-            folateMcg = folateMcg?.times(factor),
-        )
+        return scaledBy(factor)
     }
+
+    /** Rescale a vector already measured in grams, e.g. when an entry's portion changes. */
+    fun scaledBy(factor: Double): NutrientAmounts = NutrientAmounts(
+        energyKcal = energyKcal?.times(factor),
+        proteinG = proteinG?.times(factor),
+        fatG = fatG?.times(factor),
+        saturatedFatG = saturatedFatG?.times(factor),
+        carbohydrateG = carbohydrateG?.times(factor),
+        fibreG = fibreG?.times(factor),
+        sugarsG = sugarsG?.times(factor),
+        sodiumMg = sodiumMg?.times(factor),
+        potassiumMg = potassiumMg?.times(factor),
+        calciumMg = calciumMg?.times(factor),
+        ironMg = ironMg?.times(factor),
+        magnesiumMg = magnesiumMg?.times(factor),
+        zincMg = zincMg?.times(factor),
+        vitaminAMcg = vitaminAMcg?.times(factor),
+        vitaminCMg = vitaminCMg?.times(factor),
+        vitaminDMcg = vitaminDMcg?.times(factor),
+        vitaminB12Mcg = vitaminB12Mcg?.times(factor),
+        folateMcg = folateMcg?.times(factor),
+    )
 
     operator fun plus(other: NutrientAmounts): NutrientAmounts = NutrientAmounts(
         energyKcal = sumNullable(energyKcal, other.energyKcal),

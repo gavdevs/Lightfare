@@ -3,6 +3,7 @@ package dev.loosewire.lightfare.data
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.buildDatabase
 
@@ -29,7 +30,7 @@ abstract class FoodDatabase : RoomDatabase() {
         SettingsEntity::class,
         TargetEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -43,8 +44,19 @@ abstract class LightfareDatabase : RoomDatabase() {
     abstract fun targetDao(): TargetDao
 }
 
-/** Present from v1 so the next user-data schema change has an obvious home. */
-val LIGHTFARE_MIGRATIONS: Array<Migration> = emptyArray()
+/**
+ * v2 stores the food's serving size with each entry so editing can switch between servings and
+ * mass without guessing; rows logged before v2 keep a 100 g serving.
+ */
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE entries ADD COLUMN serving_grams REAL NOT NULL DEFAULT 100.0",
+        )
+    }
+}
+
+val LIGHTFARE_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {

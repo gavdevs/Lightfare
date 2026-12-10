@@ -17,6 +17,22 @@ class FoodRepository(
     private val foods: FoodDao,
     private val customFoods: CustomFoodDao,
 ) {
+    /** A barcode or a link stores only the shipped food id, so edits can reload the full food. */
+    suspend fun byId(foodId: Long): FoodChoice? {
+        val food = foods.food(foodId) ?: return null
+        val per100g = nutrientAmounts(
+            foods.nutrients(foodId).associate { it.code to it.amountPer100g },
+        )
+        return FoodChoice(
+            foodId = food.id,
+            name = food.name,
+            category = food.category,
+            servingGrams = food.servingGrams,
+            servingLabel = food.servingLabel,
+            per100g = per100g,
+        )
+    }
+
     suspend fun search(text: String, limit: Int = 40): List<FoodChoice> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return emptyList()

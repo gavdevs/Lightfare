@@ -134,7 +134,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             waterGoalMl = settings.waterGoalMl,
             unitSystem = settings.unitSystem(),
             activeFastStart = active?.takeIf { it.endMillis == null }?.startMillis,
-            fastPresetHours = settings.fastingPresetHours,
+            fastPresetHours = active?.presetHours ?: settings.fastingPresetHours,
         )
     }
 }
@@ -175,6 +175,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
                 LightBottomBar(
                     items = listOf(
+                        LightBarButton.Text(
+                            text = "FAST",
+                            onClick = {
+                                navigateTo({ FastScreen(it) }) {
+                                    viewModel.refresh()
+                                }
+                            },
+                        ),
                         LightBarButton.Text(
                             text = "DIARY",
                             onClick = {
@@ -320,8 +328,12 @@ private fun HomePanel(
 
         val waterText = Units.formatVolume(state.waterMl, state.unitSystem)
         val waterGoal = Units.formatVolume(state.waterGoalMl, state.unitSystem)
+        val glass = Units.formatWaterQuickAdd(
+            Units.waterGlassMillilitres(state.unitSystem),
+            state.unitSystem,
+        )
         LightText(
-            text = "WATER $waterText / $waterGoal",
+            text = "WATER $waterText / $waterGoal · ADD $glass",
             variant = LightTextVariant.Copy,
             modifier = Modifier
                 .fillMaxWidth()

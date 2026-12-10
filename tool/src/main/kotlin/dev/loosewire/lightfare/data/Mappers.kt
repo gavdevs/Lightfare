@@ -46,6 +46,27 @@ fun EntryEntity.amounts(): NutrientAmounts = NutrientAmounts(
     folateMcg = folateMcg,
 )
 
+fun EntryEntity.withAmounts(amounts: NutrientAmounts): EntryEntity = copy(
+    energyKcal = amounts.energyKcal,
+    proteinG = amounts.proteinG,
+    fatG = amounts.fatG,
+    saturatedFatG = amounts.saturatedFatG,
+    carbohydrateG = amounts.carbohydrateG,
+    fibreG = amounts.fibreG,
+    sugarsG = amounts.sugarsG,
+    sodiumMg = amounts.sodiumMg,
+    potassiumMg = amounts.potassiumMg,
+    calciumMg = amounts.calciumMg,
+    ironMg = amounts.ironMg,
+    magnesiumMg = amounts.magnesiumMg,
+    zincMg = amounts.zincMg,
+    vitaminAMcg = amounts.vitaminAMcg,
+    vitaminCMg = amounts.vitaminCMg,
+    vitaminDMcg = amounts.vitaminDMcg,
+    vitaminB12Mcg = amounts.vitaminB12Mcg,
+    folateMcg = amounts.folateMcg,
+)
+
 fun CustomFoodEntity.amountsPer100g(): NutrientAmounts = NutrientAmounts(
     energyKcal = energyKcal,
     proteinG = proteinG,

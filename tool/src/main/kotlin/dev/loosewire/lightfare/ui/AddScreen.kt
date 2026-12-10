@@ -38,6 +38,7 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.FoodChoice
 import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToLong
 
 data class AddState(
     val query: String = "",
@@ -55,12 +55,12 @@ data class AddState(
     val selected: FoodChoice? = null,
     val quantity: Double = 1.0,
     val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
+    val grams: Double = 0.0,
+    val linkingBarcode: String? = null,
+    val knownBarcode: String? = null,
     val savedId: Long? = null,
     val error: String? = null,
 ) {
-    val grams: Double
-        get() = selected?.let { unit.gramsFor(quantity, it.servingGrams) } ?: 0.0
-
     val kcal: Double?
         get() = selected?.per100g?.forGrams(grams)?.energyKcal
 }
@@ -78,7 +78,15 @@ class AddViewModel(
     fun search(text: String) {
         val request = ++searchGeneration
         val query = text.trim()
-        _state.update { it.copy(query = query, searching = query.isNotEmpty(), selected = null, error = null) }
+        _state.update {
+            it.copy(
+                query = query,
+                searching = query.isNotEmpty(),
+                selected = null,
+                knownBarcode = null,
+                error = null,
+            )
+        }
         if (query.isEmpty()) {
             _state.update { it.copy(results = emptyList(), searching = false) }
             return
@@ -88,7 +96,12 @@ class AddViewModel(
             // Only the newest query may publish results.
             if (request != searchGeneration) return@launch
             result.onSuccess { choices ->
-                _state.update { it.copy(results = choices, searching = false) }
+                val linkable = if (_state.value.linkingBarcode != null) {
+                    choices.filter { it.foodId != null }
+                } else {
+                    choices
+                }
+                _state.update { it.copy(results = linkable, searching = false) }
             }.onFailure { error ->
                 _state.update {
                     it.copy(searching = false, error = error.message ?: "Search failed")
@@ -103,42 +116,105 @@ class AddViewModel(
                 selected = choice,
                 quantity = 1.0,
                 unit = Units.ServingUnit.SERVING,
+                grams = choice.servingGrams,
             )
         }
     }
 
     fun clearSelection() {
-        _state.update { it.copy(selected = null) }
+        _state.update { it.copy(selected = null, knownBarcode = null) }
     }
 
     fun changeQuantity(delta: Double) {
-        _state.update {
-            it.copy(quantity = round2((it.quantity + delta).coerceAtLeast(0.25)))
+        _state.update { current ->
+            val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
+            current.copy(
+                quantity = quantity,
+                grams = ServingEdit.gramsFor(quantity, current.unit, current.selected?.servingGrams ?: 0.0),
+            )
         }
     }
 
+    /** Switching the display unit keeps [AddState.grams] exactly as it was. */
     fun cycleUnit() {
-        val current = _state.value
-        val choice = current.selected ?: return
-        val grams = current.unit.gramsFor(current.quantity, choice.servingGrams)
-        val next = current.unit.next()
-        _state.update {
-            it.copy(unit = next, quantity = round2(next.amountFor(grams, choice.servingGrams)))
+        _state.update { current ->
+            val choice = current.selected ?: return@update current
+            val next = current.unit.next()
+            current.copy(
+                unit = next,
+                quantity = ServingEdit.displayQuantity(
+                    current.grams,
+                    next,
+                    choice.servingGrams,
+                ),
+            )
+        }
+    }
+
+    fun onBarcode(raw: String) {
+        val code = raw.trim()
+        if (code.isEmpty()) return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val link = diary.barcode(code)
+                    link to link?.let { foods.byId(it.foodId) }
+                }
+            }
+            result.onSuccess { (_, choice) ->
+                if (choice != null) {
+                    _state.update {
+                        it.copy(
+                            selected = choice,
+                            quantity = 1.0,
+                            unit = Units.ServingUnit.SERVING,
+                            grams = choice.servingGrams,
+                            linkingBarcode = null,
+                            knownBarcode = code,
+                            query = "",
+                            results = emptyList(),
+                            error = null,
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            selected = null,
+                            linkingBarcode = code,
+                            knownBarcode = null,
+                            query = "",
+                            results = emptyList(),
+                            error = null,
+                        )
+                    }
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not read the barcode") }
+            }
         }
     }
 
     fun save() {
         val current = _state.value
         val choice = current.selected ?: return
+        val code = current.linkingBarcode
+        if (code != null && choice.foodId == null) {
+            _state.update { it.copy(error = "Custom foods cannot be linked to a barcode") }
+            return
+        }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    if (code != null && choice.foodId != null) {
+                        diary.linkBarcode(code, choice.foodId, choice.name)
+                    }
                     diary.log(
                         choice = choice,
                         date = date,
                         meal = meal,
                         quantity = current.quantity,
                         unit = current.unit,
+                        gramsOverride = current.grams,
                     )
                 }
             }
@@ -148,8 +224,6 @@ class AddViewModel(
                 }
         }
     }
-
-    private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
 }
 
 class AddScreen(
@@ -194,6 +268,18 @@ class AddScreen(
                             editText(title = title, text = text, singleLine = true, submitLabel = "SEARCH", onResult = onResult)
                         },
                     )
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(
+                                text = "BARCODE",
+                                onClick = {
+                                    navigateTo({ BarcodeScreen(it) }) { code ->
+                                        viewModel.onBarcode(code)
+                                    }
+                                },
+                            ),
+                        ),
+                    )
                 } else {
                     ServingPanel(
                         state = state,
@@ -205,7 +291,10 @@ class AddScreen(
                     LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "BACK", onClick = viewModel::clearSelection),
-                            LightBarButton.Text(text = "SAVE", onClick = viewModel::save),
+                            LightBarButton.Text(
+                                text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
+                                onClick = viewModel::save,
+                            ),
                         ),
                     )
                 }
@@ -231,6 +320,13 @@ private fun SearchPanel(
             .fillMaxWidth()
             .padding(horizontal = 1f.gridUnitsAsDp()),
     ) {
+        state.linkingBarcode?.let { code ->
+            LightText(
+                text = "CODE $code NOT LINKED · SEARCH A FOOD TO LINK",
+                variant = LightTextVariant.Detail,
+                modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
+            )
+        }
         LightTextField(
             label = "SEARCH",
             value = state.query,
@@ -255,7 +351,11 @@ private fun SearchPanel(
                 contentAlignment = Alignment.Center,
             ) {
                 LightText(
-                    text = "SEARCH THE BUNDLED FOOD DATABASE",
+                    text = if (state.linkingBarcode != null) {
+                        "SEARCH FOR THE FOOD THIS CODE BELONGS TO"
+                    } else {
+                        "SEARCH THE BUNDLED FOOD DATABASE"
+                    },
                     variant = LightTextVariant.Detail,
                     lighten = true,
                     align = TextAlign.Center,
@@ -324,6 +424,21 @@ private fun ServingPanel(
         Kicker(
             "${choice.category.uppercase()} · ${choice.per100g.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL / 100 G",
         )
+        state.knownBarcode?.let { code ->
+            LightText(
+                text = "BARCODE $code · LINKED",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
+            )
+        }
+        state.linkingBarcode?.let { code ->
+            LightText(
+                text = "BARCODE $code · LINK TO THIS FOOD ON SAVE",
+                variant = LightTextVariant.Detail,
+                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
+            )
+        }
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
 
