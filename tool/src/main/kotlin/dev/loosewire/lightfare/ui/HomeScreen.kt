@@ -213,7 +213,6 @@ private fun HomePanel(
     val targets = state.targets
     val goalKcal = targets?.kcal ?: 0.0
     val remaining = DayTotals.remainingKcal(goalKcal, state.totals)
-    val now = System.currentTimeMillis()
 
     LightScrollView(
         modifier = modifier
@@ -341,22 +340,10 @@ private fun HomePanel(
                 .padding(vertical = 0.5f.gridUnitsAsDp()),
         )
 
-        val start = state.activeFastStart
-        val fastText = if (start != null) {
-            val elapsed = Fasting.formatElapsed(Fasting.elapsedMillis(start, null, now))
-            val end = Fasting.targetEndMillis(start, state.fastPresetHours)
-            val eatsAt = end?.let { " · EATS AT ${Format.clockTime(it)}" } ?: ""
-            "FAST $elapsed$eatsAt"
-        } else {
-            "FAST · TAP TO START"
-        }
-        LightText(
-            text = fastText.uppercase(Locale.US),
-            variant = LightTextVariant.Copy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lightClickable(onClick = onFast)
-                .padding(vertical = 0.5f.gridUnitsAsDp()),
+        HomeFastLine(
+            start = state.activeFastStart,
+            presetHours = state.fastPresetHours,
+            onFast = onFast,
         )
 
         state.error?.let {
@@ -368,6 +355,28 @@ private fun HomePanel(
             )
         }
     }
+}
+
+/** Only the fast line ticks, so the rest of Home does not recompose every second. */
+@Composable
+private fun HomeFastLine(start: Long?, presetHours: Int, onFast: () -> Unit) {
+    val text = if (start == null) {
+        "FAST · TAP TO START"
+    } else {
+        val now = rememberNow()
+        val elapsed = Fasting.formatElapsed(Fasting.elapsedMillis(start, null, now))
+        val end = Fasting.targetEndMillis(start, presetHours)
+        val eatsAt = end?.let { " · EATS AT ${Format.clockTime(it)}" } ?: ""
+        "FAST $elapsed$eatsAt"
+    }
+    LightText(
+        text = text.uppercase(Locale.US),
+        variant = LightTextVariant.Copy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onFast)
+            .padding(vertical = 0.5f.gridUnitsAsDp()),
+    )
 }
 
 @Composable

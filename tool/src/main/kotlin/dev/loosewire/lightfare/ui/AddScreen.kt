@@ -338,6 +338,15 @@ private fun SearchPanel(
             },
         )
 
+        state.error?.let { error ->
+            LightText(
+                text = error.uppercase(),
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
+
         when {
             state.searching -> Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),

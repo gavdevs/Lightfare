@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.buildDatabase
+import dev.loosewire.lightfare.domain.LegacyServing
 
 @Database(
     entities = [
@@ -46,13 +47,38 @@ abstract class LightfareDatabase : RoomDatabase() {
 
 /**
  * v2 stores the food's serving size with each entry so editing can switch between servings and
- * mass without guessing; rows logged before v2 keep a 100 g serving.
+ * mass without guessing. v1 stored [EntryEntity.quantity] in the chosen unit, so a legacy serving
+ * row already carries its food's serving size as grams / quantity; only rows that cannot supply
+ * that derivation keep the 100 g default.
  */
 private val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL(
             "ALTER TABLE entries ADD COLUMN serving_grams REAL NOT NULL DEFAULT 100.0",
         )
+        val recovered = mutableListOf<Pair<Long, Double>>()
+        database.query("SELECT id, unit, quantity, grams FROM entries").use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow("id")
+            val unitColumn = cursor.getColumnIndexOrThrow("unit")
+            val quantityColumn = cursor.getColumnIndexOrThrow("quantity")
+            val gramsColumn = cursor.getColumnIndexOrThrow("grams")
+            while (cursor.moveToNext()) {
+                val servingGrams = LegacyServing.servingGrams(
+                    unit = cursor.getString(unitColumn),
+                    quantity = cursor.getDouble(quantityColumn),
+                    grams = cursor.getDouble(gramsColumn),
+                )
+                if (servingGrams != LegacyServing.DEFAULT_GRAMS) {
+                    recovered += cursor.getLong(idColumn) to servingGrams
+                }
+            }
+        }
+        recovered.forEach { (id, servingGrams) ->
+            database.execSQL(
+                "UPDATE entries SET serving_grams = ? WHERE id = ?",
+                arrayOf<Any>(servingGrams, id),
+            )
+        }
     }
 }
 

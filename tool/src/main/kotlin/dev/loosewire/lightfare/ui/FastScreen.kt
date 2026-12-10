@@ -125,8 +125,7 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
             }
             result.onFailure { error ->
                 _state.update { it.copy(error = error.message ?: "Could not start the fast") }
-            }
-            refresh()
+            }.onSuccess { refresh() }
         }
     }
 
@@ -135,8 +134,7 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
             val result = withContext(Dispatchers.IO) { runCatching { repository.stopFast() } }
             result.onFailure { error ->
                 _state.update { it.copy(error = error.message ?: "Could not stop the fast") }
-            }
-            refresh()
+            }.onSuccess { refresh() }
         }
     }
 }
@@ -219,7 +217,7 @@ class FastScreen(sealedActivity: SealedLightActivity) :
 @Composable
 private fun ActiveFastPanel(state: FastScreenState, modifier: Modifier) {
     val start = state.activeStart ?: return
-    val now = System.currentTimeMillis()
+    val now = rememberNow()
     val elapsed = Fasting.elapsedMillis(start, null, now)
     val end = Fasting.targetEndMillis(start, state.activePresetHours)
     val remaining = Fasting.remainingMillis(start, state.activePresetHours, now)
