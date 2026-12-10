@@ -43,6 +43,8 @@ import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.EntryDetail
+import dev.loosewire.lightfare.domain.EntryUnit
+import dev.loosewire.lightfare.domain.FoodPortion
 import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.NutrientStatus
@@ -60,7 +62,10 @@ import java.util.Locale
 data class EntryEditState(
     val entry: EntryEntity? = null,
     val quantity: Double = 1.0,
-    val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
+    val unit: EntryUnit = EntryUnit.Serving,
+    /** Grams, ounces, the food's serving, then its USDA portions. */
+    val units: List<EntryUnit> = EntryDetail.standardUnits,
+    val unitMenuOpen: Boolean = false,
     val grams: Double = 0.0,
     val servingGrams: Double = 100.0,
     /** The whole food's 100 g vector: shipped data, or a custom entry's snapshot scaled up. */
@@ -71,6 +76,13 @@ data class EntryEditState(
     val saved: Boolean = false,
     val deleted: Boolean = false,
     val error: String? = null,
+)
+
+private data class EntrySnapshot(
+    val entry: EntryEntity?,
+    val unitSystem: Units.UnitSystem,
+    val per100g: NutrientAmounts,
+    val portions: List<FoodPortion>,
 )
 
 class EntryEditViewModel(
@@ -92,31 +104,51 @@ class EntryEditViewModel(
                 runCatching {
                     val stored = repository.entry(entryId)
                     val unitSystem = repository.settings().unitSystem()
-                    val per100g = stored?.let { entry ->
-                        entry.remoteFoodId?.let { remote?.food(it)?.per100g }
-                            ?: entry.foodId?.let { foods.byId(it)?.per100g }
-                            ?: EntryDetail.per100g(entry.amounts(), entry.grams)
-                    } ?: NutrientAmounts()
-                    Triple(stored, unitSystem, per100g)
+                    val food = stored?.foodId?.let { foods.byId(it) }
+                    val remoteFood = stored?.remoteFoodId?.let { remote?.food(it) }
+                    val per100g = remoteFood?.per100g
+                        ?: food?.per100g
+                        ?: stored?.let { EntryDetail.per100g(it.amounts(), it.grams) }
+                        ?: NutrientAmounts()
+                    val portions = when {
+                        stored == null -> emptyList()
+                        stored.foodId != null -> foods.portions(stored.foodId)
+                        remoteFood != null -> remoteFood.servings.map {
+                            FoodPortion(label = it.label, grams = it.grams)
+                        }
+                        else -> emptyList()
+                    }
+                    EntrySnapshot(stored, unitSystem, per100g, portions)
                 }
             }
-            result.onSuccess { (stored, unitSystem, per100g) ->
+            result.onSuccess { snapshot ->
+                val stored = snapshot.entry
                 if (stored == null) {
                     _state.update { it.copy(loaded = true, error = "Entry not found") }
                 } else {
+                    val servingGrams = stored.servingGrams.takeIf { serving -> serving > 0.0 } ?: 100.0
+                    val units = EntryDetail.unitChoices(servingGrams, snapshot.portions)
                     val storedUnit = Units.ServingUnit.entries
                         .firstOrNull { it.label == stored.unit }
                         ?: Units.ServingUnit.GRAM
-                    val unit = Units.preferredServingUnit(storedUnit, unitSystem)
-                    val servingGrams = stored.servingGrams.takeIf { serving -> serving > 0.0 } ?: 100.0
+                    val preferred = when (
+                        Units.preferredServingUnit(storedUnit, snapshot.unitSystem)
+                    ) {
+                        Units.ServingUnit.OUNCE -> EntryUnit.Ounce
+                        Units.ServingUnit.SERVING -> EntryUnit.Serving
+                        else -> EntryUnit.Gram
+                    }
+                    val unit = preferred.takeIf { it in units } ?: units.first()
                     _state.update {
                         it.copy(
                             entry = stored,
-                            quantity = ServingEdit.displayQuantity(stored.grams, unit, servingGrams),
+                            quantity = ServingEdit.round2(unit.countFor(stored.grams, servingGrams)),
                             unit = unit,
+                            units = units,
+                            unitMenuOpen = false,
                             grams = stored.grams,
                             servingGrams = servingGrams,
-                            per100g = per100g,
+                            per100g = snapshot.per100g,
                             source = EntryDetail.source(stored.foodId, stored.remoteFoodId),
                             loaded = true,
                             error = null,
@@ -136,34 +168,59 @@ class EntryEditViewModel(
             val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
             current.copy(
                 quantity = quantity,
-                grams = ServingEdit.gramsFor(quantity, current.unit, current.servingGrams),
+                grams = ServingEdit.round2(current.unit.gramsFor(quantity, current.servingGrams)),
                 error = null,
             )
         }
     }
 
-    /** The display unit changes; [EntryEditState.grams] is deliberately untouched. */
-    fun cycleUnit(forward: Boolean = true) {
+    fun toggleUnitMenu() {
+        _state.update { it.copy(unitMenuOpen = !it.unitMenuOpen) }
+    }
+
+    /**
+     * Grams, ounces and servings keep the canonical grams and re-express the count. A USDA portion
+     * starts at one measure, so its gram weight is the portion's own weight.
+     */
+    fun chooseUnit(unit: EntryUnit) {
         _state.update { current ->
-            val unit = if (forward) EntryDetail.nextUnit(current.unit) else EntryDetail.previousUnit(current.unit)
-            current.copy(
-                unit = unit,
-                quantity = ServingEdit.displayQuantity(current.grams, unit, current.servingGrams),
-                error = null,
-            )
+            if (unit is EntryUnit.Portion) {
+                current.copy(
+                    unit = unit,
+                    quantity = 1.0,
+                    grams = ServingEdit.round2(unit.gramsFor(1.0, current.servingGrams)),
+                    unitMenuOpen = false,
+                    error = null,
+                )
+            } else {
+                current.copy(
+                    unit = unit,
+                    quantity = ServingEdit.round2(unit.countFor(current.grams, current.servingGrams)),
+                    unitMenuOpen = false,
+                    error = null,
+                )
+            }
         }
     }
 
     fun save() {
         val current = _state.value
         val entry = current.entry ?: return
+        // Storage stays grams: a chosen USDA portion saves as its gram weight, never as a count.
+        val portion = current.unit is EntryUnit.Portion
+        val unit = when {
+            portion || current.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
+            current.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
+            else -> Units.ServingUnit.SERVING
+        }
+        val quantity = if (portion) current.grams else current.quantity
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     repository.updateEntry(
                         id = entry.id,
-                        quantity = current.quantity,
-                        unit = current.unit,
+                        quantity = quantity,
+                        unit = unit,
                         grams = current.grams,
                     )
                 }
@@ -256,7 +313,8 @@ class EntryEditScreen(
                         entry = entry,
                         modifier = Modifier.weight(1f),
                         onQuantity = viewModel::changeQuantity,
-                        onUnit = viewModel::cycleUnit,
+                        onToggleUnit = viewModel::toggleUnitMenu,
+                        onChooseUnit = viewModel::chooseUnit,
                     )
                 }
 
@@ -305,20 +363,17 @@ private fun DetailPanel(
     entry: EntryEntity,
     modifier: Modifier,
     onQuantity: (Double) -> Unit,
-    onUnit: (Boolean) -> Unit,
+    onToggleUnit: () -> Unit,
+    onChooseUnit: (EntryUnit) -> Unit,
 ) {
     val ratio = if (entry.grams > 0.0) state.grams / entry.grams else 1.0
     val amounts = entry.amounts().scaledBy(ratio)
     val step = EntryDetail.stepFor(state.unit)
-    val equivalents = EntryDetail.units
+    val equivalents = EntryDetail.standardUnits
         .filter { it != state.unit }
-        .mapNotNull { unit ->
-            if (unit == Units.ServingUnit.SERVING && state.servingGrams <= 0.0) {
-                null
-            } else {
-                val quantity = ServingEdit.displayQuantity(state.grams, unit, state.servingGrams)
-                "${Format.quantity(quantity)} ${unit.label.uppercase(Locale.US)}"
-            }
+        .map { unit ->
+            val quantity = ServingEdit.round2(unit.countFor(state.grams, state.servingGrams))
+            "${Format.quantity(quantity)} ${unit.label}"
         }
 
     LightScrollView(
@@ -331,7 +386,7 @@ private fun DetailPanel(
         LightText(entry.name, variant = LightTextVariant.Heading, maxLines = 3)
         Kicker(
             "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
-                "${Format.quantity(state.quantity)} ${state.unit.label.uppercase(Locale.US)}",
+                amountText(state.quantity, state.unit),
         )
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
@@ -355,18 +410,17 @@ private fun DetailPanel(
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
+        LightText(
+            text = "AMOUNT",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
+                .padding(vertical = 0.5f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
-                text = "AMOUNT",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                modifier = Modifier.weight(1f),
-            )
             LightText(
                 text = "-",
                 variant = LightTextVariant.Heading,
@@ -375,9 +429,10 @@ private fun DetailPanel(
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
-                text = "${Format.quantity(state.quantity)} ${state.unit.label.uppercase(Locale.US)}",
+                text = amountText(state.quantity, state.unit),
                 variant = LightTextVariant.Fine,
                 align = TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
             LightText(
                 text = "+",
@@ -405,23 +460,28 @@ private fun DetailPanel(
                 modifier = Modifier.weight(1f),
             )
             LightText(
-                text = "‹",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable { onUnit(false) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
-            LightText(
-                text = state.unit.label.uppercase(Locale.US),
+                text = optionLabel(state.unit) + (if (state.unitMenuOpen) " ▴" else " ▾"),
                 variant = LightTextVariant.Copy,
+                modifier = Modifier.lightClickable(onClick = onToggleUnit),
             )
-            LightText(
-                text = "›",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable { onUnit(true) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
+        }
+
+        if (state.unitMenuOpen) {
+            state.units.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .lightClickable { onChooseUnit(option) }
+                        .padding(vertical = 0.5f.gridUnitsAsDp()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LightText(
+                        text = optionLabel(option),
+                        variant = if (option == state.unit) LightTextVariant.Copy else LightTextVariant.Detail,
+                        lighten = option != state.unit,
+                    )
+                }
+            }
         }
 
         Hairline()
@@ -480,6 +540,28 @@ private fun DetailPanel(
 /** A macro in the entry's own portion; a missing value reads unknown, never zero. */
 private fun macro(label: String, value: Double?): String =
     if (value == null) "$label UNKNOWN" else "$label ${Format.grams(value)} G"
+
+/**
+ * A dropdown entry: fixed units read `GRAMS`, a USDA portion reads `1 PORK CHOP - 85 G`. The
+ * label is upper-cased with an explicit locale so it never depends on the device language.
+ */
+private fun optionLabel(unit: EntryUnit): String = when (unit) {
+    is EntryUnit.Portion ->
+        "${unit.portion.label.uppercase(Locale.US)} - ${Format.grams(unit.portion.grams)} G"
+    else -> unit.label
+}
+
+/** The current count and unit, keeping the count distinct from a portion's own name. */
+private fun amountText(quantity: Double, unit: EntryUnit): String =
+    if (unit is EntryUnit.Portion) {
+        if (quantity == 1.0) {
+            optionLabel(unit)
+        } else {
+            "${Format.quantity(quantity)} × ${optionLabel(unit)}"
+        }
+    } else {
+        "${Format.quantity(quantity)} ${optionLabel(unit)}"
+    }
 
 @Composable
 private fun NutrientRow(status: NutrientStatus) {

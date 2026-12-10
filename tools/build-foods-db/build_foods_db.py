@@ -69,7 +69,16 @@ CREATE TABLE nutrients (
     amount_per_100g REAL NOT NULL,
     PRIMARY KEY (food_id, code)
 );
+CREATE TABLE portions (
+    food_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    grams REAL NOT NULL,
+    PRIMARY KEY (food_id, seq)
+);
 """
+
+MAX_PORTIONS = 8
 
 
 def sha256(path: Path) -> str:
@@ -118,7 +127,10 @@ def load_foods(archive: Path) -> list[dict]:
     return foods
 
 
-def serving(food: dict) -> tuple[float, str]:
+def portions(food: dict) -> list[tuple[str, float]]:
+    """Every USDA household measure with a positive gram weight, in source order."""
+    rows: list[tuple[str, float]] = []
+    seen: set[str] = set()
     for portion in food.get("foodPortions") or []:
         grams = portion.get("gramWeight")
         try:
@@ -132,6 +144,19 @@ def serving(food: dict) -> tuple[float, str]:
         )
         amount = portion.get("amount") or 1
         label = f"{_number(amount)} {modifier}".strip()
+        if label in seen:
+            continue
+        seen.add(label)
+        rows.append((label, grams))
+        if len(rows) == MAX_PORTIONS:
+            break
+    return rows
+
+
+def serving(food: dict) -> tuple[float, str]:
+    first = portions(food)[:1]
+    if first:
+        label, grams = first[0]
         return grams, label
     return 100.0, "100 g"
 
@@ -176,6 +201,8 @@ def build(foods: list[dict], output: Path) -> dict:
         connection.executescript(SCHEMA)
         food_rows = []
         nutrient_rows_out = []
+        portion_rows_out = []
+        foods_with_portions = 0
         for food in foods:
             food_id = food.get("fdcId")
             name = (food.get("description") or "").strip()
@@ -184,6 +211,11 @@ def build(foods: list[dict], output: Path) -> dict:
             category = ((food.get("foodCategory") or {}).get("description") or "").strip()
             grams, label = serving(food)
             food_rows.append((int(food_id), name, "", category, grams, label))
+            food_portions = portions(food)
+            if food_portions:
+                foods_with_portions += 1
+            for seq, (portion_label, portion_grams) in enumerate(food_portions):
+                portion_rows_out.append((int(food_id), seq, portion_label, portion_grams))
             for code, amount in nutrient_rows(food).items():
                 nutrient_rows_out.append((int(food_id), code, amount))
 
@@ -196,12 +228,16 @@ def build(foods: list[dict], output: Path) -> dict:
             "INSERT INTO nutrients (food_id, code, amount_per_100g) VALUES (?, ?, ?)",
             nutrient_rows_out,
         )
+        connection.executemany(
+            "INSERT INTO portions (food_id, seq, label, grams) VALUES (?, ?, ?, ?)",
+            portion_rows_out,
+        )
         connection.execute(
             "CREATE VIRTUAL TABLE foods_fts USING fts4(name, content='foods', tokenize=unicode61)"
         )
         connection.execute("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')")
         connection.execute("INSERT INTO foods_fts(foods_fts) VALUES('optimize')")
-        connection.execute("PRAGMA user_version = 1")
+        connection.execute("PRAGMA user_version = 2")
         connection.commit()
         connection.execute("VACUUM")
         connection.execute("ANALYZE")
@@ -213,6 +249,7 @@ def build(foods: list[dict], output: Path) -> dict:
 
         count = connection.execute("SELECT COUNT(*) FROM foods").fetchone()[0]
         nutrient_count = connection.execute("SELECT COUNT(*) FROM nutrients").fetchone()[0]
+        portion_count = connection.execute("SELECT COUNT(*) FROM portions").fetchone()[0]
         # Prove the FTS index answers a real query before declaring success.
         sample = connection.execute(
             "SELECT f.name FROM foods AS f JOIN foods_fts ON foods_fts.docid = f.id "
@@ -227,6 +264,8 @@ def build(foods: list[dict], output: Path) -> dict:
     return {
         "foods": count,
         "nutrient_rows": nutrient_count,
+        "portion_rows": portion_count,
+        "foods_with_portions": foods_with_portions,
         "size_bytes": output.stat().st_size,
         "output": str(output.relative_to(REPO_ROOT)),
         "fts_sample": sample[0],

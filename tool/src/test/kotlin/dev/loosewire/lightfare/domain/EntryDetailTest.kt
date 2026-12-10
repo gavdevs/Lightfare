@@ -3,14 +3,40 @@ package dev.loosewire.lightfare.domain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EntryDetailTest {
     @Test
-    fun theUnitControlCyclesGramsOuncesServings() {
-        assertEquals(Units.ServingUnit.OUNCE, EntryDetail.nextUnit(Units.ServingUnit.GRAM))
-        assertEquals(Units.ServingUnit.SERVING, EntryDetail.nextUnit(Units.ServingUnit.OUNCE))
-        assertEquals(Units.ServingUnit.GRAM, EntryDetail.nextUnit(Units.ServingUnit.SERVING))
-        assertEquals(Units.ServingUnit.SERVING, EntryDetail.previousUnit(Units.ServingUnit.GRAM))
+    fun aFoodWithSeveralPortionsOffersEveryOne() {
+        val portions = listOf(
+            FoodPortion("1 pork chop", 85.0),
+            FoodPortion("1 cup, sliced", 70.0),
+        )
+        val choices = EntryDetail.unitChoices(servingGrams = 85.0, portions = portions)
+
+        val listed = choices.filterIsInstance<EntryUnit.Portion>()
+        assertEquals(2, listed.size)
+        assertEquals("1 pork chop", listed[0].portion.label)
+        assertEquals(85.0, listed[0].portion.grams, 0.0)
+        assertEquals("1 cup, sliced", listed[1].portion.label)
+        assertEquals(70.0, listed[1].portion.grams, 0.0)
+    }
+
+    @Test
+    fun choosingAPortionMultipliesItsGramWeightByTheCount() {
+        val chop = EntryUnit.Portion(FoodPortion("1 pork chop", 85.0))
+
+        assertEquals(85.0, chop.gramsFor(1.0, servingGrams = 100.0), 0.0)
+        assertEquals(170.0, chop.gramsFor(2.0, servingGrams = 100.0), 0.0)
+        assertEquals(1.5, chop.countFor(127.5, servingGrams = 100.0), 0.0)
+    }
+
+    @Test
+    fun aFoodWithoutPortionsFallsBackToGramsOuncesAndServing() {
+        val choices = EntryDetail.unitChoices(servingGrams = 100.0, portions = emptyList())
+
+        assertEquals(listOf(EntryUnit.Gram, EntryUnit.Ounce, EntryUnit.Serving), choices)
+        assertTrue(choices.none { it is EntryUnit.Portion })
     }
 
     @Test
@@ -83,9 +109,14 @@ class EntryDetailTest {
 
     @Test
     fun aGramStepsByOneAndSmallerUnitsByAQuarter() {
-        assertEquals(1.0, EntryDetail.stepFor(Units.ServingUnit.GRAM), 1e-9)
-        assertEquals(0.25, EntryDetail.stepFor(Units.ServingUnit.OUNCE), 1e-9)
-        assertEquals(0.25, EntryDetail.stepFor(Units.ServingUnit.SERVING), 1e-9)
+        assertEquals(1.0, EntryDetail.stepFor(EntryUnit.Gram), 1e-9)
+        assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Ounce), 1e-9)
+        assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Serving), 1e-9)
+        assertEquals(
+            1.0,
+            EntryDetail.stepFor(EntryUnit.Portion(FoodPortion("1 pork chop", 85.0))),
+            1e-9,
+        )
     }
 
     @Test

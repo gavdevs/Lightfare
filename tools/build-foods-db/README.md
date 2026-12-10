@@ -17,8 +17,10 @@ Python 3 standard library only; nothing here is shipped in the APK.
 - Output: `tool/src/main/assets/foods.db`
 - Foods: **7,793**
 - Nutrient rows: **130,363**
-- File size: **8,359,936 bytes** (7.97 MiB)
-- SHA-256: `ec59d38daae99c1473589e6488b9293983ed87d843f7a18696516feb27f23e9f`
+- Portion rows: **14,386** (7,533 foods carry at least one; at most **8** each)
+- File size: **9,039,872 bytes** (8.62 MiB)
+- SHA-256: `e95d959f389dbacaea5d79a932e186c1f19c47160fbd7c3f6878cd50cfd444c1`
+- Schema version: **2**
 - FTS4 sanity query (`"egg"*`) returns results.
 
 ## Schema
@@ -39,12 +41,21 @@ CREATE TABLE nutrients (
     amount_per_100g REAL NOT NULL,
     PRIMARY KEY (food_id, code)
 );
+CREATE TABLE portions (
+    food_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    grams REAL NOT NULL,
+    PRIMARY KEY (food_id, seq)
+);
 CREATE VIRTUAL TABLE foods_fts USING fts4(name, content='foods', tokenize=unicode61);
 ```
 
-`serving_grams`/`serving_label` come from the first USDA food portion with a positive gram weight;
-when a food has none the serving is `100 g`. Values with no USDA amount are omitted, so the app reads
-them as unknown, never zero. `brand` is empty because SR Legacy is generic food data.
+`serving_grams`/`serving_label` remain the first USDA food portion with a positive gram weight;
+when a food has none the serving is `100 g`. `portions` keeps every such measure in USDA order,
+deduped by label and capped at eight, with `seq` starting at zero — so `seq = 0` is exactly the
+food's serving. Values with no USDA amount are omitted, so the app reads them as unknown, never
+zero. `brand` is empty because SR Legacy is generic food data.
 
 ## Nutrient codes
 
@@ -83,4 +94,5 @@ The script caches the archive under `tools/build-foods-db/.cache/`, verifies the
 writes `tool/src/main/assets/foods.db`, and prints the measured counts and file size.
 
 `verify_seed.py` reads the shipped database back with Python's `sqlite3`; the JVM
-`SeedDatabaseTest` runs it to check that a known food returns the USDA kcal and macros per 100 g.
+`SeedDatabaseTest` runs it to check that a known food returns the USDA kcal and macros per 100 g,
+and that a food with several portions keeps every one.

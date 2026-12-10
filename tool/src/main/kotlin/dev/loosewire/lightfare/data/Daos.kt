@@ -20,6 +20,9 @@ interface FoodDao {
     @Query("SELECT * FROM nutrients WHERE food_id IN (:foodIds)")
     suspend fun nutrientsFor(foodIds: List<Long>): List<FoodNutrientEntity>
 
+    @Query("SELECT * FROM portions WHERE food_id = :foodId ORDER BY seq")
+    suspend fun portions(foodId: Long): List<FoodPortionEntity>
+
     /** The FTS4 index is created by tools/build-foods-db, so the join is a raw query. */
     @RawQuery(observedEntities = [FoodEntity::class])
     suspend fun search(query: SupportSQLiteQuery): List<FoodEntity>

@@ -2,6 +2,7 @@ package dev.loosewire.lightfare.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import dev.loosewire.lightfare.data.remote.RemoteFood
+import dev.loosewire.lightfare.domain.FoodPortion
 import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import kotlinx.serialization.Serializable
@@ -68,6 +69,10 @@ class FoodRepository(
             servings = listOf(FoodServing(food.servingLabel, food.servingGrams)),
         )
     }
+
+    /** Every USDA household measure for a bundled food, in source order. Empty when it has none. */
+    suspend fun portions(foodId: Long): List<FoodPortion> =
+        foods.portions(foodId).map { FoodPortion(label = it.label, grams = it.grams) }
 
     suspend fun search(text: String, limit: Int = 40): List<FoodChoice> {
         val trimmed = text.trim()
