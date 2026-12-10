@@ -6,24 +6,25 @@ package dev.loosewire.lightfare.domain
  * in the UI so the maths never depends on a locale.
  */
 object EntryDetail {
-    /** The detail offers grams, ounces and servings only; the full unit list belongs to Add. */
-    val units: List<Units.ServingUnit> = listOf(
-        Units.ServingUnit.GRAM,
-        Units.ServingUnit.OUNCE,
-        Units.ServingUnit.SERVING,
+    /** The fixed units every food offers; the food's own portions follow them in the dropdown. */
+    val standardUnits: List<EntryUnit> = listOf(
+        EntryUnit.Gram,
+        EntryUnit.Ounce,
+        EntryUnit.Serving,
     )
 
-    fun nextUnit(unit: Units.ServingUnit): Units.ServingUnit =
-        units[(units.indexOf(unit).takeIf { it >= 0 } ?: -1).plus(1).mod(units.size)]
-
-    fun previousUnit(unit: Units.ServingUnit): Units.ServingUnit =
-        units[(units.indexOf(unit).takeIf { it >= 0 } ?: 0).minus(1).mod(units.size)]
-
-    /** A gram steps by 1 g so 16 g can reach 32 g; ounces and servings step by a quarter. */
-    fun stepFor(unit: Units.ServingUnit): Double = when (unit) {
-        Units.ServingUnit.GRAM -> 1.0
-        else -> ServingEdit.STEP
+    /**
+     * The detail's unit list: grams, ounces, the food's serving, then every USDA portion. A food
+     * without portions therefore offers grams, ounces and servings only.
+     */
+    fun unitChoices(servingGrams: Double, portions: List<FoodPortion>): List<EntryUnit> = buildList {
+        add(EntryUnit.Gram)
+        add(EntryUnit.Ounce)
+        if (servingGrams > 0.0) add(EntryUnit.Serving)
+        portions.forEach { add(EntryUnit.Portion(it)) }
     }
+
+    fun stepFor(unit: EntryUnit): Double = unit.step
 
     /**
      * The per-100 g vector behind an entry. Shipped foods reload their full table; an entry from a

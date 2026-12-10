@@ -12,12 +12,33 @@ import dev.loosewire.lightfare.domain.LegacyServing
     entities = [
         FoodEntity::class,
         FoodNutrientEntity::class,
+        FoodPortionEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class FoodDatabase : RoomDatabase() {
     abstract fun foodDao(): FoodDao
+}
+
+/**
+ * v2 adds USDA household portions. The seeded asset already ships the table; this migration only
+ * matters for an install whose cached copy predates it, where portions simply read back empty
+ * until the food DB is rebuilt — never an error, and never a change to the foods themselves.
+ */
+internal object FoodPortionsMigrationV2 {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS portions (" +
+            "food_id INTEGER NOT NULL, seq INTEGER NOT NULL, label TEXT NOT NULL, " +
+            "grams REAL NOT NULL, PRIMARY KEY(food_id, seq))"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(CREATE_TABLE)
+    }
+}
+
+private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(database: SupportSQLiteDatabase) = FoodPortionsMigrationV2.apply(database)
 }
 
 @Database(
@@ -221,6 +242,7 @@ object Databases {
                 "foods.db",
             ) {
                 createFromAsset("foods.db")
+                addMigrations(FOOD_MIGRATION_1_2)
             }.also { foodDatabase = it }
         }
 }

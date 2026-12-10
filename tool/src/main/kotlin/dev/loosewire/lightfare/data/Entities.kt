@@ -23,6 +23,15 @@ data class FoodNutrientEntity(
     @ColumnInfo(name = "amount_per_100g") val amountPer100g: Double,
 )
 
+/** One USDA household measure, in source order. Grams stay canonical; the label is display text. */
+@Entity(tableName = "portions", primaryKeys = ["food_id", "seq"])
+data class FoodPortionEntity(
+    @ColumnInfo(name = "food_id") val foodId: Long,
+    @ColumnInfo(name = "seq") val seq: Int,
+    @ColumnInfo(name = "label") val label: String,
+    @ColumnInfo(name = "grams") val grams: Double,
+)
+
 @Entity(tableName = "days")
 data class DayEntity(
     @PrimaryKey @ColumnInfo(name = "date") val date: String,
