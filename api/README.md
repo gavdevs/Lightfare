@@ -1,8 +1,8 @@
 # lightfare-api — the Fat Secret proxy
 
-Fat Secret requires tokens to be minted from a proxy and every call to originate from a whitelisted address,
-so the phone cannot call them itself and must not carry the client secret. This Worker is that proxy. It holds
-the credentials, caches the token, forwards the three calls the app makes and caches the answers.
+Fat Secret's terms say tokens must be minted from a proxy and calls must come from an approved address, so the
+phone cannot call them itself and must not carry the client secret. This Worker is that proxy: it holds the
+credentials, caches the token, forwards the three calls the app makes and caches the answers.
 
 Responses are Fat Secret's own JSON, unchanged, so the app only changes its base URL.
 
@@ -18,7 +18,27 @@ Responses are Fat Secret's own JSON, unchanged, so the app only changes its base
 Errors are machine-readable: `not_configured`, `rate_limited`, `unknown_barcode`, `bad_request`,
 `not_found`. The app maps these onto the notices it already draws.
 
+## Status
+
+Built and verified against the live API on 2026-12-10: search, food, barcode, unknown barcode, validation,
+method guard and cache hits all behave as tabulated above. It type-checks clean and bundles to ~3.5 KB.
+
+## IP restrictions
+
+Fat Secret's console has an IP-restriction field, and their docs describe error 21, "Invalid IP address
+detected", for callers outside it. **Measured, not assumed:** with the current key, a token mint and a search
+issued straight from this PC on 2026-12-10 both returned 200 (scope `barcode premier`, token lifetime 24 h), so
+the key is not currently restricting source addresses and a Worker's egress needs no allow-listing while that
+holds.
+
+Re-check at deploy time. If a call returns error 21, the key has gained a restriction and the Worker's egress
+must be allowed: Premier and Premier Free accept CIDR ranges, and Fat Secret support's guidance for callers
+without a static address is `0.0.0.0/0` plus `::/0`. Only a deliberately tight restriction needs a fixed
+address, and then this same code runs unchanged on a $4–5/month VPS with that one IP allowed.
+
 ## Deploying
+
+Either channel works; the API path needs no local wrangler login.
 
 ```bash
 cd api
@@ -28,19 +48,15 @@ npx wrangler secret put FATSECRET_CLIENT_SECRET
 npx wrangler deploy
 ```
 
-The client id and secret are the ones in `~/.config/lightfare/fatsecret.env`; they are never committed and
-never returned in a response.
+```text
+# or over the Cloudflare API directly
+PUT  /accounts/{account}/workers/scripts/lightfare-api            ES module body, metadata with main_module
+PUT  /accounts/{account}/workers/scripts/lightfare-api/secrets    secret_text for the id and the secret
+POST /accounts/{account}/workers/scripts/lightfare-api/subdomain  {"enabled": true}
+```
 
-## The step that is not code
-
-The Fat Secret console must accept calls from the Worker's egress. Workers have no fixed egress IP on
-non-enterprise plans, so under **Manage API Keys → IP Restrictions** the key needs `0.0.0.0/0` and `::/0`
-(Premier and Premier Free accept CIDR ranges; Fat Secret's own support recommends exactly these two for
-callers without a static address). Without that step every call returns error 21, "Invalid IP address
-detected", even with a valid token.
-
-If a fixed IP is required later, the same Worker code runs unchanged on a $4–5/month VPS, and the whitelist
-becomes that one address.
+The client id and secret are the ones in `~/.config/lightfare/fatsecret.env`; they live in the Worker as
+secrets, are never committed, and are never returned in a response.
 
 ## Privacy
 
