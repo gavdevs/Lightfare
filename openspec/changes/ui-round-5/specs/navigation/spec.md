@@ -27,8 +27,9 @@ tall; a fifth slot makes the slots narrower, it does not shrink the glyphs or gr
 ### Requirement: Back is a top-left control
 
 Every panel above home SHALL draw a back control in the top-left of its top bar, and SHALL NOT draw a back
-slot in the footer. The top bar keeps its title from the panel; home keeps its settings slot at top-right
-and draws no back control.
+slot in the footer. The top bar keeps its title from the panel. Home's top bar is title-only: no back
+control, and no control at the right either, because the footer carries settings on every panel and a
+second gear on home duplicates it.
 
 `Back` at top-left SHALL pop one level of the panel history, exactly as the footer's back slot did.
 
@@ -38,6 +39,12 @@ and draws no back control.
 - **THEN** a back control sits at the top-left of the top bar
 - **AND** pressing it pops one level
 - **AND** the footer still shows the five slots and no back glyph
+
+#### Scenario: no panel repeats a footer control in its top bar
+
+- **WHEN** any panel's top bar is drawn
+- **THEN** it carries no control the footer already carries
+- **AND** home's top bar shows its title and nothing else
 
 ### Requirement: Only the logged item changes its slots
 

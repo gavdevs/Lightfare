@@ -40,8 +40,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
@@ -210,21 +208,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(
-                    center = LightTopBarCenter.Text("LIGHTFARE"),
-                    rightButton = LightBarButton.LightIcon(
-                        icon = LightIcons.SETTINGS,
-                        contentDescription = "Settings",
-                        sizeUnits = CONTROL_GLYPH_UNITS,
-                        onClick = {
-                            navigateTo(
-                                { SettingsScreen(it, PanelHistory.ROOT.push(Panel.SETTINGS)) },
-                            ) {
-                                viewModel.refresh()
-                            }
-                        },
-                    ),
-                )
+                // Home is the root: no back at the left and no control at the right. Settings is
+                // the footer's fifth slot on every panel, so a gear here would draw it twice.
+                LightTopBar(center = LightTopBarCenter.Text("LIGHTFARE"))
 
                 if (!state.loaded) {
                     LoadingPane(modifier = Modifier.weight(1f))
