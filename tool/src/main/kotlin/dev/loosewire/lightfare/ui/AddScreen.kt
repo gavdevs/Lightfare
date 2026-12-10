@@ -38,6 +38,7 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.FoodChoice
 import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.data.defaultEntryUnit
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,13 @@ class AddViewModel(
     private val _state = MutableStateFlow(AddState())
     val state: StateFlow<AddState> = _state.asStateFlow()
     private var searchGeneration = 0
+    private var defaultUnit = Units.ServingUnit.SERVING
+
+    init {
+        viewModelScope.launch {
+            defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
+        }
+    }
 
     fun search(text: String) {
         val request = ++searchGeneration
@@ -111,11 +119,12 @@ class AddViewModel(
     }
 
     fun select(choice: FoodChoice) {
+        val unit = defaultUnit
         _state.update {
             it.copy(
                 selected = choice,
-                quantity = 1.0,
-                unit = Units.ServingUnit.SERVING,
+                quantity = ServingEdit.displayQuantity(choice.servingGrams, unit, choice.servingGrams),
+                unit = unit,
                 grams = choice.servingGrams,
             )
         }

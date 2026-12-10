@@ -160,7 +160,17 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("LIGHTFARE"))
+                LightTopBar(
+                    center = LightTopBarCenter.Text("LIGHTFARE"),
+                    rightButton = LightBarButton.Text(
+                        text = "SETTINGS",
+                        onClick = {
+                            navigateTo({ SettingsScreen(it) }) {
+                                viewModel.refresh()
+                            }
+                        },
+                    ),
+                )
 
                 if (!state.loaded) {
                     LoadingPane(modifier = Modifier.weight(1f))

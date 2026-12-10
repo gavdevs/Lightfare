@@ -1,0 +1,708 @@
+package dev.loosewire.lightfare.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.viewModelScope
+import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
+import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.textentry.LightTextEditResult
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollView
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.LightTheme
+import com.thelightphone.sdk.ui.LightThemeColors
+import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
+import dev.loosewire.lightfare.data.BackupCodec
+import dev.loosewire.lightfare.data.BackupFiles
+import dev.loosewire.lightfare.data.BackupRepository
+import dev.loosewire.lightfare.data.Databases
+import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.ImportCounts
+import dev.loosewire.lightfare.data.ImportPreview
+import dev.loosewire.lightfare.data.SettingsDefaults
+import dev.loosewire.lightfare.data.SettingsEntity
+import dev.loosewire.lightfare.data.bodyStats
+import dev.loosewire.lightfare.data.defaultEntryUnit
+import dev.loosewire.lightfare.data.dietPreset
+import dev.loosewire.lightfare.data.unitSystem
+import dev.loosewire.lightfare.domain.ActivityLevel
+import dev.loosewire.lightfare.domain.DailyTargets
+import dev.loosewire.lightfare.domain.DietPreset
+import dev.loosewire.lightfare.domain.FastingPreset
+import dev.loosewire.lightfare.domain.Sex
+import dev.loosewire.lightfare.domain.Units
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+data class SettingsState(
+    val loaded: Boolean = false,
+    val settings: SettingsEntity = SettingsDefaults.settings,
+    val targets: DailyTargets? = null,
+    val files: List<String> = emptyList(),
+    val confirmClear: Boolean = false,
+    val importFile: String? = null,
+    val importPreview: ImportPreview? = null,
+    val message: String? = null,
+    val error: String? = null,
+)
+
+class SettingsViewModel(
+    private val diary: DiaryRepository,
+    private val backup: BackupRepository,
+    private val files: BackupFiles,
+) : LightViewModel<Unit>() {
+    private val _state = MutableStateFlow(SettingsState())
+    val state: StateFlow<SettingsState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val settings = diary.settings()
+                    Triple(settings, diary.targets(), files.list())
+                }
+            }
+            result.onSuccess { (settings, targets, listed) ->
+                _state.update {
+                    it.copy(
+                        loaded = true,
+                        settings = settings,
+                        targets = targets,
+                        files = listed,
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(loaded = true, error = error.message ?: "Could not read settings")
+                }
+            }
+        }
+    }
+
+    fun cycleUnitSystem() {
+        update {
+            it.copy(
+                unitSystem = if (it.unitSystem() == Units.UnitSystem.METRIC) "IMPERIAL" else "METRIC",
+            )
+        }
+    }
+
+    fun cycleDefaultUnit() {
+        update {
+            it.copy(
+                defaultUnit = if (it.defaultEntryUnit() == Units.ServingUnit.GRAM) "SERVING" else "GRAM",
+            )
+        }
+    }
+
+    fun cycleSex() {
+        update {
+            it.copy(sex = if (it.bodyStats().sex == Sex.MALE) "FEMALE" else "MALE")
+        }
+    }
+
+    fun cycleActivity() {
+        update {
+            val levels = ActivityLevel.entries
+            val current = it.bodyStats().activity
+            it.copy(activity = levels[(current.ordinal + 1) % levels.size].name)
+        }
+    }
+
+    fun cycleDietPreset() {
+        update {
+            val presets = DietPreset.entries
+            val current = it.dietPreset()
+            it.copy(dietPreset = presets[(current.ordinal + 1) % presets.size].name)
+        }
+    }
+
+    fun cycleFastingPreset() {
+        update {
+            val presets = listOf(16, 18, 20)
+            val current = presets.indexOf(it.fastingPresetHours).takeIf { index -> index >= 0 } ?: 0
+            it.copy(fastingPresetHours = presets[(current + 1) % presets.size])
+        }
+    }
+
+    fun cycleGoalRate() {
+        val rates = listOf(-0.75, -0.5, -0.25, 0.0, 0.25, 0.5)
+        update {
+            val next = rates.firstOrNull { rate -> rate > it.goalRateKgPerWeek + 1e-9 } ?: rates.first()
+            it.copy(goalRateKgPerWeek = next)
+        }
+    }
+
+    fun setHeightCm(cm: Double) {
+        if (cm !in 50.0..300.0) return reportError("HEIGHT MUST BE 50-300 CM")
+        update { it.copy(heightCm = cm) }
+    }
+
+    fun setWeightKg(kg: Double) {
+        if (kg !in 20.0..500.0) return reportError("WEIGHT MUST BE 20-500 KG")
+        update { it.copy(weightKg = kg) }
+    }
+
+    fun setGoalWeightKg(kg: Double) {
+        if (kg !in 20.0..500.0) return reportError("GOAL WEIGHT MUST BE 20-500 KG")
+        update { it.copy(goalWeightKg = kg) }
+    }
+
+    fun setAge(years: Int) {
+        if (years !in 1..120) return reportError("AGE MUST BE 1-120")
+        update { it.copy(age = years) }
+    }
+
+    fun setGoalRateKgPerWeek(value: Double) {
+        if (value !in -2.0..2.0) return reportError("RATE MUST BE BETWEEN -2 AND 2 KG/WEEK")
+        update { it.copy(goalRateKgPerWeek = value) }
+    }
+
+    fun setWaterGoalMl(ml: Double) {
+        if (ml !in 0.0..10_000.0) return reportError("WATER GOAL MUST BE 0-10 L")
+        update { it.copy(waterGoalMl = ml) }
+    }
+
+    fun reportError(message: String) {
+        _state.update { it.copy(error = message, message = null) }
+    }
+
+    fun export() {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = files.write(backup.snapshot())
+                    name to files.list()
+                }
+            }
+            result.onSuccess { (name, listed) ->
+                _state.update {
+                    it.copy(
+                        files = listed,
+                        message = "EXPORTED $name",
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not export data") }
+            }
+        }
+    }
+
+    fun previewImport(name: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = files.read(name) ?: error("Could not read $name")
+                    backup.preview(BackupCodec.decode(text))
+                }
+            }
+            result.onSuccess { preview ->
+                _state.update {
+                    it.copy(
+                        importFile = name,
+                        importPreview = preview,
+                        confirmClear = false,
+                        message = null,
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not read the backup") }
+            }
+        }
+    }
+
+    fun cancelImport() {
+        _state.update { it.copy(importFile = null, importPreview = null) }
+    }
+
+    fun confirmImport() {
+        val preview = _state.value.importPreview ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val counts = backup.import(preview.document)
+                    Triple(counts, diary.settings(), diary.targets())
+                }
+            }
+            result.onSuccess { (counts, settings, targets) ->
+                _state.update {
+                    it.copy(
+                        settings = settings,
+                        targets = targets,
+                        importFile = null,
+                        importPreview = null,
+                        message = "IMPORTED · ${counts.summary()}",
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not import the backup") }
+            }
+        }
+    }
+
+    fun requestClear() {
+        _state.update {
+            it.copy(confirmClear = true, importFile = null, importPreview = null, message = null)
+        }
+    }
+
+    fun cancelClear() {
+        _state.update { it.copy(confirmClear = false) }
+    }
+
+    fun clearAll() {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    backup.clearAll()
+                    Triple(diary.settings(), diary.targets(), files.list())
+                }
+            }
+            result.onSuccess { (settings, targets, listed) ->
+                _state.update {
+                    it.copy(
+                        settings = settings,
+                        targets = targets,
+                        files = listed,
+                        confirmClear = false,
+                        message = "ALL LOCAL DATA CLEARED · THE FOOD DATABASE IS UNTOUCHED",
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not clear local data") }
+            }
+        }
+    }
+
+    private fun update(transform: (SettingsEntity) -> SettingsEntity) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val saved = diary.saveSettings(transform(diary.settings()))
+                    saved to diary.targets()
+                }
+            }
+            result.onSuccess { (settings, targets) ->
+                _state.update {
+                    it.copy(settings = settings, targets = targets, message = null, error = null)
+                }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Could not save settings") }
+            }
+        }
+    }
+}
+
+class SettingsScreen(sealedActivity: SealedLightActivity) :
+    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+
+    private val diary = DiaryRepository(Databases.user(lightContext))
+    private val backup = BackupRepository(Databases.user(lightContext))
+    private val files = BackupFiles(lightContext.fileShare)
+
+    override val viewModelClass: Class<SettingsViewModel>
+        get() = SettingsViewModel::class.java
+
+    override fun createViewModel(): SettingsViewModel = SettingsViewModel(diary, backup, files)
+
+    @Composable
+    override fun Content() {
+        val state by viewModel.state.collectAsState()
+
+        LightTheme(colors = LightThemeColors.Dark) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LightThemeTokens.colors.background),
+            ) {
+                LightTopBar(center = LightTopBarCenter.Text("SETTINGS"))
+
+                if (!state.loaded) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LightText("READING SETTINGS", variant = LightTextVariant.Detail, lighten = true)
+                    }
+                } else {
+                    SettingsPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onUnitSystem = viewModel::cycleUnitSystem,
+                        onDefaultUnit = viewModel::cycleDefaultUnit,
+                        onSex = viewModel::cycleSex,
+                        onActivity = viewModel::cycleActivity,
+                        onDietPreset = viewModel::cycleDietPreset,
+                        onGoalRate = viewModel::cycleGoalRate,
+                        onFastingPreset = viewModel::cycleFastingPreset,
+                        onHeight = {
+                            editNumber(
+                                "Height (${state.heightUnit()})",
+                                Units.displayHeight(state.settings.heightCm, state.settings.unitSystem()),
+                            ) { value ->
+                                viewModel.setHeightCm(Units.heightCm(value, state.settings.unitSystem()))
+                            }
+                        },
+                        onWeight = {
+                            editNumber(
+                                "Weight (${state.weightUnit()})",
+                                Units.displayWeight(state.settings.weightKg, state.settings.unitSystem()),
+                            ) { value ->
+                                viewModel.setWeightKg(Units.weightKg(value, state.settings.unitSystem()))
+                            }
+                        },
+                        onGoalWeight = {
+                            editNumber(
+                                "Goal weight (${state.weightUnit()})",
+                                Units.displayWeight(state.settings.goalWeightKg, state.settings.unitSystem()),
+                            ) { value ->
+                                viewModel.setGoalWeightKg(Units.weightKg(value, state.settings.unitSystem()))
+                            }
+                        },
+                        onAge = {
+                            editNumber("Age", state.settings.age.toDouble()) { value ->
+                                viewModel.setAge(value.toInt())
+                            }
+                        },
+                        onGoalRateEdit = {
+                            editNumber(
+                                "Goal rate (${state.rateUnit()}/week)",
+                                Units.displayGoalRate(state.settings.goalRateKgPerWeek, state.settings.unitSystem()),
+                            ) { value ->
+                                viewModel.setGoalRateKgPerWeek(
+                                    Units.goalRateKgPerWeek(value, state.settings.unitSystem()),
+                                )
+                            }
+                        },
+                        onWaterGoal = {
+                            editNumber(
+                                "Water goal (${state.waterUnit()})",
+                                Units.displayWater(state.settings.waterGoalMl, state.settings.unitSystem()),
+                            ) { value ->
+                                viewModel.setWaterGoalMl(Units.waterMl(value, state.settings.unitSystem()))
+                            }
+                        },
+                        onExport = viewModel::export,
+                        onImport = viewModel::previewImport,
+                    )
+                }
+
+                val preview = state.importPreview
+                when {
+                    preview != null -> LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
+                            LightBarButton.Text(text = "IMPORT", onClick = viewModel::confirmImport),
+                        ),
+                    )
+
+                    state.confirmClear -> LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelClear),
+                            LightBarButton.Text(text = "CONFIRM CLEAR", onClick = viewModel::clearAll),
+                        ),
+                    )
+
+                    else -> LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CLEAR DATA", onClick = viewModel::requestClear),
+                            LightBarButton.Text(text = "BACK", onClick = { goBack() }),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun editNumber(title: String, current: Double, onValue: (Double) -> Unit) {
+        editText(
+            title = title,
+            text = Format.quantity(current),
+            singleLine = true,
+            submitLabel = "SET",
+        ) { result ->
+            if (result is LightTextEditResult.Submitted) {
+                val value = result.text.trim().toDoubleOrNull()
+                if (value == null) viewModel.reportError("ENTER A NUMBER") else onValue(value)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(
+    state: SettingsState,
+    modifier: Modifier,
+    onUnitSystem: () -> Unit,
+    onDefaultUnit: () -> Unit,
+    onSex: () -> Unit,
+    onActivity: () -> Unit,
+    onDietPreset: () -> Unit,
+    onGoalRate: () -> Unit,
+    onFastingPreset: () -> Unit,
+    onHeight: () -> Unit,
+    onWeight: () -> Unit,
+    onGoalWeight: () -> Unit,
+    onAge: () -> Unit,
+    onGoalRateEdit: () -> Unit,
+    onWaterGoal: () -> Unit,
+    onExport: () -> Unit,
+    onImport: (String) -> Unit,
+) {
+    val settings = state.settings
+    val system = settings.unitSystem()
+    val stats = settings.bodyStats()
+    val preset = settings.dietPreset()
+    val targets = state.targets
+
+    LightScrollView(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 1f.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
+        Kicker("UNITS")
+        SettingRow(
+            label = "UNIT SYSTEM",
+            value = system.name,
+            onClick = onUnitSystem,
+        )
+        SettingRow(
+            label = "FOOD OPENS IN",
+            value = settings.defaultEntryUnit().label,
+            onClick = onDefaultUnit,
+        )
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Kicker("BODY")
+        SettingRow("HEIGHT", Units.formatHeight(settings.heightCm, system), onHeight)
+        SettingRow("WEIGHT", Units.formatWeight(settings.weightKg, system), onWeight)
+        SettingRow("AGE", settings.age.toString(), onAge)
+        SettingRow("SEX", stats.sex.name, onSex)
+        SettingRow("ACTIVITY", stats.activity.label, onActivity)
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Kicker("GOAL")
+        SettingRow("GOAL WEIGHT", Units.formatWeight(settings.goalWeightKg, system), onGoalWeight)
+        SettingRow(
+            "GOAL RATE",
+            Units.formatGoalRate(settings.goalRateKgPerWeek, system),
+            onGoalRate,
+        )
+        SettingRow(
+            label = "SET RATE",
+            value = "TAP TO ENTER",
+            onClick = onGoalRateEdit,
+        )
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Kicker("DIET")
+        SettingRow("PRESET", preset.label, onDietPreset)
+        if (targets == null) {
+            SettingRow("DAILY TARGETS", "NOT COMPUTED", null)
+        } else {
+            SettingRow("DAILY TARGETS", "${Format.integer(targets.kcal)} KCAL", null)
+            Note(
+                "P ${Format.grams(targets.proteinG)} G · C ${Format.grams(targets.carbohydrateG)} G · " +
+                    "F ${Format.grams(targets.fatG)} G PER DAY",
+            )
+            targets.netCarbCeilingG?.let { ceiling ->
+                SettingRow("NET CARB CEILING", "${Format.grams(ceiling)} G", null)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Kicker("WATER & FASTING")
+        SettingRow("WATER GOAL", Units.formatVolume(settings.waterGoalMl, system), onWaterGoal)
+        SettingRow(
+            "FASTING PRESET",
+            FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
+                ?: "${settings.fastingPresetHours}H",
+            onFastingPreset,
+        )
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Kicker("DATA")
+        SettingRow("EXPORT JSON", "TAP TO WRITE", onExport)
+        if (state.files.isEmpty()) {
+            SettingRow("IMPORT JSON", "NO EXPORT FILES YET", null)
+        } else {
+            state.files.forEach { name ->
+                FileRow(name = name, onClick = { onImport(name) })
+            }
+        }
+
+        state.importPreview?.let { preview ->
+            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+            Hairline()
+            LightText(
+                text = "IMPORT PREVIEW · ${preview.counts.added} ROWS TO ADD · " +
+                    "${preview.counts.skipped} ALREADY PRESENT",
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+            LightText(
+                text = if (preview.counts.settings) {
+                    "SETTINGS WILL BE RESTORED FROM THE FILE."
+                } else {
+                    "THE FILE HAS NO SETTINGS."
+                },
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.35f.gridUnitsAsDp()),
+            )
+        }
+
+        if (state.confirmClear) {
+            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+            Hairline()
+            LightText(
+                text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+        }
+
+        state.message?.let {
+            LightText(
+                text = it,
+                variant = LightTextVariant.Detail,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+        }
+        state.error?.let {
+            LightText(
+                text = it.uppercase(Locale.US),
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, value: String, onClick: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { base -> if (onClick != null) base.lightClickable(onClick = onClick) else base }
+            .padding(vertical = 0.65f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LightText(
+            text = label,
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        LightText(
+            text = value.uppercase(Locale.US),
+            variant = LightTextVariant.Fine,
+            align = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Hairline()
+}
+
+@Composable
+private fun FileRow(name: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onClick)
+            .padding(vertical = 0.65f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LightText(
+            text = name,
+            variant = LightTextVariant.Detail,
+            maxLines = 2,
+            modifier = Modifier.weight(2f),
+        )
+        LightText(
+            text = "IMPORT",
+            variant = LightTextVariant.Fine,
+            align = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Hairline()
+}
+
+@Composable
+private fun Note(text: String) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Detail,
+        lighten = true,
+        modifier = Modifier.padding(bottom = 0.35f.gridUnitsAsDp()),
+    )
+}
+
+private fun SettingsState.heightUnit(): String =
+    if (settings.unitSystem() == Units.UnitSystem.METRIC) "cm" else "in"
+
+private fun SettingsState.weightUnit(): String =
+    if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
+
+private fun SettingsState.rateUnit(): String =
+    if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
+
+private fun SettingsState.waterUnit(): String =
+    if (settings.unitSystem() == Units.UnitSystem.METRIC) "L" else "fl oz"
+
+private fun ImportCounts.summary(): String = buildString {
+    append("$entries ENTRIES · $days DAYS")
+    if (customFoods > 0) append(" · $customFoods FOODS")
+    if (barcodes > 0) append(" · $barcodes CODES")
+    if (water > 0) append(" · $water WATER")
+    if (fasts > 0) append(" · $fasts FASTS")
+    if (settings) append(" · SETTINGS RESTORED")
+    if (skipped > 0) append(" · $skipped KEPT")
+}

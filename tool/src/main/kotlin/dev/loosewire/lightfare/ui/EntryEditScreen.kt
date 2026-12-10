@@ -36,6 +36,7 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
 import dev.loosewire.lightfare.data.amounts
+import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -72,22 +73,25 @@ class EntryEditViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { repository.entry(entryId) } }
-            result.onSuccess { stored ->
+            val result = withContext(Dispatchers.IO) {
+                runCatching { repository.entry(entryId) to repository.settings().unitSystem() }
+            }
+            result.onSuccess { (stored, unitSystem) ->
                 if (stored == null) {
                     _state.update { it.copy(loaded = true, error = "Entry not found") }
                 } else {
-                    val unit = Units.ServingUnit.entries
+                    val storedUnit = Units.ServingUnit.entries
                         .firstOrNull { it.label == stored.unit }
                         ?: Units.ServingUnit.GRAM
+                    val unit = Units.preferredServingUnit(storedUnit, unitSystem)
+                    val servingGrams = stored.servingGrams.takeIf { serving -> serving > 0.0 } ?: 100.0
                     _state.update {
                         it.copy(
                             entry = stored,
-                            quantity = stored.quantity,
+                            quantity = ServingEdit.displayQuantity(stored.grams, unit, servingGrams),
                             unit = unit,
                             grams = stored.grams,
-                            servingGrams = stored.servingGrams.takeIf { serving -> serving > 0.0 }
-                                ?: 100.0,
+                            servingGrams = servingGrams,
                             loaded = true,
                             error = null,
                         )

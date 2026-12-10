@@ -35,7 +35,9 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
+import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +52,7 @@ data class MealState(
     val today: String,
     val entries: List<EntryEntity> = emptyList(),
     val selectedId: Long? = null,
+    val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
 )
@@ -82,12 +85,18 @@ class MealViewModel(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val today = repository.today()
-                    today to repository.entries(date, meal)
+                    Triple(today, repository.entries(date, meal), repository.settings().unitSystem())
                 }
             }
-            result.onSuccess { (today, entries) ->
+            result.onSuccess { (today, entries, unitSystem) ->
                 _state.update {
-                    it.copy(today = today, entries = entries, loaded = true, error = null)
+                    it.copy(
+                        today = today,
+                        entries = entries,
+                        unitSystem = unitSystem,
+                        loaded = true,
+                        error = null,
+                    )
                 }
             }.onFailure { error ->
                 _state.update { it.copy(loaded = true, error = error.message ?: "Could not read the meal") }
@@ -144,6 +153,7 @@ class MealScreen(
                             state.entries.forEach { entry ->
                                 MealEntryRow(
                                     entry = entry,
+                                    unitSystem = state.unitSystem,
                                     selected = entry.id == state.selectedId,
                                     onClick = if (date == state.today) {
                                         { navigateTo({ EntryEditScreen(it, entry.id) }) }
@@ -188,7 +198,18 @@ class MealScreen(
 }
 
 @Composable
-private fun MealEntryRow(entry: EntryEntity, selected: Boolean, onClick: (() -> Unit)?) {
+private fun MealEntryRow(
+    entry: EntryEntity,
+    unitSystem: Units.UnitSystem,
+    selected: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    val shown = Units.displayQuantity(
+        quantity = entry.quantity,
+        unitLabel = entry.unit,
+        system = unitSystem,
+        servingGrams = entry.servingGrams,
+    )
     val modifier = Modifier
         .fillMaxWidth()
         .let { base -> if (onClick != null) base.lightClickable(onClick = onClick) else base }
@@ -204,7 +225,7 @@ private fun MealEntryRow(entry: EntryEntity, selected: Boolean, onClick: (() -> 
                 maxLines = 2,
             )
             LightText(
-                text = "${Format.quantity(entry.quantity)} ${entry.unit.uppercase()} · ${Format.grams(entry.grams)} G",
+                text = "${Format.quantity(shown.amount)} ${shown.label.uppercase()} · ${Format.grams(entry.grams)} G",
                 variant = LightTextVariant.Detail,
                 lighten = true,
             )

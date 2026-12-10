@@ -1,0 +1,150 @@
+package dev.loosewire.lightfare.data
+
+import androidx.room.withTransaction
+
+/**
+ * Reads and merges the versioned backup document. Diary rows are additive by primary key:
+ * an import creates rows the database does not already hold and leaves the rest untouched.
+ * Settings are a single configuration snapshot, so a document's settings replace the local
+ * row; the result says so instead of doing it silently.
+ */
+class BackupRepository(
+    private val database: LightfareDatabase,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val entries = database.entryDao()
+    private val days = database.dayDao()
+    private val customFoods = database.customFoodDao()
+    private val barcodes = database.barcodeDao()
+    private val water = database.waterDao()
+    private val fasts = database.fastDao()
+    private val settings = database.settingsDao()
+    private val targets = database.targetDao()
+
+    suspend fun snapshot(): BackupDocument {
+        val storedSettings = settings.get() ?: SettingsDefaults.settings
+        return BackupDocument(
+            exportedAt = clock(),
+            days = days.all().map { DayBackup(it.date, it.createdAt) },
+            entries = entries.all().map { it.toBackup() },
+            customFoods = customFoods.all().map { it.toBackup() },
+            barcodes = barcodes.all().map {
+                BarcodeBackup(it.barcode, it.foodId, it.foodName)
+            },
+            water = water.all().map {
+                WaterBackup(it.id, it.date, it.millilitres, it.createdAt)
+            },
+            fasts = fasts.all().map {
+                FastBackup(it.id, it.startMillis, it.endMillis, it.presetHours)
+            },
+            settings = storedSettings.toBackup(),
+        )
+    }
+
+    /** Counts what [import] would add, without writing anything. */
+    suspend fun preview(document: BackupDocument): ImportPreview {
+        val existing = Existing(
+            entryIds = entries.all().mapTo(HashSet()) { it.id },
+            days = days.all().mapTo(HashSet()) { it.date },
+            customFoodIds = customFoods.all().mapTo(HashSet()) { it.id },
+            barcodes = barcodes.all().mapTo(HashSet()) { it.barcode },
+            waterIds = water.all().mapTo(HashSet()) { it.id },
+            fastIds = fasts.all().mapTo(HashSet()) { it.id },
+        )
+        val counts = ImportCounts(
+            entries = document.entries.count { it.id !in existing.entryIds },
+            days = document.days.count { it.date !in existing.days },
+            customFoods = document.customFoods.count { it.id !in existing.customFoodIds },
+            barcodes = document.barcodes.count { it.barcode !in existing.barcodes },
+            water = document.water.count { it.id !in existing.waterIds },
+            fasts = document.fasts.count { it.id !in existing.fastIds },
+            settings = document.settings != null,
+        )
+        return ImportPreview(
+            document = document,
+            counts = counts.copy(skipped = counts.skippedRows(document, existing)),
+        )
+    }
+
+    suspend fun import(document: BackupDocument): ImportCounts = database.withTransaction {
+        var addedEntries = 0
+        document.entries.forEach { entry ->
+            if (entries.insertIgnoring(entry.toEntity()) != -1L) addedEntries++
+        }
+        var addedDays = 0
+        document.days.forEach { day ->
+            if (days.insert(DayEntity(day.date, day.createdAt)) != -1L) addedDays++
+        }
+        var addedFoods = 0
+        document.customFoods.forEach { food ->
+            if (customFoods.insertIgnoring(food.toEntity()) != -1L) addedFoods++
+        }
+        var addedBarcodes = 0
+        document.barcodes.forEach { link ->
+            if (barcodes.insertIgnoring(BarcodeEntity(link.barcode, link.foodId, link.foodName)) != -1L) {
+                addedBarcodes++
+            }
+        }
+        var addedWater = 0
+        document.water.forEach { drink ->
+            if (water.insertIgnoring(WaterEntity(drink.id, drink.date, drink.millilitres, drink.createdAt)) != -1L) {
+                addedWater++
+            }
+        }
+        var addedFasts = 0
+        document.fasts.forEach { fast ->
+            if (fasts.insertIgnoring(FastEntity(fast.id, fast.startMillis, fast.endMillis, fast.presetHours)) != -1L) {
+                addedFasts++
+            }
+        }
+
+        var settingsRestored = false
+        document.settings?.let { stored ->
+            settings.upsert(stored.toEntity())
+            // Targets are derived from settings; drop the cached row so the next read recomputes.
+            targets.deleteAll()
+            settingsRestored = true
+        }
+
+        val counts = ImportCounts(
+            entries = addedEntries,
+            days = addedDays,
+            customFoods = addedFoods,
+            barcodes = addedBarcodes,
+            water = addedWater,
+            fasts = addedFasts,
+            settings = settingsRestored,
+        )
+        val total = document.entries.size + document.days.size + document.customFoods.size +
+            document.barcodes.size + document.water.size + document.fasts.size
+        counts.copy(skipped = total - counts.added)
+    }
+
+    suspend fun clearAll() = database.withTransaction {
+        entries.deleteAll()
+        days.deleteAll()
+        customFoods.deleteAll()
+        barcodes.deleteAll()
+        water.deleteAll()
+        fasts.deleteAll()
+        settings.deleteAll()
+        targets.deleteAll()
+    }
+
+    private data class Existing(
+        val entryIds: Set<Long>,
+        val days: Set<String>,
+        val customFoodIds: Set<Long>,
+        val barcodes: Set<String>,
+        val waterIds: Set<Long>,
+        val fastIds: Set<Long>,
+    )
+
+    private fun ImportCounts.skippedRows(document: BackupDocument, existing: Existing): Int =
+        (document.entries.size - entries) +
+            (document.days.size - days) +
+            (document.customFoods.size - customFoods) +
+            (document.barcodes.size - barcodes) +
+            (document.water.size - water) +
+            (document.fasts.size - fasts)
+}
