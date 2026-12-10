@@ -1,15 +1,15 @@
 package dev.loosewire.lightfare.ui
 
-/** What the user hit in a meal row; the plus is its own target, never a toggle. */
+/** What the user hit in a meal row; the plus opens that row's chooser, never a toggle. */
 sealed interface MealRowHit {
     data class Toggle(val meal: String) : MealRowHit
-    data class Add(val meal: String) : MealRowHit
+    data class Action(val meal: String) : MealRowHit
 }
 
-/** The accordion and the add flow are distinct responses; a hit answers both. */
+/** The accordion and the row chooser are distinct responses; a hit answers both. */
 data class MealRowResponse(
     val openMeals: Set<String>,
-    val opensAdd: Boolean,
+    val actionMeal: String?,
 )
 
 /**
@@ -21,9 +21,12 @@ object DiaryAccordion {
         if (meal in open) open - meal else open + meal
 
     fun hit(open: Set<String>, hit: MealRowHit): MealRowResponse = when (hit) {
-        is MealRowHit.Toggle -> MealRowResponse(toggle(open, hit.meal), opensAdd = false)
-        is MealRowHit.Add -> MealRowResponse(open, opensAdd = true)
+        is MealRowHit.Toggle -> MealRowResponse(toggle(open, hit.meal), actionMeal = null)
+        is MealRowHit.Action -> MealRowResponse(open, actionMeal = hit.meal)
     }
+
+    /** Copying the previous day is offered only when that day's meal has something to copy. */
+    fun copyOffered(previousItems: Int): Boolean = previousItems > 0
 
     /** What an open meal with [count] entries reads; null while it has entries to list. */
     fun emptyLabel(count: Int, skipped: Boolean): String? = when {
