@@ -56,6 +56,8 @@ import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
+import dev.loosewire.lightfare.domain.GoalDirection
+import dev.loosewire.lightfare.domain.GoalRate
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
@@ -203,11 +205,20 @@ class SettingsViewModel(
         update { it.copy(netCarbCeilingG = null) }
     }
 
+    fun chooseGoalDirection(direction: GoalDirection) {
+        update { it.copy(goalRateKgPerWeek = GoalRate.directed(it.goalRateKgPerWeek, direction)) }
+    }
+
+    /** Only a losing or gaining goal has a rate; MAINTAIN hides the row entirely. */
     fun cycleGoalRate() {
-        val rates = listOf(-0.75, -0.5, -0.25, 0.0, 0.25, 0.5)
         update {
-            val next = rates.firstOrNull { rate -> rate > it.goalRateKgPerWeek + 1e-9 } ?: rates.first()
-            it.copy(goalRateKgPerWeek = next)
+            val direction = GoalDirection.of(it.goalRateKgPerWeek)
+            if (direction == GoalDirection.MAINTAIN) {
+                it
+            } else {
+                val next = GoalRate.nextMagnitudeKg(it.goalRateKgPerWeek)
+                it.copy(goalRateKgPerWeek = GoalRate.directed(next, direction))
+            }
         }
     }
 
@@ -229,11 +240,6 @@ class SettingsViewModel(
     fun setAge(years: Int) {
         if (years !in 1..120) return reportError("AGE MUST BE 1-120")
         update { it.copy(age = years) }
-    }
-
-    fun setGoalRateKgPerWeek(value: Double) {
-        if (value !in -2.0..2.0) return reportError("RATE MUST BE BETWEEN -2 AND 2 KG/WEEK")
-        update { it.copy(goalRateKgPerWeek = value) }
     }
 
     fun setWaterGoalMl(ml: Double) {
@@ -438,6 +444,7 @@ class SettingsScreen(
                         onSex = viewModel::cycleSex,
                         onActivity = viewModel::cycleActivity,
                         onDietPreset = viewModel::cycleDietPreset,
+                        onGoalDirection = viewModel::chooseGoalDirection,
                         onGoalRate = viewModel::cycleGoalRate,
                         onFastingToggle = {
                             val enabling = !state.settings.fastingEnabled
@@ -462,12 +469,15 @@ class SettingsScreen(
                         },
                         onNetCarbClear = viewModel::clearNetCarbCeiling,
                         onHeight = {
-                            editNumber(
-                                "Height (${state.heightUnit()})",
-                                Units.displayHeight(state.settings.heightCm, state.settings.unitSystem()),
-                            ) { value ->
-                                viewModel.setHeightCm(Units.heightCm(value, state.settings.unitSystem()))
-                            }
+                            navigateTo(
+                                {
+                                    HeightEditorScreen(
+                                        it,
+                                        state.settings.heightCm,
+                                        state.settings.unitSystem(),
+                                    )
+                                },
+                            ) { centimetres -> viewModel.setHeightCm(centimetres) }
                         },
                         onWeight = {
                             editNumber(
@@ -488,16 +498,6 @@ class SettingsScreen(
                         onAge = {
                             editNumber("Age", state.settings.age.toDouble()) { value ->
                                 viewModel.setAge(value.toInt())
-                            }
-                        },
-                        onGoalRateEdit = {
-                            editNumber(
-                                "Goal rate (${state.rateUnit()}/week)",
-                                Units.displayGoalRate(state.settings.goalRateKgPerWeek, state.settings.unitSystem()),
-                            ) { value ->
-                                viewModel.setGoalRateKgPerWeek(
-                                    Units.goalRateKgPerWeek(value, state.settings.unitSystem()),
-                                )
                             }
                         },
                         onWaterGoal = {
@@ -574,6 +574,7 @@ private fun SettingsPanel(
     onSex: () -> Unit,
     onActivity: () -> Unit,
     onDietPreset: () -> Unit,
+    onGoalDirection: (GoalDirection) -> Unit,
     onGoalRate: () -> Unit,
     onFastingToggle: () -> Unit,
     onFastingPreset: () -> Unit,
@@ -584,7 +585,6 @@ private fun SettingsPanel(
     onWeight: () -> Unit,
     onGoalWeight: () -> Unit,
     onAge: () -> Unit,
-    onGoalRateEdit: () -> Unit,
     onWaterGoal: () -> Unit,
     onWaterContainer: () -> Unit,
     onWaterContainerEdit: () -> Unit,
@@ -599,6 +599,7 @@ private fun SettingsPanel(
     val stats = settings.bodyStats()
     val preset = settings.dietPreset()
     val targets = state.targets
+    val direction = GoalDirection.of(settings.goalRateKgPerWeek)
 
     LightScrollView(
         scrollBarPosition = LightScrollBarPosition.None,
@@ -629,17 +630,31 @@ private fun SettingsPanel(
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Kicker("GOAL")
+        SettingRow(
+            "LOSE",
+            directionValue(direction, GoalDirection.LOSE),
+            { onGoalDirection(GoalDirection.LOSE) },
+        )
+        SettingRow(
+            "MAINTAIN",
+            directionValue(direction, GoalDirection.MAINTAIN),
+            { onGoalDirection(GoalDirection.MAINTAIN) },
+        )
+        SettingRow(
+            "GAIN",
+            directionValue(direction, GoalDirection.GAIN),
+            { onGoalDirection(GoalDirection.GAIN) },
+        )
+        if (direction == GoalDirection.MAINTAIN) {
+            Note("NO RATE · TARGETS AT MAINTENANCE")
+        } else {
+            SettingRow(
+                "GOAL RATE",
+                Units.formatGoalRate(settings.goalRateKgPerWeek, system),
+                onGoalRate,
+            )
+        }
         SettingRow("GOAL WEIGHT", Units.formatWeight(settings.goalWeightKg, system), onGoalWeight)
-        SettingRow(
-            "GOAL RATE",
-            Units.formatGoalRate(settings.goalRateKgPerWeek, system),
-            onGoalRate,
-        )
-        SettingRow(
-            label = "SET RATE",
-            value = "TAP TO ENTER",
-            onClick = onGoalRateEdit,
-        )
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Kicker("DIET")
@@ -820,13 +835,10 @@ private fun Note(text: String) {
     )
 }
 
-private fun SettingsState.heightUnit(): String =
-    if (settings.unitSystem() == Units.UnitSystem.METRIC) "cm" else "in"
+private fun directionValue(current: GoalDirection, choice: GoalDirection): String =
+    if (current == choice) "SELECTED" else "TAP"
 
 private fun SettingsState.weightUnit(): String =
-    if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
-
-private fun SettingsState.rateUnit(): String =
     if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
 
 private fun SettingsState.waterUnit(): String =
