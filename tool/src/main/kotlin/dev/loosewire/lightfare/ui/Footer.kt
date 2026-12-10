@@ -96,6 +96,32 @@ fun footerTarget(slot: FooterSlot): Panel? = when (slot) {
 }
 
 /**
+ * The drawing a footer slot carries. The SDK's own set is the default, so the five controls share
+ * one stroke mass; a local drawing is used only where the set has no glyph at all.
+ */
+sealed interface FooterGlyph {
+    /** A drawable from the SDK's icon set. */
+    data class Sdk(val icon: LightIconConfiguration) : FooterGlyph
+
+    /** A local drawing. The SDK ships no house, so home is drawn at the SDK's weight. */
+    data class Local(val glyph: Glyph) : FooterGlyph
+}
+
+/**
+ * The slot → glyph map. Library is a magnifier because the panel is a search page; the SDK's list
+ * glyph reads as the diary, which is a different destination.
+ */
+fun footerGlyph(slot: FooterSlot): FooterGlyph = when (slot) {
+    FooterSlot.HOME -> FooterGlyph.Local(Glyph.HOUSE)
+    FooterSlot.FASTING -> FooterGlyph.Sdk(LightIcons.ALARM)
+    FooterSlot.QUICK_ADD -> FooterGlyph.Sdk(LightIcons.ADD)
+    FooterSlot.LIBRARY -> FooterGlyph.Sdk(LightIcons.SEARCH)
+    FooterSlot.SETTINGS -> FooterGlyph.Sdk(LightIcons.SETTINGS)
+    FooterSlot.TRASH -> FooterGlyph.Sdk(LightIcons.TRASH)
+    FooterSlot.CHECK -> FooterGlyph.Local(Glyph.CHECK_CIRCLE)
+}
+
+/**
  * The persistent footer. It is the same five doors on every panel; the logged item replaces the
  * row with trash and check, the only two places it writes.
  */
@@ -131,36 +157,60 @@ private fun footerItem(
     onCheck: (() -> Unit)?,
     confirmingDelete: Boolean,
 ): LightBottomBarItem? {
-    return when (slot) {
-        FooterSlot.HOME -> glyphBarButton(Glyph.HOUSE, "Home") { onOpen?.invoke(Panel.HOME) }
-        FooterSlot.FASTING ->
-            icon(LightIcons.ALARM, "Fasting") { onOpen?.invoke(Panel.FAST) }
-
-        FooterSlot.QUICK_ADD -> icon(LightIcons.ADD, "Add food") { onOpen?.invoke(Panel.ADD) }
-        FooterSlot.LIBRARY ->
-            icon(LightIcons.LARGE_LIST, "Library") { onOpen?.invoke(Panel.LIBRARY) }
-
-        FooterSlot.SETTINGS ->
-            icon(LightIcons.SETTINGS, "Settings") { onOpen?.invoke(Panel.SETTINGS) }
-
-        FooterSlot.TRASH -> onTrash?.let {
-            icon(LightIcons.TRASH, if (confirmingDelete) "Confirm delete" else "Delete", it)
+    return when (val glyph = footerGlyph(slot)) {
+        is FooterGlyph.Sdk -> when (slot) {
+            FooterSlot.TRASH -> onTrash?.let {
+                icon(glyph.icon, if (confirmingDelete) "Confirm delete" else "Delete", it)
+            }
+            else -> icon(
+                icon = glyph.icon,
+                description = footerDescription(slot),
+                onClick = { onOpen?.invoke(footerTarget(slot)!!) },
+                scale = footerIconScale(slot),
+            )
         }
 
-        FooterSlot.CHECK -> onCheck?.let { glyphBarButton(Glyph.CHECK_CIRCLE, "Save", it) }
+        is FooterGlyph.Local -> when (slot) {
+            FooterSlot.CHECK -> onCheck?.let { glyphBarButton(glyph.glyph, "Save", it) }
+            else -> glyphBarButton(glyph.glyph, footerDescription(slot)) {
+                onOpen?.invoke(footerTarget(slot)!!)
+            }
+        }
     }
 }
 
+private fun footerDescription(slot: FooterSlot): String = when (slot) {
+    FooterSlot.HOME -> "Home"
+    FooterSlot.FASTING -> "Fasting"
+    FooterSlot.QUICK_ADD -> "Add food"
+    FooterSlot.LIBRARY -> "Library"
+    FooterSlot.SETTINGS -> "Settings"
+    FooterSlot.TRASH -> "Delete"
+    FooterSlot.CHECK -> "Save"
+}
+
+/**
+ * The SDK drawables do not share one viewport margin. `ADD` carries 2.3% more empty height than
+ * the rest, so its ink is lifted by the same fraction to sit on the others' line.
+ */
+private fun footerIconScale(slot: FooterSlot): Float =
+    if (slot == FooterSlot.QUICK_ADD) 1.022f else 1f
+
+@Composable
 private fun icon(
     icon: LightIconConfiguration,
     description: String,
     onClick: () -> Unit,
-): LightBarButton.LightIcon = LightBarButton.LightIcon(
-    icon = icon,
-    onClick = onClick,
-    contentDescription = description,
-    sizeUnits = CONTROL_GLYPH_UNITS,
-)
+    scale: Float = 1f,
+): LightBarButton {
+    if (scale != 1f) return scaledIconBarButton(icon, description, onClick, scale)
+    return LightBarButton.LightIcon(
+        icon = icon,
+        onClick = onClick,
+        contentDescription = description,
+        sizeUnits = CONTROL_GLYPH_UNITS,
+    )
+}
 
 /**
  * The footer's door from [current]. A door is a destination, not a layer: the panels stacked above
