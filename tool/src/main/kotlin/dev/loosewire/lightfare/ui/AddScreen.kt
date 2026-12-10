@@ -1,0 +1,404 @@
+package dev.loosewire.lightfare.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.viewModelScope
+import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
+import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.textentry.LightTextEditResult
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollView
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextField
+import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.LightTheme
+import com.thelightphone.sdk.ui.LightThemeColors
+import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
+import dev.loosewire.lightfare.data.Databases
+import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.FoodChoice
+import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.domain.Units
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
+
+data class AddState(
+    val query: String = "",
+    val results: List<FoodChoice> = emptyList(),
+    val searching: Boolean = false,
+    val selected: FoodChoice? = null,
+    val quantity: Double = 1.0,
+    val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
+    val savedId: Long? = null,
+    val error: String? = null,
+) {
+    val grams: Double
+        get() = selected?.let { unit.gramsFor(quantity, it.servingGrams) } ?: 0.0
+
+    val kcal: Double?
+        get() = selected?.per100g?.forGrams(grams)?.energyKcal
+}
+
+class AddViewModel(
+    private val diary: DiaryRepository,
+    private val foods: FoodRepository,
+    private val date: String,
+    private val meal: String,
+) : LightViewModel<Long>() {
+    private val _state = MutableStateFlow(AddState())
+    val state: StateFlow<AddState> = _state.asStateFlow()
+    private var searchGeneration = 0
+
+    fun search(text: String) {
+        val request = ++searchGeneration
+        val query = text.trim()
+        _state.update { it.copy(query = query, searching = query.isNotEmpty(), selected = null, error = null) }
+        if (query.isEmpty()) {
+            _state.update { it.copy(results = emptyList(), searching = false) }
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { foods.search(query) } }
+            // Only the newest query may publish results.
+            if (request != searchGeneration) return@launch
+            result.onSuccess { choices ->
+                _state.update { it.copy(results = choices, searching = false) }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(searching = false, error = error.message ?: "Search failed")
+                }
+            }
+        }
+    }
+
+    fun select(choice: FoodChoice) {
+        _state.update {
+            it.copy(
+                selected = choice,
+                quantity = 1.0,
+                unit = Units.ServingUnit.SERVING,
+            )
+        }
+    }
+
+    fun clearSelection() {
+        _state.update { it.copy(selected = null) }
+    }
+
+    fun changeQuantity(delta: Double) {
+        _state.update {
+            it.copy(quantity = round2((it.quantity + delta).coerceAtLeast(0.25)))
+        }
+    }
+
+    fun cycleUnit() {
+        val current = _state.value
+        val choice = current.selected ?: return
+        val grams = current.unit.gramsFor(current.quantity, choice.servingGrams)
+        val next = current.unit.next()
+        _state.update {
+            it.copy(unit = next, quantity = round2(next.amountFor(grams, choice.servingGrams)))
+        }
+    }
+
+    fun save() {
+        val current = _state.value
+        val choice = current.selected ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    diary.log(
+                        choice = choice,
+                        date = date,
+                        meal = meal,
+                        quantity = current.quantity,
+                        unit = current.unit,
+                    )
+                }
+            }
+            result.onSuccess { id -> _state.update { it.copy(savedId = id) } }
+                .onFailure { error ->
+                    _state.update { it.copy(error = error.message ?: "Could not save the entry") }
+                }
+        }
+    }
+
+    private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
+}
+
+class AddScreen(
+    sealedActivity: SealedLightActivity,
+    private val date: String,
+    private val meal: String,
+) : LightScreen<Long, AddViewModel>(sealedActivity) {
+
+    private val diary = DiaryRepository(Databases.user(lightContext))
+    private val foods = FoodRepository(
+        Databases.foods(lightContext).foodDao(),
+        Databases.user(lightContext).customFoodDao(),
+    )
+
+    override val viewModelClass: Class<AddViewModel>
+        get() = AddViewModel::class.java
+
+    override fun createViewModel(): AddViewModel = AddViewModel(diary, foods, date, meal)
+
+    @Composable
+    override fun Content() {
+        val state by viewModel.state.collectAsState()
+
+        LightTheme(colors = LightThemeColors.Dark) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LightThemeTokens.colors.background),
+            ) {
+                LightTopBar(
+                    center = LightTopBarCenter.Text("ADD · ${Meals.label(meal).uppercase()}"),
+                )
+
+                val selected = state.selected
+                if (selected == null) {
+                    SearchPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onSearch = viewModel::search,
+                        onSelect = viewModel::select,
+                        editText = { title, text, onResult ->
+                            editText(title = title, text = text, singleLine = true, submitLabel = "SEARCH", onResult = onResult)
+                        },
+                    )
+                } else {
+                    ServingPanel(
+                        state = state,
+                        choice = selected,
+                        modifier = Modifier.weight(1f),
+                        onQuantity = viewModel::changeQuantity,
+                        onCycleUnit = viewModel::cycleUnit,
+                    )
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "BACK", onClick = viewModel::clearSelection),
+                            LightBarButton.Text(text = "SAVE", onClick = viewModel::save),
+                        ),
+                    )
+                }
+            }
+
+            LaunchedEffect(state.savedId) {
+                state.savedId?.let { goBack(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPanel(
+    state: AddState,
+    modifier: Modifier,
+    onSearch: (String) -> Unit,
+    onSelect: (FoodChoice) -> Unit,
+    editText: (String, String, (LightTextEditResult) -> Unit) -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 1f.gridUnitsAsDp()),
+    ) {
+        LightTextField(
+            label = "SEARCH",
+            value = state.query,
+            placeholder = "type a food name",
+            onClick = {
+                editText("Search", state.query) { result ->
+                    if (result is LightTextEditResult.Submitted) onSearch(result.text)
+                }
+            },
+        )
+
+        when {
+            state.searching -> Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                LightText("SEARCHING", variant = LightTextVariant.Detail, lighten = true)
+            }
+
+            state.query.isEmpty() -> Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                LightText(
+                    text = "SEARCH THE BUNDLED FOOD DATABASE",
+                    variant = LightTextVariant.Detail,
+                    lighten = true,
+                    align = TextAlign.Center,
+                )
+            }
+
+            state.results.isEmpty() -> Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                LightText("NO MATCHES", variant = LightTextVariant.Detail, lighten = true)
+            }
+
+            else -> LightScrollView(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                state.results.forEach { choice ->
+                    SearchRow(choice = choice, onClick = { onSelect(choice) })
+                    Hairline()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onClick)
+            .padding(vertical = 0.6f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            LightText(choice.name, variant = LightTextVariant.Detail, maxLines = 2)
+            LightText(
+                text = "${choice.category.uppercase()} · ${Format.grams(choice.servingGrams)} G SERVING",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                maxLines = 1,
+            )
+        }
+        LightText(
+            text = choice.per100g.energyKcal?.let { "${Format.integer(it)} KCAL" } ?: "UNKNOWN",
+            variant = LightTextVariant.Detail,
+            align = TextAlign.End,
+        )
+    }
+}
+
+@Composable
+private fun ServingPanel(
+    state: AddState,
+    choice: FoodChoice,
+    modifier: Modifier,
+    onQuantity: (Double) -> Unit,
+    onCycleUnit: () -> Unit,
+) {
+    val amounts = choice.per100g.forGrams(state.grams)
+    LightScrollView(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 1f.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
+        LightText(choice.name, variant = LightTextVariant.Heading, maxLines = 3)
+        Kicker(
+            "${choice.category.uppercase()} · ${choice.per100g.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL / 100 G",
+        )
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Hairline()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 0.75f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LightText("AMOUNT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
+            LightText(
+                text = "-",
+                variant = LightTextVariant.Heading,
+                modifier = Modifier
+                    .lightClickable { onQuantity(-0.25) }
+                    .padding(horizontal = 1f.gridUnitsAsDp()),
+            )
+            LightText(
+                text = Format.quantity(state.quantity),
+                variant = LightTextVariant.Fine,
+                align = TextAlign.Center,
+            )
+            LightText(
+                text = "+",
+                variant = LightTextVariant.Heading,
+                modifier = Modifier
+                    .lightClickable { onQuantity(0.25) }
+                    .padding(horizontal = 1f.gridUnitsAsDp()),
+            )
+        }
+
+        Hairline()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 0.75f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LightText("UNIT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
+            LightText(
+                text = state.unit.label.uppercase(),
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.lightClickable(onClick = onCycleUnit),
+            )
+        }
+
+        Hairline()
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+
+        LightText(
+            text = "${Format.grams(state.grams)} G · ${state.kcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
+            variant = LightTextVariant.Fine,
+        )
+        LightText(
+            text = "P ${Format.grams(amounts.proteinG)} G · C ${Format.grams(amounts.carbohydrateG)} G · F ${Format.grams(amounts.fatG)} G",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+        )
+        if (state.unit == Units.ServingUnit.SERVING) {
+            LightText(
+                text = "1 SERVING = ${Format.grams(choice.servingGrams)} G (${choice.servingLabel})",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
+        state.error?.let {
+            LightText(
+                text = it.uppercase(),
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}

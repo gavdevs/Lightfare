@@ -1,0 +1,40 @@
+package dev.loosewire.lightfare.domain
+
+enum class FastingPreset(val hours: Int, val label: String) {
+    SIXTEEN_EIGHT(16, "16:8"),
+    EIGHTEEN_SIX(18, "18:6"),
+    TWENTY_FOUR(20, "20:4"),
+    CUSTOM(0, "custom"),
+}
+
+data class FastWindow(
+    val startMillis: Long,
+    val endMillis: Long? = null,
+) {
+    val isActive: Boolean get() = endMillis == null
+}
+
+object Fasting {
+    private const val MILLIS_PER_MINUTE = 60_000L
+    private const val MILLIS_PER_HOUR = 3_600_000L
+
+    /** Elapsed time is always derived from timestamps, never accumulated while a screen is open. */
+    fun elapsedMillis(startMillis: Long, endMillis: Long?, nowMillis: Long): Long =
+        ((endMillis ?: nowMillis) - startMillis).coerceAtLeast(0L)
+
+    fun targetEndMillis(startMillis: Long, hours: Int): Long? =
+        if (hours <= 0) null else startMillis + hours * MILLIS_PER_HOUR
+
+    fun remainingMillis(startMillis: Long, hours: Int, nowMillis: Long): Long? {
+        val end = targetEndMillis(startMillis, hours) ?: return null
+        return (end - nowMillis).coerceAtLeast(0L)
+    }
+
+    /** "12H 40M"; minutes only under an hour. */
+    fun formatElapsed(millis: Long): String {
+        val totalMinutes = millis / MILLIS_PER_MINUTE
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+        return if (hours > 0) "${hours}H ${minutes}M" else "${minutes}M"
+    }
+}
