@@ -55,6 +55,8 @@ class FastingTest {
             listOf(12, 14, 16, 18, 20),
             FastingPreset.entries.filter { it != FastingPreset.CUSTOM }.map { it.hours },
         )
+        assertEquals("18:6", Fasting.windowLabel(18))
+        assertEquals("17:7", Fasting.windowLabel(17))
     }
 
     @Test

@@ -169,6 +169,10 @@ interface FastDao {
     @Query("SELECT * FROM fasts WHERE end_millis IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun active(): FastEntity?
 
+    /** The history the fasting page reads: completed fasts, newest first. */
+    @Query("SELECT * FROM fasts WHERE end_millis IS NOT NULL ORDER BY start_millis DESC LIMIT :limit")
+    suspend fun recentlyCompleted(limit: Int): List<FastEntity>
+
     @Query("SELECT * FROM fasts ORDER BY id")
     suspend fun all(): List<FastEntity>
 

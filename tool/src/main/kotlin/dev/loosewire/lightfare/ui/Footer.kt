@@ -38,10 +38,9 @@ data class PanelHistory(val panels: List<Panel> = emptyList()) {
 /**
  * Persistent three-slot footer: exit icon on the left, add in the centre, diary on the right.
  *
- * The left slot is the only back control, so at the root it is **empty** — there is no panel
- * behind home, and a house glyph for the place you are already standing in is decoration that
- * also mismatched the SDK icons either side of it. Every glyph here is an SDK icon so the bar
- * reads as one stroke weight.
+ * The left slot is the only back control, so every opened panel shows back there. At the root it
+ * is the fasting alarm, which is the only way into the fasting page; a bar with no fasting route
+ * (none today) keeps the slot empty rather than drawing a dead target.
  */
 @Composable
 fun Footer(
@@ -49,19 +48,27 @@ fun Footer(
     onBack: (() -> Unit)?,
     onAdd: (() -> Unit)?,
     onDiary: () -> Unit,
+    onFast: (() -> Unit)? = null,
 ) {
     LightBottomBar(
         modifier = Modifier.height(FOOTER_HEIGHT_UNITS.gridUnitsAsDp()),
         items = listOf<LightBottomBarItem?>(
-            if (history.atRoot) {
-                null
-            } else {
-                LightBarButton.LightIcon(
+            when {
+                !history.atRoot -> LightBarButton.LightIcon(
                     icon = LightIcons.BACK,
                     onClick = onBack,
                     contentDescription = history.exitDescription(),
                     sizeUnits = FOOTER_GLYPH_UNITS,
                 )
+
+                onFast != null -> LightBarButton.LightIcon(
+                    icon = LightIcons.ALARM,
+                    onClick = onFast,
+                    contentDescription = "Fasting",
+                    sizeUnits = FOOTER_GLYPH_UNITS,
+                )
+
+                else -> null
             },
             onAdd?.let { add ->
                 LightBarButton.LightIcon(
