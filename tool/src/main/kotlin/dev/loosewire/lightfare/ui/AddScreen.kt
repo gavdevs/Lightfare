@@ -499,6 +499,7 @@ class AddScreen(
                 }
 
                 Footer(
+                    panel = Panel.ADD,
                     history = history,
                     onBack = {
                         viewModel.discardDraft()

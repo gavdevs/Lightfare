@@ -215,6 +215,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     rightButton = LightBarButton.LightIcon(
                         icon = LightIcons.SETTINGS,
                         contentDescription = "Settings",
+                        sizeUnits = CONTROL_GLYPH_UNITS,
                         onClick = {
                             navigateTo(
                                 { SettingsScreen(it, PanelHistory.ROOT.push(Panel.SETTINGS)) },
@@ -237,9 +238,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                 }
 
                 Footer(
+                    panel = Panel.HOME,
                     history = PanelHistory.ROOT,
-                    // Home is the root: the left slot is the alarm into the fasting page.
-                    onBack = null,
                     onFast = {
                         navigateTo(
                             { FastScreen(it, PanelHistory.ROOT.push(Panel.FAST)) },

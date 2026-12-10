@@ -31,7 +31,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -214,7 +213,6 @@ class DiaryScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar()
                 DayNav(
                     state = state,
                     onPrevious = { viewModel.shift(-1) },
@@ -307,6 +305,7 @@ class DiaryScreen(
                 }
 
                 Footer(
+                    panel = Panel.DIARY,
                     history = state.history,
                     // Back pops exactly one panel: the food detail returns to this diary.
                     onBack = { goBack() },
@@ -321,7 +320,11 @@ class DiaryScreen(
                     } else {
                         null
                     },
-                    onDiary = {},
+                    onFast = {
+                        navigateTo(
+                            { FastScreen(it, state.history.push(Panel.FAST)) },
+                        ) { viewModel.refresh() }
+                    },
                 )
             }
         }

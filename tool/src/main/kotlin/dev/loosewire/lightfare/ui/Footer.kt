@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightBottomBarItem
+import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 
@@ -34,55 +35,114 @@ data class PanelHistory(val panels: List<Panel> = emptyList()) {
     }
 }
 
+/** The control a footer slot carries, resolved from the panel alone. */
+enum class FooterSlot { BACK, FASTING, QUICK_ADD, DIARY, DELETE, SAVE, CANCEL_DELETE, CONFIRM_DELETE }
+
 /**
- * Persistent three-slot footer: exit icon on the left, add in the centre, diary on the right.
+ * The exact control each panel's footer carries. Home is the only root panel, so its left slot is
+ * always the way into the fasting page; every panel above it uses the same slot to go back. The
+ * food detail replaces the usual three controls with delete and save, leaving the centre empty,
+ * and turns those two into cancel and confirm while a delete waits for its second press.
  *
- * The left slot is the only back control, so every opened panel shows back there. At the root it
- * is the fasting alarm, which is the only way into the fasting page; a bar with no fasting route
- * (none today) keeps the slot empty rather than drawing a dead target.
+ * Pure on purpose: the mapping is a contract, so it is tested without composing a bar.
+ */
+fun footerSlots(
+    panel: Panel,
+    quickAddAllowed: Boolean = true,
+    confirmingDelete: Boolean = false,
+): List<FooterSlot?> = when (panel) {
+    Panel.HOME -> listOf(FooterSlot.FASTING, FooterSlot.QUICK_ADD, FooterSlot.DIARY)
+    Panel.DIARY -> listOf(
+        FooterSlot.BACK,
+        if (quickAddAllowed) FooterSlot.QUICK_ADD else null,
+        FooterSlot.FASTING,
+    )
+
+    Panel.ENTRY_EDIT -> if (confirmingDelete) {
+        listOf(FooterSlot.CANCEL_DELETE, null, FooterSlot.CONFIRM_DELETE)
+    } else {
+        listOf(FooterSlot.DELETE, null, FooterSlot.SAVE)
+    }
+
+    else -> listOf(FooterSlot.BACK, FooterSlot.QUICK_ADD, FooterSlot.DIARY)
+}
+
+/**
+ * Persistent three-slot footer whose controls follow the current panel [footerSlots].
+ *
+ * At root the left slot is the fasting alarm, which is the only way into the fasting page; above
+ * root it is the back control and pops one level. The food detail shows delete and save instead
+ * of the usual navigation trio, so it never duplicates the actions inside the panel.
  */
 @Composable
 fun Footer(
+    panel: Panel,
     history: PanelHistory,
-    onBack: (() -> Unit)?,
-    onAdd: (() -> Unit)?,
-    onDiary: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onAdd: (() -> Unit)? = null,
+    onDiary: (() -> Unit)? = null,
     onFast: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    onSave: (() -> Unit)? = null,
+    onCancelDelete: (() -> Unit)? = null,
+    onConfirmDelete: (() -> Unit)? = null,
+    confirmingDelete: Boolean = false,
 ) {
     LightBottomBar(
         modifier = Modifier.height(FOOTER_HEIGHT_UNITS.gridUnitsAsDp()),
-        items = listOf<LightBottomBarItem?>(
-            when {
-                !history.atRoot -> LightBarButton.LightIcon(
-                    icon = LightIcons.BACK,
-                    onClick = onBack,
-                    contentDescription = history.exitDescription(),
-                    sizeUnits = CONTROL_GLYPH_UNITS,
+        items = footerSlots(
+            panel = panel,
+            quickAddAllowed = onAdd != null,
+            confirmingDelete = confirmingDelete,
+        ).map { slot ->
+            slot?.let {
+                footerItem(
+                    slot = it,
+                    history = history,
+                    onBack = onBack,
+                    onAdd = onAdd,
+                    onDiary = onDiary,
+                    onFast = onFast,
+                    onDelete = onDelete,
+                    onSave = onSave,
+                    onCancelDelete = onCancelDelete,
+                    onConfirmDelete = onConfirmDelete,
                 )
-
-                onFast != null -> LightBarButton.LightIcon(
-                    icon = LightIcons.ALARM,
-                    onClick = onFast,
-                    contentDescription = "Fasting",
-                    sizeUnits = CONTROL_GLYPH_UNITS,
-                )
-
-                else -> null
-            },
-            onAdd?.let { add ->
-                LightBarButton.LightIcon(
-                    icon = LightIcons.ADD,
-                    onClick = add,
-                    contentDescription = "Add food",
-                    sizeUnits = CONTROL_GLYPH_UNITS,
-                )
-            },
-            LightBarButton.LightIcon(
-                icon = LightIcons.LIST,
-                onClick = onDiary,
-                contentDescription = "Diary",
-                sizeUnits = CONTROL_GLYPH_UNITS,
-            ),
-        ),
+            }
+        },
     )
 }
+
+private fun footerItem(
+    slot: FooterSlot,
+    history: PanelHistory,
+    onBack: (() -> Unit)?,
+    onAdd: (() -> Unit)?,
+    onDiary: (() -> Unit)?,
+    onFast: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    onSave: (() -> Unit)?,
+    onCancelDelete: (() -> Unit)?,
+    onConfirmDelete: (() -> Unit)?,
+): LightBottomBarItem? = when (slot) {
+    FooterSlot.BACK -> onBack?.let { icon(LightIcons.BACK, history.exitDescription(), it) }
+    FooterSlot.FASTING -> onFast?.let { icon(LightIcons.ALARM, "Fasting", it) }
+    FooterSlot.QUICK_ADD -> onAdd?.let { icon(LightIcons.ADD, "Add food", it) }
+    FooterSlot.DIARY -> onDiary?.let { icon(LightIcons.LIST, "Diary", it) }
+    FooterSlot.DELETE -> onDelete?.let { icon(LightIcons.DELETE, "Delete", it) }
+    FooterSlot.SAVE -> onSave?.let { icon(LightIcons.ACCEPT, "Save", it) }
+    FooterSlot.CANCEL_DELETE -> onCancelDelete?.let { icon(LightIcons.CLOSE, "Cancel delete", it) }
+    FooterSlot.CONFIRM_DELETE ->
+        onConfirmDelete?.let { icon(LightIcons.ACCEPT, "Confirm delete", it) }
+}
+
+private fun icon(
+    icon: LightIconConfiguration,
+    description: String,
+    onClick: () -> Unit,
+): LightBarButton.LightIcon = LightBarButton.LightIcon(
+    icon = icon,
+    onClick = onClick,
+    contentDescription = description,
+    sizeUnits = CONTROL_GLYPH_UNITS,
+)

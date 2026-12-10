@@ -213,6 +213,7 @@ class WaterCustomScreen(
                 )
 
                 Footer(
+                    panel = Panel.WATER,
                     history = history,
                     onBack = { goBack() },
                     onAdd = {

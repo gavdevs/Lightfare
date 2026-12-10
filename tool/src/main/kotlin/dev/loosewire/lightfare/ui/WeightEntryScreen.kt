@@ -218,6 +218,7 @@ class WeightEntryScreen(
                 )
 
                 Footer(
+                    panel = Panel.WEIGHT,
                     history = history,
                     onBack = { goBack() },
                     onAdd = {

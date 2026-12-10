@@ -269,6 +269,7 @@ class CopyScreen(
                 }
 
                 Footer(
+                    panel = Panel.COPY,
                     history = history,
                     onBack = { goBack() },
                     onAdd = {

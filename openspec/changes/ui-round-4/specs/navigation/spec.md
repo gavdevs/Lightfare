@@ -58,6 +58,19 @@ detail panel the slots are **delete** and **save**, and the panel SHALL NOT draw
 - **AND** the directory control is not repeated on the panel it already shows
 - **AND** the left slot is the back control and the centre slot is quick add
 
+### Requirement: The fasting window is a full-width row
+
+The fasting page's window control SHALL be a full-width row at least two grid units tall, tappable across
+its whole width, with the current window and its end time as the row's value. It SHALL NOT be a small
+inline chip, and the tap target SHALL NOT depend on the text's own bounds.
+
+#### Scenario: changing the window
+
+- **WHEN** the fasting page is open
+- **THEN** the window row spans the content width and is at least two grid units tall
+- **AND** tapping anywhere on the row opens the window editor
+- **AND** the row shows the window (`18:6`) and the eating time it implies
+
 ### Requirement: The diary's day bar is the first row
 
 The diary SHALL draw the day bar — previous day, the day, next day — as its first row. No title band, no

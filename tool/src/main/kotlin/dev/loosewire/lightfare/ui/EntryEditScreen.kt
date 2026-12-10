@@ -21,8 +21,6 @@ import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
-import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
@@ -206,6 +204,21 @@ class EntryEditViewModel(
     fun save() {
         val current = _state.value
         val entry = current.entry ?: return
+        // The footer is the only save control now, so this is the one gate before a write:
+        // a unit that is no longer offered, or an amount the field could not have produced,
+        // is refused here and the panel keeps the reason.
+        when {
+            current.unit !in current.units -> {
+                _state.update { it.copy(error = "CHOOSE A UNIT") }
+                return
+            }
+
+            !current.quantity.isFinite() || current.quantity <= 0.0 ||
+                !current.grams.isFinite() || current.grams <= 0.0 -> {
+                _state.update { it.copy(error = "ENTER AN AMOUNT ABOVE ZERO") }
+                return
+            }
+        }
         // Storage stays grams: a chosen USDA portion saves as its gram weight, never as a count.
         val portion = current.unit is EntryUnit.Portion
         val unit = when {
@@ -318,35 +331,14 @@ class EntryEditScreen(
                     )
                 }
 
-                if (entry != null) {
-                    if (state.confirmDelete) {
-                        LightBottomBar(
-                            items = listOf(
-                                LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelDelete),
-                                LightBarButton.Text(text = "CONFIRM DELETE", onClick = viewModel::delete),
-                            ),
-                        )
-                    } else {
-                        LightBottomBar(
-                            items = listOf(
-                                LightBarButton.Text(text = "DELETE", onClick = viewModel::requestDelete),
-                                LightBarButton.Text(text = "SAVE", onClick = viewModel::save),
-                            ),
-                        )
-                    }
-                }
-
                 Footer(
+                    panel = Panel.ENTRY_EDIT,
                     history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo(
-                            { AddScreen(it, DayKey.today(), null, history.push(Panel.ADD)) },
-                        )
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, DayKey.today(), history.push(Panel.DIARY)) })
-                    },
+                    onDelete = viewModel::requestDelete,
+                    onSave = viewModel::save,
+                    onCancelDelete = viewModel::cancelDelete,
+                    onConfirmDelete = viewModel::delete,
+                    confirmingDelete = state.confirmDelete,
                 )
             }
 

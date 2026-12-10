@@ -533,6 +533,7 @@ class SettingsScreen(
                 }
 
                 Footer(
+                    panel = Panel.SETTINGS,
                     history = history,
                     onBack = { goBack() },
                     onAdd = {
@@ -607,8 +608,7 @@ private fun SettingsPanel(
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
-        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        Kicker("UNITS")
+        GroupTitle("UNITS")
         SettingRow(
             label = "UNIT SYSTEM",
             value = system.name,
@@ -620,16 +620,14 @@ private fun SettingsPanel(
             onClick = onDefaultUnit,
         )
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("BODY")
+        GroupTitle("BODY")
         SettingRow("HEIGHT", Units.formatHeight(settings.heightCm, system), onHeight)
         SettingRow("WEIGHT", Units.formatWeight(settings.weightKg, system), onWeight)
         SettingRow("AGE", settings.age.toString(), onAge)
         SettingRow("SEX", stats.sex.name, onSex)
         SettingRow("ACTIVITY", stats.activity.label, onActivity)
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("GOAL")
+        GroupTitle("GOAL")
         SettingRow(
             "LOSE",
             directionValue(direction, GoalDirection.LOSE),
@@ -656,8 +654,7 @@ private fun SettingsPanel(
         }
         SettingRow("GOAL WEIGHT", Units.formatWeight(settings.goalWeightKg, system), onGoalWeight)
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("DIET")
+        GroupTitle("DIET")
         SettingRow("PRESET", preset.label, onDietPreset)
         if (targets == null) {
             SettingRow("DAILY TARGETS", "NOT COMPUTED", null)
@@ -684,8 +681,7 @@ private fun SettingsPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("WATER & FASTING")
+        GroupTitle("WATER & FASTING")
         SettingRow("WATER GOAL", Units.formatVolume(settings.waterGoalMl, system), onWaterGoal)
         SettingRow(
             "WATER CONTAINER",
@@ -707,8 +703,7 @@ private fun SettingsPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("DATA")
+        GroupTitle("DATA")
         SettingRow("EXPORT JSON", "TAP TO WRITE", onExport)
         if (state.files.isEmpty()) {
             SettingRow("IMPORT JSON", "NO EXPORT FILES YET", null)
@@ -771,6 +766,17 @@ private fun SettingsPanel(
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
     }
+}
+
+/**
+ * A settings group title: content ink, two grid units of air above so a new group reads as a new
+ * block, and one unit before its first row. Row pitch inside the group is untouched.
+ */
+@Composable
+private fun GroupTitle(text: String) {
+    Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
+    LightText(text = text, variant = LightTextVariant.Detail, maxLines = 1)
+    Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
 }
 
 @Composable
