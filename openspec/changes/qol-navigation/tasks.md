@@ -23,5 +23,5 @@
 - [x] 4.1 Unit tests: meal-by-clock, footer slot per panel, skip round trip.
 - [x] 4.2 Gates: `:tool:testDebugUnitTest`, `:tool:assembleDebug`,
       `:tool:lightSdkValidateDependencies`, `openspec validate --strict`.
-- [x] 4.3 Device: from diary reach home via the footer; quick-add a food into snacks;
+- [ ] 4.3 Device: from diary reach home via the footer; quick-add a food into snacks;
       skip breakfast and unskip it.
