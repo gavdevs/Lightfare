@@ -129,6 +129,7 @@ data class SettingsEntity(
     @ColumnInfo(name = "diet_preset") val dietPreset: String,
     @ColumnInfo(name = "water_goal_ml") val waterGoalMl: Double,
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
+    @ColumnInfo(name = "default_unit", defaultValue = "SERVING") val defaultUnit: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 

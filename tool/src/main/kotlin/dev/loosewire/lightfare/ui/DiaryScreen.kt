@@ -35,7 +35,9 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
+import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,8 +50,16 @@ data class DiaryState(
     val date: String,
     val today: String,
     val entries: List<EntryEntity> = emptyList(),
+    val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
+)
+
+private data class LoadedDay(
+    val today: String,
+    val date: String,
+    val entries: List<EntryEntity>,
+    val unitSystem: Units.UnitSystem,
 )
 
 class DiaryViewModel(
@@ -92,17 +102,23 @@ class DiaryViewModel(
                 runCatching {
                     val today = repository.today()
                     val target = if (requested > today) today else requested
-                    Triple(today, target, repository.entries(target))
+                    LoadedDay(
+                        today = today,
+                        date = target,
+                        entries = repository.entries(target),
+                        unitSystem = repository.settings().unitSystem(),
+                    )
                 }
             }
             // A newer day selection owns the panel; an older read must not overwrite it.
             if (request != generation) return@launch
-            result.onSuccess { (today, target, entries) ->
+            result.onSuccess { loaded ->
                 _state.update {
                     it.copy(
-                        date = target,
-                        today = today,
-                        entries = entries,
+                        date = loaded.date,
+                        today = loaded.today,
+                        entries = loaded.entries,
+                        unitSystem = loaded.unitSystem,
                         loaded = true,
                         error = null,
                     )
@@ -160,6 +176,7 @@ class DiaryScreen(
                             MealSection(
                                 meal = meal,
                                 entries = state.entries.filter { it.meal == meal },
+                                unitSystem = state.unitSystem,
                                 editable = state.date == state.today,
                                 onOpen = {
                                     navigateTo({ MealScreen(it, state.date, meal) })
@@ -239,6 +256,7 @@ private fun DayNav(
 private fun MealSection(
     meal: String,
     entries: List<EntryEntity>,
+    unitSystem: Units.UnitSystem,
     editable: Boolean,
     onOpen: () -> Unit,
 ) {
@@ -278,14 +296,20 @@ private fun MealSection(
         )
     } else {
         entries.forEach { entry ->
-            EntryRow(entry)
+            EntryRow(entry, unitSystem)
         }
     }
     Hairline()
 }
 
 @Composable
-private fun EntryRow(entry: EntryEntity) {
+private fun EntryRow(entry: EntryEntity, unitSystem: Units.UnitSystem) {
+    val shown = Units.displayQuantity(
+        quantity = entry.quantity,
+        unitLabel = entry.unit,
+        system = unitSystem,
+        servingGrams = entry.servingGrams,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -295,7 +319,7 @@ private fun EntryRow(entry: EntryEntity) {
         Column(modifier = Modifier.weight(1f)) {
             LightText(entry.name, variant = LightTextVariant.Detail, maxLines = 2)
             LightText(
-                text = "${Format.quantity(entry.quantity)} ${entry.unit.uppercase()}",
+                text = "${Format.quantity(shown.amount)} ${shown.label.uppercase()}",
                 variant = LightTextVariant.Detail,
                 lighten = true,
             )

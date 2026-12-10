@@ -50,15 +50,30 @@ interface EntryDao {
 
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun byId(id: Long): EntryEntity?
+
+    @Query("SELECT * FROM entries ORDER BY id")
+    suspend fun all(): List<EntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(entry: EntryEntity): Long
+
+    @Query("DELETE FROM entries")
+    suspend fun deleteAll()
 }
 
 @Dao
 interface DayDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(day: DayEntity)
+    suspend fun insert(day: DayEntity): Long
 
     @Query("SELECT * FROM days WHERE date = :date")
     suspend fun byDate(date: String): DayEntity?
+
+    @Query("SELECT * FROM days ORDER BY date")
+    suspend fun all(): List<DayEntity>
+
+    @Query("DELETE FROM days")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -66,11 +81,20 @@ interface CustomFoodDao {
     @Insert
     suspend fun insert(food: CustomFoodEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(food: CustomFoodEntity): Long
+
     @Query("SELECT * FROM custom_foods WHERE name LIKE '%' || :query || '%' ORDER BY name")
     suspend fun search(query: String): List<CustomFoodEntity>
 
     @Query("SELECT * FROM custom_foods WHERE id = :id")
     suspend fun byId(id: Long): CustomFoodEntity?
+
+    @Query("SELECT * FROM custom_foods ORDER BY id")
+    suspend fun all(): List<CustomFoodEntity>
+
+    @Query("DELETE FROM custom_foods")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -78,8 +102,17 @@ interface BarcodeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(barcode: BarcodeEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(barcode: BarcodeEntity): Long
+
     @Query("SELECT * FROM barcodes WHERE barcode = :barcode")
     suspend fun byBarcode(barcode: String): BarcodeEntity?
+
+    @Query("SELECT * FROM barcodes ORDER BY barcode")
+    suspend fun all(): List<BarcodeEntity>
+
+    @Query("DELETE FROM barcodes")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -87,8 +120,17 @@ interface WaterDao {
     @Insert
     suspend fun insert(water: WaterEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(water: WaterEntity): Long
+
     @Query("SELECT COALESCE(SUM(millilitres), 0) FROM water WHERE date = :date")
     suspend fun totalForDate(date: String): Double
+
+    @Query("SELECT * FROM water ORDER BY id")
+    suspend fun all(): List<WaterEntity>
+
+    @Query("DELETE FROM water")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -96,11 +138,20 @@ interface FastDao {
     @Insert
     suspend fun insert(fast: FastEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(fast: FastEntity): Long
+
     @Update
     suspend fun update(fast: FastEntity)
 
     @Query("SELECT * FROM fasts WHERE end_millis IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun active(): FastEntity?
+
+    @Query("SELECT * FROM fasts ORDER BY id")
+    suspend fun all(): List<FastEntity>
+
+    @Query("DELETE FROM fasts")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -110,6 +161,9 @@ interface SettingsDao {
 
     @Upsert
     suspend fun upsert(settings: SettingsEntity)
+
+    @Query("DELETE FROM settings")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -119,4 +173,7 @@ interface TargetDao {
 
     @Upsert
     suspend fun upsert(target: TargetEntity)
+
+    @Query("DELETE FROM targets")
+    suspend fun deleteAll()
 }

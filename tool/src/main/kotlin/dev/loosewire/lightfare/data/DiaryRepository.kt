@@ -24,6 +24,7 @@ object SettingsDefaults {
         dietPreset = "BALANCED",
         waterGoalMl = 2500.0,
         fastingPresetHours = 16,
+        defaultUnit = "SERVING",
         updatedAt = 0,
     )
 }
@@ -43,6 +44,9 @@ fun SettingsEntity.bodyStats(): BodyStats = BodyStats(
 fun SettingsEntity.dietPreset(): DietPreset =
     DietPreset.entries.firstOrNull { it.name.equals(dietPreset, ignoreCase = true) }
         ?: DietPreset.BALANCED
+
+fun SettingsEntity.defaultEntryUnit(): Units.ServingUnit =
+    if (defaultUnit.equals("GRAM", ignoreCase = true)) Units.ServingUnit.GRAM else Units.ServingUnit.SERVING
 
 data class CopyDay(val date: String, val items: Int, val kcal: Double)
 
@@ -70,10 +74,11 @@ class DiaryRepository(
         return created
     }
 
-    suspend fun saveSettings(settings: SettingsEntity) {
+    suspend fun saveSettings(settings: SettingsEntity): SettingsEntity {
         val updated = settings.copy(id = 1, updatedAt = clock())
         settingsDao.upsert(updated)
         targetDao.upsert(targetsFor(updated))
+        return updated
     }
 
     suspend fun targets(): DailyTargets {

@@ -31,7 +31,7 @@ abstract class FoodDatabase : RoomDatabase() {
         SettingsEntity::class,
         TargetEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -82,7 +82,16 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-val LIGHTFARE_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+/** v3 lets a food open in grams or in its own serving by default. */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE settings ADD COLUMN default_unit TEXT NOT NULL DEFAULT 'SERVING'",
+        )
+    }
+}
+
+val LIGHTFARE_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {

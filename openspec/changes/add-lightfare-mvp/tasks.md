@@ -35,15 +35,15 @@ Phased so the app is testable as early as possible. Card 1 = phases 1–3.
 
 ## 5. Settings
 
-- [ ] 5.1 Units: metric/imperial global; per-food unit default
-- [ ] 5.2 Body: height, weight, age, sex, activity, goal weight, goal rate
-- [ ] 5.3 Diet preset: balanced, high protein, keto (≤30 g net carbs), Mediterranean; shows the resulting grams per day
-- [ ] 5.4 Water goal, fasting preset
-- [ ] 5.5 Export JSON via the SDK file share; import with a count-preview and additive merge
+- [x] 5.1 Units: metric/imperial global; per-food unit default
+- [x] 5.2 Body: height, weight, age, sex, activity, goal weight, goal rate
+- [x] 5.3 Diet preset: balanced, high protein, keto (≤30 g net carbs), Mediterranean; shows the resulting grams per day
+- [x] 5.4 Water goal, fasting preset
+- [x] 5.5 Export JSON via the SDK file share; import with a count-preview and additive merge
 
 ## 6. Acceptance
 
-- [ ] 6.1 Screen capture + `uiautomator dump` for Home, Diary, Meal, Add, Settings, judged on parsed bounds
-- [ ] 6.2 Cold start to Home under 2 s with the seed DB present
-- [ ] 6.3 No network calls in v1 (verify with the AIRPLANE check in AGENTS.md — logcat + no `INTERNET` use)
-- [ ] 6.4 Export → wipe → import reproduces identical day totals
+- [x] 6.1 Screen capture + `uiautomator dump` for Home, Diary, Meal, Add, Settings, judged on parsed bounds
+- [x] 6.2 Cold start to Home under 2 s with the seed DB present
+- [x] 6.3 No network calls in v1 (verify with the AIRPLANE check in AGENTS.md — logcat + no `INTERNET` use)
+- [x] 6.4 Export → wipe → import reproduces identical day totals

@@ -92,10 +92,124 @@ object Units {
         UnitSystem.IMPERIAL -> "${oneDecimal(kg * 1000.0 / GRAMS_PER_POUND)} lb"
     }
 
+    fun formatHeight(cm: Double, system: UnitSystem): String = when (system) {
+        UnitSystem.METRIC -> "${oneDecimal(cm)} cm"
+        UnitSystem.IMPERIAL -> "${oneDecimal(cm / 2.54)} in"
+    }
+
+    /** Display value in the selected system, for a field the user edits. */
+    fun displayWeight(kg: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> kg
+        UnitSystem.IMPERIAL -> kg * 1000.0 / GRAMS_PER_POUND
+    }
+
+    fun weightKg(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed
+        UnitSystem.IMPERIAL -> displayed * GRAMS_PER_POUND / 1000.0
+    }
+
+    fun displayHeight(cm: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> cm
+        UnitSystem.IMPERIAL -> cm / 2.54
+    }
+
+    fun heightCm(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed
+        UnitSystem.IMPERIAL -> displayed * 2.54
+    }
+
+    fun formatGoalRate(kgPerWeek: Double, system: UnitSystem): String {
+        val value = when (system) {
+            UnitSystem.METRIC -> kgPerWeek
+            UnitSystem.IMPERIAL -> kgPerWeek * 1000.0 / GRAMS_PER_POUND
+        }
+        val unit = if (system == UnitSystem.METRIC) "kg" else "lb"
+        val sign = if (value < 0.0) "-" else ""
+        return "$sign${oneDecimal(abs(value))} $unit/week"
+    }
+
+    fun displayGoalRate(kgPerWeek: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> kgPerWeek
+        UnitSystem.IMPERIAL -> kgPerWeek * 1000.0 / GRAMS_PER_POUND
+    }
+
+    fun goalRateKgPerWeek(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed
+        UnitSystem.IMPERIAL -> displayed * GRAMS_PER_POUND / 1000.0
+    }
+
+    fun displayWater(ml: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> ml / 1000.0
+        UnitSystem.IMPERIAL -> ml / MILLILITRES_PER_FLUID_OUNCE
+    }
+
+    fun waterMl(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed * 1000.0
+        UnitSystem.IMPERIAL -> displayed * MILLILITRES_PER_FLUID_OUNCE
+    }
+
     fun formatVolume(ml: Double, system: UnitSystem): String = when (system) {
         UnitSystem.METRIC -> "${oneDecimal(ml / 1000.0)} L"
         UnitSystem.IMPERIAL -> "${oneDecimal(ml / MILLILITRES_PER_FLUID_OUNCE)} fl oz"
     }
+
+    /**
+     * A logged row as the current global unit system should show it: servings stay servings,
+     * mass is ounces under imperial, volume is fluid ounces, and the stored grams never change.
+     */
+    fun displayQuantity(
+        quantity: Double,
+        unitLabel: String,
+        system: UnitSystem,
+        servingGrams: Double,
+    ): QuantityDisplay {
+        val unit = ServingUnit.entries.firstOrNull { it.label == unitLabel } ?: return QuantityDisplay(quantity, unitLabel)
+        if (unit == ServingUnit.SERVING) return QuantityDisplay(quantity, unit.label)
+        val grams = unit.gramsFor(quantity, servingGrams)
+        return when (system) {
+            UnitSystem.METRIC -> when (unit) {
+                ServingUnit.OUNCE, ServingUnit.POUND, ServingUnit.FLUID_OUNCE, ServingUnit.CUP ->
+                    if (unit.isMass()) QuantityDisplay(grams, ServingUnit.GRAM.label)
+                    else QuantityDisplay(grams, ServingUnit.MILLILITRE.label)
+                ServingUnit.KILOGRAM -> QuantityDisplay(grams, ServingUnit.GRAM.label)
+                ServingUnit.LITRE -> QuantityDisplay(grams, ServingUnit.MILLILITRE.label)
+                else -> QuantityDisplay(quantity, unit.label)
+            }
+            UnitSystem.IMPERIAL -> if (unit.isMass()) {
+                QuantityDisplay(grams / GRAMS_PER_OUNCE, ServingUnit.OUNCE.label)
+            } else if (unit.isVolume()) {
+                QuantityDisplay(grams / MILLILITRES_PER_FLUID_OUNCE, ServingUnit.FLUID_OUNCE.label)
+            } else {
+                QuantityDisplay(quantity, unit.label)
+            }
+        }
+    }
+
+    /** The display unit a stored entry should open in under the current global system. */
+    fun preferredServingUnit(unit: ServingUnit, system: UnitSystem): ServingUnit = when (system) {
+        UnitSystem.METRIC -> when (unit) {
+            ServingUnit.OUNCE, ServingUnit.POUND -> ServingUnit.GRAM
+            ServingUnit.FLUID_OUNCE, ServingUnit.CUP -> ServingUnit.MILLILITRE
+            ServingUnit.KILOGRAM -> ServingUnit.GRAM
+            ServingUnit.LITRE -> ServingUnit.MILLILITRE
+            else -> unit
+        }
+        UnitSystem.IMPERIAL -> when (unit) {
+            ServingUnit.GRAM, ServingUnit.KILOGRAM -> ServingUnit.OUNCE
+            ServingUnit.MILLILITRE, ServingUnit.LITRE -> ServingUnit.FLUID_OUNCE
+            else -> unit
+        }
+    }
+
+    private fun ServingUnit.isMass(): Boolean =
+        this == ServingUnit.GRAM || this == ServingUnit.KILOGRAM ||
+            this == ServingUnit.OUNCE || this == ServingUnit.POUND
+
+    private fun ServingUnit.isVolume(): Boolean =
+        this == ServingUnit.MILLILITRE || this == ServingUnit.LITRE ||
+            this == ServingUnit.FLUID_OUNCE || this == ServingUnit.CUP
+
+    data class QuantityDisplay(val amount: Double, val label: String)
 
     fun waterGlassMillilitres(system: UnitSystem): Double = when (system) {
         UnitSystem.METRIC -> 250.0
