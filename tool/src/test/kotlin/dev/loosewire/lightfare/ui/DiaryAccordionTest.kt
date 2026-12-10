@@ -20,16 +20,23 @@ class DiaryAccordionTest {
     }
 
     @Test
-    fun theAddControlCannotToggleTheAccordion() {
+    fun theRowActionCannotToggleTheAccordion() {
         val open = setOf(Meals.LUNCH)
 
-        val add = DiaryAccordion.hit(open, MealRowHit.Add(Meals.DINNER))
-        assertEquals(open, add.openMeals)
-        assertEquals(true, add.opensAdd)
+        val action = DiaryAccordion.hit(open, MealRowHit.Action(Meals.DINNER))
+        assertEquals(open, action.openMeals)
+        assertEquals(Meals.DINNER, action.actionMeal)
 
         val toggle = DiaryAccordion.hit(open, MealRowHit.Toggle(Meals.DINNER))
         assertEquals(setOf(Meals.LUNCH, Meals.DINNER), toggle.openMeals)
-        assertEquals(false, toggle.opensAdd)
+        assertNull(toggle.actionMeal)
+    }
+
+    @Test
+    fun copyingYesterdayIsOfferedOnlyWhenThatMealHasItems() {
+        assertEquals(false, DiaryAccordion.copyOffered(previousItems = 0))
+        assertEquals(true, DiaryAccordion.copyOffered(previousItems = 1))
+        assertEquals(true, DiaryAccordion.copyOffered(previousItems = 4))
     }
 
     @Test

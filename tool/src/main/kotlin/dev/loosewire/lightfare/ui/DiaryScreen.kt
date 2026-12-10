@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
@@ -52,6 +53,9 @@ data class DiaryState(
     val entries: List<EntryEntity> = emptyList(),
     val skipped: Set<String> = emptySet(),
     val openMeals: Set<String> = emptySet(),
+    val chooserMeal: String? = null,
+    val previousDate: String? = null,
+    val previousMealItems: Map<String, Int> = emptyMap(),
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
@@ -62,6 +66,8 @@ private data class LoadedDay(
     val date: String,
     val entries: List<EntryEntity>,
     val skipped: Set<String>,
+    val previousDate: String,
+    val previousMealItems: Map<String, Int>,
     val unitSystem: Units.UnitSystem,
 )
 
@@ -89,9 +95,10 @@ class DiaryViewModel(
             it.copy(
                 date = date,
                 loaded = false,
-                // Open meals belong to the day they were opened on; carrying them to another
-                // date would expand a meal the user never chose there.
+                // Open meals and the chooser belong to the day they were opened on; carrying
+                // them to another date would expand a meal the user never chose there.
                 openMeals = if (it.date == date) it.openMeals else emptySet(),
+                chooserMeal = null,
             )
         }
         refresh()
@@ -105,11 +112,16 @@ class DiaryViewModel(
         show(_state.value.today)
     }
 
-    /** Routes a row hit; returns true when the screen should open the add flow. */
-    fun rowHit(hit: MealRowHit): Boolean {
+    /** Routes a row hit: a toggle flips the accordion, the plus opens that row's chooser. */
+    fun rowHit(hit: MealRowHit) {
         val response = DiaryAccordion.hit(_state.value.openMeals, hit)
-        _state.update { it.copy(openMeals = response.openMeals) }
-        return response.opensAdd
+        _state.update {
+            it.copy(openMeals = response.openMeals, chooserMeal = response.actionMeal)
+        }
+    }
+
+    fun closeChooser() {
+        _state.update { it.copy(chooserMeal = null) }
     }
 
     /** Skipping is a label on the meal; entries and day totals are never touched. */
@@ -135,11 +147,19 @@ class DiaryViewModel(
                 runCatching {
                     val today = repository.today()
                     val target = if (requested > today) today else requested
+                    val previousDate = DayKey.shift(target, -1)
                     LoadedDay(
                         today = today,
                         date = target,
                         entries = repository.entries(target),
                         skipped = repository.skippedMeals(target),
+                        previousDate = previousDate,
+                        // The chooser only exists on the day that accepts new food.
+                        previousMealItems = if (target == today) {
+                            repository.entries(previousDate).groupingBy { it.meal }.eachCount()
+                        } else {
+                            emptyMap()
+                        },
                         unitSystem = repository.settings().unitSystem(),
                     )
                 }
@@ -153,6 +173,8 @@ class DiaryViewModel(
                         today = loaded.today,
                         entries = loaded.entries,
                         skipped = loaded.skipped,
+                        previousDate = loaded.previousDate,
+                        previousMealItems = loaded.previousMealItems,
                         unitSystem = loaded.unitSystem,
                         loaded = true,
                         error = null,
@@ -217,25 +239,30 @@ class DiaryScreen(
                                 open = meal in state.openMeals,
                                 editable = DiaryAccordion.addAllowed(state.date, state.today),
                                 skipped = meal in state.skipped,
+                                chooserOpen = state.chooserMeal == meal,
+                                previousDate = state.previousDate,
+                                previousItems = state.previousMealItems[meal] ?: 0,
                                 onToggle = { viewModel.rowHit(MealRowHit.Toggle(meal)) },
-                                onAdd = {
-                                    if (viewModel.rowHit(MealRowHit.Add(meal))) {
-                                        navigateTo({ AddScreen(it, state.date, meal, depth + 1) }) {
-                                            viewModel.refresh()
-                                        }
+                                onAction = { viewModel.rowHit(MealRowHit.Action(meal)) },
+                                onChooserAdd = {
+                                    viewModel.closeChooser()
+                                    navigateTo({ AddScreen(it, state.date, meal, depth + 1) }) {
+                                        viewModel.refresh()
                                     }
                                 },
-                                onEntry = { entryId ->
-                                    navigateTo({ EntryEditScreen(it, entryId, depth + 1) })
-                                },
-                                onSkip = { viewModel.toggleSkip(meal) },
-                                onCopy = {
+                                onChooserCopy = {
+                                    viewModel.closeChooser()
                                     navigateTo(
-                                        { CopyScreen(it, state.today, state.date, depth + 1, meal) },
+                                        { CopyScreen(it, state.date, state.previousDate, depth + 1, meal) },
                                     ) { count ->
                                         if (count > 0) viewModel.refresh()
                                     }
                                 },
+                                onChooserCancel = viewModel::closeChooser,
+                                onEntry = { entryId ->
+                                    navigateTo({ EntryEditScreen(it, entryId, depth + 1) })
+                                },
+                                onSkip = { viewModel.toggleSkip(meal) },
                             )
                         }
                         state.error?.let {
@@ -326,11 +353,16 @@ private fun MealSection(
     open: Boolean,
     editable: Boolean,
     skipped: Boolean,
+    chooserOpen: Boolean,
+    previousDate: String?,
+    previousItems: Int,
     onToggle: () -> Unit,
-    onAdd: () -> Unit,
+    onAction: () -> Unit,
+    onChooserAdd: () -> Unit,
+    onChooserCopy: () -> Unit,
+    onChooserCancel: () -> Unit,
     onEntry: (Long) -> Unit,
     onSkip: () -> Unit,
-    onCopy: () -> Unit,
 ) {
     val kcal = entries.sumOf { it.energyKcal ?: 0.0 }
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -366,7 +398,7 @@ private fun MealSection(
                     text = "+",
                     variant = LightTextVariant.Heading,
                     modifier = Modifier
-                        .lightClickable(onClick = onAdd)
+                        .lightClickable(onClick = onAction)
                         .padding(
                             start = 1f.gridUnitsAsDp(),
                             end = 0.5f.gridUnitsAsDp(),
@@ -375,6 +407,18 @@ private fun MealSection(
                         ),
                 )
             }
+        }
+
+        if (chooserOpen) {
+            Hairline()
+            MealChoice(label = "ADD FOOD", onClick = onChooserAdd)
+            MealChoice(
+                label = "COPY FROM YESTERDAY",
+                detail = previousDate?.let { "${DayKey.shortLabel(it)} · $previousItems ITEMS" },
+                enabled = DiaryAccordion.copyOffered(previousItems),
+                onClick = onChooserCopy,
+            )
+            MealChoice(label = "CANCEL", onClick = onChooserCancel)
         }
 
         if (open) {
@@ -405,17 +449,44 @@ private fun MealSection(
                     variant = LightTextVariant.Detail,
                     modifier = Modifier.lightClickable(onClick = onSkip),
                 )
-                if (!editable && entries.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(1f.gridUnitsAsDp()))
-                    LightText(
-                        text = "COPY TO TODAY",
-                        variant = LightTextVariant.Detail,
-                        modifier = Modifier.lightClickable(onClick = onCopy),
-                    )
-                }
             }
         }
         Hairline()
+    }
+}
+
+/**
+ * One row of a meal's chooser. A disabled choice keeps its slot so the row never jumps, but it
+ * carries no click target.
+ */
+@Composable
+private fun MealChoice(
+    label: String,
+    detail: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { base -> if (enabled) base.lightClickable(onClick = onClick) else base }
+            .padding(vertical = 0.75f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LightText(
+            text = label,
+            variant = LightTextVariant.Detail,
+            lighten = !enabled,
+            modifier = Modifier.weight(1f),
+        )
+        detail?.let {
+            LightText(
+                text = it,
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                align = TextAlign.End,
+            )
+        }
     }
 }
 
