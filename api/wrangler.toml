@@ -1,0 +1,18 @@
+name = "lightfare-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Top-level keys must stay above the first table header.
+routes = [
+  { pattern = "lightfare-api.loosewire.dev", custom_domain = true }
+]
+
+# One kv namespace: it holds the Fat Secret token, the response caches and the day's call counter.
+[[kv_namespaces]]
+binding = "FATSECRET_CACHE"
+id = "REPLACE_WITH_KV_ID"
+
+# FATSECRET_CLIENT_ID and FATSECRET_CLIENT_SECRET are set with `wrangler secret put`, never here.
+[vars]
+FATSECRET_SCOPE = "premier barcode"
+DAILY_CALL_CAP = "4000"
