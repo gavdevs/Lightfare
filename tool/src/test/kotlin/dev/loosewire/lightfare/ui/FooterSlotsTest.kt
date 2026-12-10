@@ -77,7 +77,7 @@ class FooterSlotsTest {
         doors.forEach { slot ->
             assertNotNull(footerIcon(slot), "no SDK glyph for $slot")
         }
-        assertEquals(LightIcons.LIGHT_LOGO, footerIcon(FooterSlot.HOME))
+        assertEquals(LightIcons.ACCEPT, footerIcon(FooterSlot.HOME))
         assertEquals(LightIcons.ADD, footerIcon(FooterSlot.QUICK_ADD))
         assertEquals(LightIcons.ALARM, footerIcon(FooterSlot.FASTING))
         assertEquals(LightIcons.SETTINGS, footerIcon(FooterSlot.SETTINGS))

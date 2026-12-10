@@ -101,7 +101,7 @@ fun footerTarget(slot: FooterSlot): Panel? = when (slot) {
  * and is drawn by [checkInCircleBarButton] instead, so it maps to null.
  */
 fun footerIcon(slot: FooterSlot): LightIconConfiguration? = when (slot) {
-    FooterSlot.HOME -> LightIcons.LIGHT_LOGO
+    FooterSlot.HOME -> LightIcons.ACCEPT
     FooterSlot.DIARY -> LightIcons.LIST
     FooterSlot.QUICK_ADD -> LightIcons.ADD
     FooterSlot.FASTING -> LightIcons.ALARM
