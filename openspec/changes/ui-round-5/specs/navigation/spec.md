@@ -4,8 +4,8 @@
 
 ### Requirement: The footer is fixed and carries five slots
 
-The footer SHALL carry exactly five slots on every panel, left to right: **home**, **fasting**, **quick
-add**, **library**, **settings**. It SHALL NOT change with the panel, apart from the single exception in
+The footer SHALL carry exactly five slots on every panel, left to right: **home**, **diary**, **quick
+add**, **fasting**, **settings**. It SHALL NOT change with the panel, apart from the single exception in
 *Only the logged item changes its slots*.
 
 Glyph size SHALL stay at the current control size (1.5 grid units) and the bar SHALL stay three grid units
@@ -13,7 +13,7 @@ tall; a fifth slot makes the slots narrower, it does not shrink the glyphs or gr
 
 #### Scenario: standing on any panel
 
-- **WHEN** any panel is open — home, diary, fasting, quick add, library, settings, water, weight, height
+- **WHEN** any panel is open — home, diary, fasting, quick add, food search, settings, water, weight, height
 - **THEN** the footer shows the same five glyphs in the same five positions
 - **AND** every glyph measures 1.5 grid units and the bar three grid units
 - **AND** tapping a slot opens that panel as a root-level destination, not as a stacked panel
@@ -34,7 +34,7 @@ and draws no back control.
 
 #### Scenario: leaving a panel
 
-- **WHEN** the diary, fasting, quick add, library, settings, water, weight or height panel is open
+- **WHEN** the diary, fasting, quick add, food search, settings, water, weight or height panel is open
 - **THEN** a back control sits at the top-left of the top bar
 - **AND** pressing it pops one level
 - **AND** the footer still shows the five slots and no back glyph
@@ -66,17 +66,18 @@ back control on this view SHALL act as cancel: it leaves without saving and with
 - **THEN** the delete is armed and the state is visible
 - **AND** a second press deletes the entry and returns to the diary
 
-### Requirement: Library is the food library
+### Requirement: The diary has its own slot
 
-The library panel SHALL be the food library: one search over the owner's saved foods, the bundled
-catalogue and Fat Secret, plus barcode entry. Quick add SHALL NOT be the library and SHALL keep its meals
-and weight.
+The diary slot SHALL open the diary: the day's meals as accordions, each expanding to its entries, each
+entry opening its own detail. Food search SHALL NOT be a bar slot; it opens from a meal's add action, the
+way it already does.
 
-#### Scenario: tapping the library slot
+#### Scenario: tapping the diary slot
 
-- **WHEN** the library glyph is tapped
-- **THEN** the search field is focused
-- **AND** results can be logged into a meal
+- **WHEN** the diary glyph is tapped from any panel
+- **THEN** the diary opens on today at root level
+- **AND** the meals are listed as accordions
+- **AND** no bar slot opens a search field
 
 ### Requirement: The diary opens from home
 
@@ -89,30 +90,26 @@ tappable and opens today's diary.
 - **THEN** the diary opens on today
 - **AND** the footer still shows the five slots
 
-### Requirement: The footer's five glyphs share one stroke
+### Requirement: The footer uses SDK icons only
 
-All five footer glyphs SHALL be drawn at one stroke width — 6 px in a 60 px ink box — and every glyph's ink
-box SHALL be the same size, centred in its slot. Shapes stay the platform's: house, alarm clock, plus in a
-circle, magnifier, gear.
+All five footer slots SHALL use the SDK's own icons and nothing drawn locally: `LIGHT_LOGO` for home (the
+SDK has no house; the logo is its only mark for the app itself), `LIST` for the diary, `ADD` for quick add,
+`ALARM` for fasting, `SETTINGS` for settings. Glyph size stays 1.5 grid units and the bar three grid units.
 
-The SDK's own drawables span 4 to 11 px of stroke at one size, so mixing SDK drawables with drawn marks
-cannot look uniform and SHALL NOT be used for the footer.
+#### Scenario: reading the bar
 
-#### Scenario: judging the five together
-
-- **WHEN** the footer is drawn
-- **THEN** each glyph's median stroke measures the same as the others, within half a pixel
-- **AND** each glyph's ink box is the same size, within one pixel
-- **AND** the library slot is a magnifier and the fasting slot an alarm clock
+- **WHEN** the footer is drawn on any panel
+- **THEN** the five slots show the logo, a list, a plus, an alarm and a gear, all from the SDK's icon set
+- **AND** the diary slot is a list glyph, not a magnifier
 
 ### Requirement: The library's field is full width and its barcode row stands clear
 
-The library's search field SHALL span the content width, gutter to gutter. The barcode action SHALL sit on
+The food search's field SHALL span the content width, gutter to gutter. The barcode action SHALL sit on
 its own row below the field, separated by at least one grid unit, and SHALL NOT be drawn inline against
 the field's edge.
 
 #### Scenario: opening the library
 
-- **WHEN** the library panel opens
+- **WHEN** the food search opens
 - **THEN** the search field spans the full content width
 - **AND** the barcode row sits at least one grid unit below it, on its own row
