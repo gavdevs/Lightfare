@@ -35,4 +35,10 @@ object DiaryAccordion {
     /** Marks the meal the clock is in on today's kicker, without expanding it. */
     fun kicker(dayKicker: String, showingToday: Boolean, currentMeal: String): String =
         if (showingToday) "$dayKicker · ${Meals.label(currentMeal).uppercase()}" else dayKicker
+
+    /**
+     * A food is added to the day being viewed, so adding stays today-only. An entry that already
+     * exists can be opened and corrected on any date the diary can show.
+     */
+    fun addAllowed(date: String, today: String): Boolean = date == today
 }

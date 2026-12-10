@@ -50,4 +50,10 @@ class DiaryAccordionTest {
             DiaryAccordion.kicker("TUE 8", showingToday = false, currentMeal = Meals.LUNCH),
         )
     }
+
+    @Test
+    fun addingIsTodayOnlyWhileAnyExistingEntryCanBeOpened() {
+        assertEquals(true, DiaryAccordion.addAllowed("2026-12-10", today = "2026-12-10"))
+        assertEquals(false, DiaryAccordion.addAllowed("2026-12-09", today = "2026-12-10"))
+    }
 }

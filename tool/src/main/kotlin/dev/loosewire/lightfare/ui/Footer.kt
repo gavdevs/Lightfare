@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightBottomBarItem
 import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -37,25 +38,27 @@ fun SimpleLightScreen<*>.goHome(depth: Int) {
 fun Footer(
     panel: Panel,
     onLeft: () -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (() -> Unit)?,
     onDiary: () -> Unit,
 ) {
     val plus = rememberCirclePlusPainter()
     LightBottomBar(
-        items = listOf(
+        items = listOf<LightBottomBarItem?>(
             LightBarButton.LightIcon(
                 icon = panel.leftFooterIcon(),
                 onClick = onLeft,
                 contentDescription = panel.leftFooterDescription(),
             ),
-            LightBarButton.Icon(
-                painter = plus,
-                onClick = onAdd,
-                contentDescription = "Add food",
-                // Same 2-unit box as the outlined glyphs beside it; the ring keeps the centre
-                // action legible without a filled disc pulling the whole bar.
-                sizeUnits = 2f,
-            ),
+            onAdd?.let { add ->
+                LightBarButton.Icon(
+                    painter = plus,
+                    onClick = add,
+                    contentDescription = "Add food",
+                    // Same 2-unit box as the outlined glyphs beside it; the ring keeps the centre
+                    // action legible without a filled disc pulling the whole bar.
+                    sizeUnits = 2f,
+                )
+            },
             LightBarButton.LightIcon(
                 icon = LightIcons.LIST,
                 onClick = onDiary,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,9 +37,13 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
+import dev.loosewire.lightfare.data.FoodRepository
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.EntryDetail
+import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.NutrientStatus
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +53,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 data class EntryEditState(
     val entry: EntryEntity? = null,
@@ -55,6 +61,9 @@ data class EntryEditState(
     val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
     val grams: Double = 0.0,
     val servingGrams: Double = 100.0,
+    /** The whole food's 100 g vector: shipped data, or a custom entry's snapshot scaled up. */
+    val per100g: NutrientAmounts = NutrientAmounts(),
+    val source: String = EntryDetail.BUNDLED_SOURCE,
     val loaded: Boolean = false,
     val confirmDelete: Boolean = false,
     val saved: Boolean = false,
@@ -64,6 +73,7 @@ data class EntryEditState(
 
 class EntryEditViewModel(
     private val repository: DiaryRepository,
+    private val foods: FoodRepository,
     private val entryId: Long,
 ) : LightViewModel<Unit>() {
     private val _state = MutableStateFlow(EntryEditState())
@@ -76,9 +86,17 @@ class EntryEditViewModel(
     fun refresh() {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { repository.entry(entryId) to repository.settings().unitSystem() }
+                runCatching {
+                    val stored = repository.entry(entryId)
+                    val unitSystem = repository.settings().unitSystem()
+                    val per100g = stored?.let { entry ->
+                        entry.foodId?.let { foods.byId(it)?.per100g }
+                            ?: EntryDetail.per100g(entry.amounts(), entry.grams)
+                    } ?: NutrientAmounts()
+                    Triple(stored, unitSystem, per100g)
+                }
             }
-            result.onSuccess { (stored, unitSystem) ->
+            result.onSuccess { (stored, unitSystem, per100g) ->
                 if (stored == null) {
                     _state.update { it.copy(loaded = true, error = "Entry not found") }
                 } else {
@@ -94,6 +112,8 @@ class EntryEditViewModel(
                             unit = unit,
                             grams = stored.grams,
                             servingGrams = servingGrams,
+                            per100g = per100g,
+                            source = EntryDetail.source(stored.foodId),
                             loaded = true,
                             error = null,
                         )
@@ -121,7 +141,7 @@ class EntryEditViewModel(
     /** The display unit changes; [EntryEditState.grams] is deliberately untouched. */
     fun cycleUnit(forward: Boolean = true) {
         _state.update { current ->
-            val unit = if (forward) current.unit.next() else current.unit.previous()
+            val unit = if (forward) EntryDetail.nextUnit(current.unit) else EntryDetail.previousUnit(current.unit)
             current.copy(
                 unit = unit,
                 quantity = ServingEdit.displayQuantity(current.grams, unit, current.servingGrams),
@@ -182,11 +202,15 @@ class EntryEditScreen(
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
+    private val foods = FoodRepository(
+        Databases.foods(lightContext).foodDao(),
+        Databases.user(lightContext).customFoodDao(),
+    )
 
     override val viewModelClass: Class<EntryEditViewModel>
         get() = EntryEditViewModel::class.java
 
-    override fun createViewModel(): EntryEditViewModel = EntryEditViewModel(repository, entryId)
+    override fun createViewModel(): EntryEditViewModel = EntryEditViewModel(repository, foods, entryId)
 
     @Composable
     override fun Content() {
@@ -198,7 +222,7 @@ class EntryEditScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("EDIT ENTRY"))
+                LightTopBar(center = LightTopBarCenter.Text("FOOD"))
 
                 val entry = state.entry
                 when {
@@ -206,7 +230,7 @@ class EntryEditScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING THE ENTRY", variant = LightTextVariant.Detail, lighten = true)
+                        LightText("READING THE FOOD", variant = LightTextVariant.Detail, lighten = true)
                     }
 
                     entry == null -> Box(
@@ -214,13 +238,13 @@ class EntryEditScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         LightText(
-                            text = (state.error ?: "ENTRY NOT FOUND").uppercase(),
+                            text = (state.error ?: "ENTRY NOT FOUND").uppercase(Locale.US),
                             variant = LightTextVariant.Detail,
                             lighten = true,
                         )
                     }
 
-                    else -> EditPanel(
+                    else -> DetailPanel(
                         state = state,
                         entry = entry,
                         modifier = Modifier.weight(1f),
@@ -267,7 +291,7 @@ class EntryEditScreen(
 }
 
 @Composable
-private fun EditPanel(
+private fun DetailPanel(
     state: EntryEditState,
     entry: EntryEntity,
     modifier: Modifier,
@@ -276,6 +300,17 @@ private fun EditPanel(
 ) {
     val ratio = if (entry.grams > 0.0) state.grams / entry.grams else 1.0
     val amounts = entry.amounts().scaledBy(ratio)
+    val step = EntryDetail.stepFor(state.unit)
+    val equivalents = EntryDetail.units
+        .filter { it != state.unit }
+        .mapNotNull { unit ->
+            if (unit == Units.ServingUnit.SERVING && state.servingGrams <= 0.0) {
+                null
+            } else {
+                val quantity = ServingEdit.displayQuantity(state.grams, unit, state.servingGrams)
+                "${Format.quantity(quantity)} ${unit.label.uppercase(Locale.US)}"
+            }
+        }
 
     LightScrollView(
         scrollBarPosition = LightScrollBarPosition.None,
@@ -285,9 +320,31 @@ private fun EditPanel(
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         LightText(entry.name, variant = LightTextVariant.Heading, maxLines = 3)
-        Kicker("${Meals.label(entry.meal).uppercase()} · ${entry.date}")
+        Kicker(
+            "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
+                "${Format.quantity(state.quantity)} ${state.unit.label.uppercase(Locale.US)}",
+        )
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        LightText(
+            text = "${amounts.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
+            variant = LightTextVariant.Subheading,
+        )
+        LightText(
+            text = listOf(
+                macro("P", amounts.proteinG),
+                macro("C", amounts.carbohydrateG),
+                macro("F", amounts.fatG),
+            ).joinToString(" · "),
+            variant = LightTextVariant.Detail,
+            lighten = true,
+        )
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Hairline()
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
         Row(
             modifier = Modifier
@@ -305,11 +362,11 @@ private fun EditPanel(
                 text = "-",
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
-                    .lightClickable { onQuantity(-ServingEdit.STEP) }
+                    .lightClickable { onQuantity(-step) }
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
-                text = Format.quantity(state.quantity),
+                text = "${Format.quantity(state.quantity)} ${state.unit.label.uppercase(Locale.US)}",
                 variant = LightTextVariant.Fine,
                 align = TextAlign.Center,
             )
@@ -317,12 +374,14 @@ private fun EditPanel(
                 text = "+",
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
-                    .lightClickable { onQuantity(ServingEdit.STEP) }
+                    .lightClickable { onQuantity(step) }
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
         }
 
-        Hairline()
+        if (equivalents.isNotEmpty()) {
+            Kicker("= ${equivalents.joinToString(" · ")}")
+        }
 
         Row(
             modifier = Modifier
@@ -344,7 +403,7 @@ private fun EditPanel(
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
-                text = state.unit.label.uppercase(),
+                text = state.unit.label.uppercase(Locale.US),
                 variant = LightTextVariant.Copy,
             )
             LightText(
@@ -359,15 +418,27 @@ private fun EditPanel(
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
-        LightText(
-            text = "${Format.grams(state.grams)} G · ${amounts.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
-            variant = LightTextVariant.Fine,
-        )
-        LightText(
-            text = "P ${Format.grams(amounts.proteinG)} G · C ${Format.grams(amounts.carbohydrateG)} G · F ${Format.grams(amounts.fatG)} G",
-            variant = LightTextVariant.Detail,
-            lighten = true,
-        )
+        Kicker("NUTRITION · PER 100 G")
+        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        EntryDetail.table(state.per100g).forEachIndexed { index, status ->
+            if (index > 0) Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
+            NutrientRow(status)
+        }
+
+        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+        Hairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 0.75f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Kicker("SOURCE", modifier = Modifier.weight(1f))
+            LightText(state.source, variant = LightTextVariant.Detail)
+        }
+        if (state.servingGrams > 0.0) {
+            Kicker("1 SVC = ${Format.grams(state.servingGrams)} G")
+        }
 
         if (state.confirmDelete) {
             LightText(
@@ -379,12 +450,47 @@ private fun EditPanel(
 
         state.error?.let {
             LightText(
-                text = it.uppercase(),
+                text = it.uppercase(Locale.US),
                 variant = LightTextVariant.Detail,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
         }
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}
+
+/** A macro in the entry's own portion; a missing value reads unknown, never zero. */
+private fun macro(label: String, value: Double?): String =
+    if (value == null) "$label UNKNOWN" else "$label ${Format.grams(value)} G"
+
+@Composable
+private fun NutrientRow(status: NutrientStatus) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        LightText(
+            text = status.definition.label.uppercase(Locale.US),
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            maxLines = 1,
+            modifier = Modifier.weight(1.2f),
+        )
+        LightText(
+            text = Format.nutrientValue(status),
+            variant = LightTextVariant.Copy,
+            align = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        LightText(
+            text = Format.percent(status),
+            variant = LightTextVariant.Detail,
+            align = TextAlign.End,
+            lighten = true,
+            maxLines = 1,
+            modifier = Modifier.width(2.5f.gridUnitsAsDp()),
+        )
     }
 }
