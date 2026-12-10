@@ -52,6 +52,21 @@ The plan list MUST offer balanced, high protein, keto, Mediterranean and custom.
 - **WHEN** the percentages total 95
 - **THEN** the plan is not saved and the remainder is shown
 
+### Requirement: Goal direction is chosen, never typed
+
+The goal editor MUST offer `LOSE`, `MAINTAIN` and `GAIN` instead of a signed number. Choosing lose or gain MUST reveal a rate the user cycles through (0.5, 1.0, 1.5, 2.0 lb per week, or the metric equivalent), and the stored rate MUST take its sign from the chosen direction. `MAINTAIN` MUST hide the rate and set targets to maintenance. No field may require the user to type a minus sign.
+
+#### Scenario: Losing weight
+
+- **WHEN** the user chooses LOSE and 1.5 lb per week
+- **THEN** the stored rate is negative 0.68 kg per week
+- **AND** the displayed rate reads 1.5 LB/WEEK with the direction shown as lose
+
+#### Scenario: Maintain
+
+- **WHEN** the user chooses MAINTAIN
+- **THEN** no rate is adjustable and the calorie target equals maintenance
+
 ### Requirement: The search surface credits its food source
 
 The add screen MUST display a provider credit matching the active food source: `FAT SECRET` when the Fat Secret source is selected, `USDA FOODDATA CENTRAL` while the bundled catalogue is active. The credit MUST NOT name a provider whose data is not being shown.
