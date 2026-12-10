@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,10 +65,10 @@ fun Hairline(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Kicker(text: String, modifier: Modifier = Modifier) {
+fun Kicker(text: String, modifier: Modifier = Modifier, compact: Boolean = false) {
     LightText(
         text = text,
-        variant = LightTextVariant.Detail,
+        variant = if (compact) LightTextVariant.Superfine else LightTextVariant.Detail,
         lighten = true,
         modifier = modifier,
     )
@@ -80,12 +79,12 @@ fun ActionWord(text: String, variant: LightTextVariant = LightTextVariant.Button
     LightText(text = text, variant = variant)
 }
 
-/** One-unit section separator: breathing room above and below a hairline. */
+/** A hairline with a small gap above and below: sections stay distinct without new pages. */
 @Composable
 fun SectionDivider() {
-    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(0.1f.gridUnitsAsDp()))
     Hairline()
-    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(0.1f.gridUnitsAsDp()))
 }
 
 /** Glyph and caps label on the same optical box; optional trailing action keeps the right edge. */
@@ -94,15 +93,16 @@ fun SectionHeader(
     glyph: Glyph,
     label: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlyphIcon(glyph)
+        GlyphIcon(glyph, sizeUnits = if (compact) 0.8f else 1f)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f))
+        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
         trailing?.invoke()
     }
 }
@@ -112,15 +112,16 @@ fun SectionHeader(
     icon: LightIconConfiguration,
     label: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightIcon(icon = icon, size = 1f)
+        LightIcon(icon = icon, size = if (compact) 0.8f else 1f)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f))
+        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
         trailing?.invoke()
     }
 }
@@ -239,25 +240,13 @@ fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
                         .weight(share.toFloat())
                         .fillMaxHeight()
                         .background(shade.contentColor()),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            segments.forEach { (shade, share) ->
-                Box(
-                    modifier = Modifier
-                        .weight(share.toFloat())
-                        .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
                     contentAlignment = Alignment.Center,
                 ) {
                     percentages.percentOf(shade)?.let { percent ->
                         LightText(
                             text = "$percent%",
                             variant = LightTextVariant.Superfine,
+                            color = LightThemeTokens.colors.background,
                             maxLines = 1,
                         )
                     }

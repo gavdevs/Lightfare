@@ -49,7 +49,9 @@ import dev.loosewire.lightfare.data.remote.FatSecretConfig
 import dev.loosewire.lightfare.data.remote.FoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteFoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteResult
+import dev.loosewire.lightfare.domain.DayLedger
 import dev.loosewire.lightfare.domain.FoodSource
+import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.RemoteFailure
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
@@ -79,8 +81,12 @@ data class AddState(
     val savedId: Long? = null,
     val error: String? = null,
 ) {
+    /** The amount under consideration; it is a draft and never part of the day's totals. */
+    val pending: NutrientAmounts?
+        get() = selected?.per100g?.forGrams(grams)
+
     val kcal: Double?
-        get() = selected?.per100g?.forGrams(grams)?.energyKcal
+        get() = pending?.let { DayLedger(pending = it).preview.energyKcal }
 
     /** The chosen named serving, or the food's single default when the provider sent none. */
     fun servingOf(choice: FoodChoice): FoodServing =
@@ -350,6 +356,17 @@ class AddViewModel(
         }
     }
 
+    /** Drop the preview; called when the add flow is left without saving. */
+    fun discardDraft() {
+        _state.update { it.copy(selected = null, grams = 0.0) }
+    }
+
+    /** Leaving or cancelling the add flow discards the draft; nothing was ever committed. */
+    override fun onCleared() {
+        discardDraft()
+        super.onCleared()
+    }
+
     private data class BarcodeLookup(val choice: FoodChoice?, val failure: RemoteFailure?)
 }
 
@@ -455,7 +472,10 @@ class AddScreen(
 
                 Footer(
                     history = history,
-                    onBack = { goBack() },
+                    onBack = {
+                        viewModel.discardDraft()
+                        goBack()
+                    },
                     onAdd = {
                         navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
                     },
