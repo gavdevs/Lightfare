@@ -356,9 +356,14 @@ class AddViewModel(
         }
     }
 
+    /** Drop the preview; called when the add flow is left without saving. */
+    fun discardDraft() {
+        _state.update { it.copy(selected = null, grams = 0.0) }
+    }
+
     /** Leaving or cancelling the add flow discards the draft; nothing was ever committed. */
     override fun onCleared() {
-        _state.value = AddState(remoteConfigured = _state.value.remoteConfigured)
+        discardDraft()
         super.onCleared()
     }
 
@@ -467,7 +472,10 @@ class AddScreen(
 
                 Footer(
                     history = history,
-                    onBack = { goBack() },
+                    onBack = {
+                        viewModel.discardDraft()
+                        goBack()
+                    },
                     onAdd = {
                         navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
                     },
