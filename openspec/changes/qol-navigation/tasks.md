@@ -31,3 +31,8 @@
       `:tool:lightSdkValidateDependencies`, `openspec validate --strict`.
 - [ ] 4.3 Device: from diary reach home via the footer; quick-add a food into snacks;
       skip breakfast and unskip it.
+
+## 5. Panel inputs
+
+- [x] 5.1 The add panel's search field spans the panel content width: its rule shares the
+      body's left and right edges, with no inset box.

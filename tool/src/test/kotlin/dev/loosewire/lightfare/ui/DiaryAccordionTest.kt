@@ -47,6 +47,18 @@ class DiaryAccordionTest {
     }
 
     @Test
+    fun theDisclosureNamesTheMealItsStateAndWhatItDoes() {
+        assertEquals(
+            "Lunch, collapsed, expand",
+            DiaryAccordion.disclosureLabel(Meals.LUNCH, open = false),
+        )
+        assertEquals(
+            "Lunch, expanded, collapse",
+            DiaryAccordion.disclosureLabel(Meals.LUNCH, open = true),
+        )
+    }
+
+    @Test
     fun todaysKickerNamesTheCurrentMealWithoutOpeningIt() {
         assertEquals(
             "WED 9 · TODAY · LUNCH",

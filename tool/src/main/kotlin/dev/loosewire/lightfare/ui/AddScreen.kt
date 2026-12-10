@@ -27,6 +27,7 @@ import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextField
+import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
@@ -356,7 +357,7 @@ class AddScreen(
     sealedActivity: SealedLightActivity,
     private val date: String,
     private val meal: String?,
-    private val depth: Int,
+    private val history: PanelHistory,
 ) : LightScreen<Long, AddViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -453,13 +454,13 @@ class AddScreen(
                 }
 
                 Footer(
-                    panel = Panel.ADD,
-                    onLeft = { goHome(depth) },
+                    history = history,
+                    onBack = { goBack() },
                     onAdd = {
-                        navigateTo({ AddScreen(it, date, null, depth + 1) })
+                        navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
                     },
                     onDiary = {
-                        navigateTo({ DiaryScreen(it, date, depth + 1) })
+                        navigateTo({ DiaryScreen(it, date, history.push(Panel.DIARY)) })
                     },
                 )
             }
@@ -542,6 +543,8 @@ private fun SearchPanel(
             label = "SEARCH",
             value = state.query,
             placeholder = "type a food name",
+            // The field is a panel input, not an inset box: its rule shares the body's edges.
+            underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
             onClick = {
                 editText("Search", state.query) { result ->
                     if (result is LightTextEditResult.Submitted) onSearch(result.text)

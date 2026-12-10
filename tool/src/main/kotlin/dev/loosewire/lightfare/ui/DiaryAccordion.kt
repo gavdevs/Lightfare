@@ -35,6 +35,14 @@ object DiaryAccordion {
         else -> "EMPTY"
     }
 
+    /**
+     * The row's disclosure label: the meal, its current state, and what selecting the chevron
+     * does next, e.g. `Lunch, collapsed, expand`.
+     */
+    fun disclosureLabel(meal: String, open: Boolean): String =
+        if (open) "${Meals.label(meal)}, expanded, collapse"
+        else "${Meals.label(meal)}, collapsed, expand"
+
     /** Marks the meal the clock is in on today's kicker, without expanding it. */
     fun kicker(dayKicker: String, showingToday: Boolean, currentMeal: String): String =
         if (showingToday) "$dayKicker · ${Meals.label(currentMeal).uppercase()}" else dayKicker
