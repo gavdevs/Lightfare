@@ -156,6 +156,22 @@ interface WaterDao {
 }
 
 @Dao
+interface WeightDao {
+    /** Idempotent by primary key: a second save in the day keeps one row with the later value. */
+    @Upsert
+    suspend fun set(weight: WeightEntity)
+
+    @Query("SELECT kg FROM weights WHERE date = :date")
+    suspend fun kgForDate(date: String): Double?
+
+    @Query("SELECT * FROM weights ORDER BY date")
+    suspend fun all(): List<WeightEntity>
+
+    @Query("DELETE FROM weights")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface FastDao {
     @Insert
     suspend fun insert(fast: FastEntity): Long

@@ -63,6 +63,7 @@ class DiaryRepository(
     private val days = database.dayDao()
     private val water = database.waterDao()
     private val fasts = database.fastDao()
+    private val weights = database.weightDao()
     private val mealSkips = database.mealSkipDao()
     private val barcodes = database.barcodeDao()
     private val settingsDao = database.settingsDao()
@@ -160,6 +161,21 @@ class DiaryRepository(
     suspend fun setWaterTotal(date: String, millilitres: Double) {
         val total = if (millilitres.isFinite()) millilitres.coerceAtLeast(0.0) else 0.0
         water.setTotal(WaterEntity(date = date, millilitres = total, updatedAt = clock()))
+    }
+
+    /** Today's weigh-in, or null when the day has none. Missing is not zero. */
+    suspend fun weightKg(date: String): Double? = weights.kgForDate(date)
+
+    /**
+     * Records [date]'s body weight, replacing any earlier weigh-in that day. The latest weight is
+     * also the stored body weight the targets are derived from, so settings and home read the new
+     * value on their next load. Nothing here touches entries, so calories and macros cannot move.
+     */
+    suspend fun logWeight(date: String, kilograms: Double) {
+        if (!kilograms.isFinite()) return
+        weights.set(WeightEntity(date = date, kg = kilograms, createdAt = clock()))
+        val current = settings()
+        if (current.weightKg != kilograms) saveSettings(current.copy(weightKg = kilograms))
     }
 
     suspend fun activeFastEntity(): FastEntity? = fasts.active()

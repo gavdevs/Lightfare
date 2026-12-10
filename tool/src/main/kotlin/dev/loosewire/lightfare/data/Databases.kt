@@ -49,13 +49,14 @@ private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
         BarcodeEntity::class,
         WaterEntity::class,
         FastEntity::class,
+        WeightEntity::class,
         MealSkipEntity::class,
         SettingsEntity::class,
         TargetEntity::class,
         RemoteFoodEntity::class,
         RemoteBarcodeEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -65,6 +66,7 @@ abstract class LightfareDatabase : RoomDatabase() {
     abstract fun barcodeDao(): BarcodeDao
     abstract fun waterDao(): WaterDao
     abstract fun fastDao(): FastDao
+    abstract fun weightDao(): WeightDao
     abstract fun mealSkipDao(): MealSkipDao
     abstract fun settingsDao(): SettingsDao
     abstract fun targetDao(): TargetDao
@@ -217,8 +219,35 @@ private val MIGRATION_6_7 = object : Migration(6, 7) {
     override fun migrate(database: SupportSQLiteDatabase) = RemoteFoodMigrationV7.apply(database)
 }
 
+/**
+ * v8 adds the body-weight log: one row per day, keyed by the date. The table is independent of
+ * entries, so migrating cannot alter a logged food, a total, a macro or a running fast.
+ */
+internal object WeightMigrationV8 {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS weights (" +
+            "date TEXT NOT NULL, kg REAL NOT NULL, created_at INTEGER NOT NULL, " +
+            "PRIMARY KEY(date))"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(CREATE_TABLE)
+    }
+}
+
+private val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(database: SupportSQLiteDatabase) = WeightMigrationV8.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
+        MIGRATION_7_8,
+    )
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {

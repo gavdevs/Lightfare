@@ -35,3 +35,15 @@
 - [x] E6 Data source: `FastDao.recentlyCompleted(limit)` reads the existing `fasts` table; `FastHistory.bucket` is pure and unit-tested.
 - [x] E7 Screenshots: idle, active, three days of history.
 - [x] E8 Gates green; `openspec validate ui-round-4 --strict` passes.
+
+## Card F — quick add: marks and a weigh-in
+
+- [x] F1 Meal rows carry the breakfast/lunch/dinner/snacks marks; every quick-add label shares one left edge; the glyph box is the footer's 1.5 units at the shared 1 dp stroke.
+- [x] F2 The search field gains the search mark at its leading edge; field position and full-width rule unchanged.
+- [x] F3 A `WEIGHT` row follows the four meals; it reads today's value in the unit in force, or `LOG TODAY` when the day has none.
+- [x] F4 Weight entry opens for today; the wheel steps 0.1 of the unit in force; typed entry refuses non-numbers, signs and out-of-range values, naming the reason.
+- [x] F5 Saving upserts `weights(date, kg, created_at)` (one row per day) and updates the stored body weight; no diary entry, calorie or macro write.
+- [x] F6 Returning to quick add re-reads today's value; home and settings read the new weight on their next load; home is not relaid out.
+- [x] F7 Tests: same-day replace leaves one row, out-of-range input is refused, quick-add row order holds with weight present.
+- [x] F8 Screenshots: quick add with marks, weight entry open, quick add showing today's value; device shows the day's calorie total unchanged.
+- [x] F9 Gates green; `openspec validate ui-round-4 --strict` passes.

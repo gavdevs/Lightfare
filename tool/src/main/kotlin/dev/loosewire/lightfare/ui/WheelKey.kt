@@ -9,6 +9,9 @@ import android.view.KeyEvent
  */
 internal enum class WheelKey { UP, DOWN, CLICK }
 
+/** Two sensor notches make one thumb-felt detent, so a step counts detents, not notches. */
+internal const val WHEEL_NOTCHES_PER_STEP = 2
+
 internal object WheelKeys {
     private const val SCAN_UP = 19 // KEY_R on the Pixart sensor
     private const val SCAN_DOWN = 20 // KEY_T on the Pixart sensor

@@ -11,10 +11,9 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 
 /** The approved footer: a three-unit bar with one-and-a-half-unit glyphs. */
 private const val FOOTER_HEIGHT_UNITS = 3f
-private const val FOOTER_GLYPH_UNITS = 1.5f
 
 /** Every panel the user can stand on. Home is the root and is never stacked above another. */
-enum class Panel { HOME, DIARY, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT, WATER }
+enum class Panel { HOME, DIARY, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT, WATER, WEIGHT }
 
 /**
  * The panels opened above home, oldest first. A panel passes the stack it stands on to the panel
@@ -58,14 +57,14 @@ fun Footer(
                     icon = LightIcons.BACK,
                     onClick = onBack,
                     contentDescription = history.exitDescription(),
-                    sizeUnits = FOOTER_GLYPH_UNITS,
+                    sizeUnits = CONTROL_GLYPH_UNITS,
                 )
 
                 onFast != null -> LightBarButton.LightIcon(
                     icon = LightIcons.ALARM,
                     onClick = onFast,
                     contentDescription = "Fasting",
-                    sizeUnits = FOOTER_GLYPH_UNITS,
+                    sizeUnits = CONTROL_GLYPH_UNITS,
                 )
 
                 else -> null
@@ -75,14 +74,14 @@ fun Footer(
                     icon = LightIcons.ADD,
                     onClick = add,
                     contentDescription = "Add food",
-                    sizeUnits = FOOTER_GLYPH_UNITS,
+                    sizeUnits = CONTROL_GLYPH_UNITS,
                 )
             },
             LightBarButton.LightIcon(
                 icon = LightIcons.LIST,
                 onClick = onDiary,
                 contentDescription = "Diary",
-                sizeUnits = FOOTER_GLYPH_UNITS,
+                sizeUnits = CONTROL_GLYPH_UNITS,
             ),
         ),
     )
