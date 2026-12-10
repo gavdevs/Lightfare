@@ -11,6 +11,14 @@
 - [ ] A7 Add-food: delete the `SUGGESTED` tag and `PRESELECTED FROM THE CLOCK` copy; keep the clock-based pre-selection.
 - [ ] A8 Unit tests for A4 (both presets, custom preserved across a switch) and for the container caption text in both systems.
 
+## Card C — one spacing rhythm (files: DiaryScreen.kt, DiaryAccordion.kt, Common.kt)
+
+- [ ] C1 Name the two spacing constants once, where every panel can reach them: `ROW_GAP` (one grid unit) and `SECTION_GAP` (two grid units). Panels consume the constants; no panel keeps a private spacing literal.
+- [ ] C2 Diary meal rows use `ROW_GAP` between them, not a larger bespoke gap.
+- [ ] C3 The boundary above and below the meal group carries `SECTION_GAP`, so the group reads as a section rather than four loose bands.
+- [ ] C4 Expanded meal entries use `ROW_GAP`; a meal row keeps identical padding whether collapsed or expanded.
+- [ ] C5 Report measured pixel gaps in the verdict: between two meal rows before and after, and the same gap on the home panel, proving they match.
+
 ## Card B — fasting page (files: FastScreen.kt, new FastingPage.kt, HomeScreen.kt, domain/HomeSection.kt, domain/Fasting.kt, data DAO if a history query is needed)
 
 - [ ] B1 Remove fasting from home: no section, no caption, no inline control. `HomeSection` loses `FASTING`; ordering tests updated.
