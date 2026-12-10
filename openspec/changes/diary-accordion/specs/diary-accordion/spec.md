@@ -25,6 +25,30 @@ Every meal row MUST carry its own add control that opens the add-food flow bound
 - **THEN** the add screen opens with dinner as the target
 - **AND** the lunch accordion state is unchanged
 
+### Requirement: The diary opens with the day bar, not a page title
+
+The diary MUST NOT render a page title. The day bar — the date with a chevron on each side to move between days — MUST sit at the very top of the panel, directly under the header band, so the day being viewed is the first thing on the page.
+
+#### Scenario: Top of the diary
+
+- **WHEN** the user opens the diary
+- **THEN** the first thing under the chrome is the day bar with both chevrons
+- **AND** no `DIARY` title appears above it
+
+### Requirement: A meal row signals that it expands
+
+Each meal row MUST carry a disclosure chevron at the end of the row, pointing down while collapsed and up while expanded, and MUST carry a content description that names the meal and its state (for example `Lunch, collapsed, expand`).
+
+#### Scenario: Collapsed row
+
+- **WHEN** the diary opens with meals collapsed
+- **THEN** each meal row shows a down chevron
+
+#### Scenario: Expanded row
+
+- **WHEN** the user expands lunch
+- **THEN** lunch's chevron points up and its entries are visible beneath the row
+
 ### Requirement: An entry opens its food detail
 
 Selecting an entry inside an expanded meal MUST open the food detail for that entry, where the amount can be edited. There MUST NOT be a separate meal screen between the diary and the entry.
