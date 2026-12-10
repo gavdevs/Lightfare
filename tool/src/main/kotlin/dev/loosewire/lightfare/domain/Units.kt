@@ -12,6 +12,7 @@ object Units {
     const val GRAMS_PER_POUND = 453.59237
     const val MILLILITRES_PER_FLUID_OUNCE = 29.5735295625
     const val MILLILITRES_PER_CUP = 236.5882365
+    const val CM_PER_INCH = 2.54
 
     /** Nutrition data is per 100 g; a millilitre is treated as a gram for food maths. */
     const val GRAMS_PER_MILLILITRE = 1.0
@@ -92,10 +93,24 @@ object Units {
         UnitSystem.IMPERIAL -> "${oneDecimal(kg * 1000.0 / GRAMS_PER_POUND)} lb"
     }
 
+    /** Height is feet and inches in the US system, rounded to the nearest whole inch. */
     fun formatHeight(cm: Double, system: UnitSystem): String = when (system) {
         UnitSystem.METRIC -> "${oneDecimal(cm)} cm"
-        UnitSystem.IMPERIAL -> "${oneDecimal(cm / 2.54)} in"
+        UnitSystem.IMPERIAL -> "${heightFeet(cm)} FT ${heightInches(cm)} IN"
     }
+
+    fun heightFeet(cm: Double): Int = (heightTotalInches(cm) / 12).toInt()
+
+    fun heightInches(cm: Double): Int = (heightTotalInches(cm) % 12).toInt()
+
+    /**
+     * The imperial editor stores whole centimetres: 5 ft 10 in is 177.8 cm, saved as 178 cm, so
+     * the field pair and the displayed inches round-trip without drifting.
+     */
+    fun heightCm(feet: Int, inches: Int): Double =
+        ((feet * 12 + inches) * CM_PER_INCH).roundToLong().toDouble()
+
+    private fun heightTotalInches(cm: Double): Long = (cm / CM_PER_INCH).roundToLong()
 
     /** Display value in the selected system, for a field the user edits. */
     fun displayWeight(kg: Double, system: UnitSystem): Double = when (system) {
@@ -108,24 +123,14 @@ object Units {
         UnitSystem.IMPERIAL -> displayed * GRAMS_PER_POUND / 1000.0
     }
 
-    fun displayHeight(cm: Double, system: UnitSystem): Double = when (system) {
-        UnitSystem.METRIC -> cm
-        UnitSystem.IMPERIAL -> cm / 2.54
-    }
-
-    fun heightCm(displayed: Double, system: UnitSystem): Double = when (system) {
-        UnitSystem.METRIC -> displayed
-        UnitSystem.IMPERIAL -> displayed * 2.54
-    }
-
+    /** The rate is always a magnitude: the goal direction carries the sign. */
     fun formatGoalRate(kgPerWeek: Double, system: UnitSystem): String {
         val value = when (system) {
             UnitSystem.METRIC -> kgPerWeek
             UnitSystem.IMPERIAL -> kgPerWeek * 1000.0 / GRAMS_PER_POUND
         }
         val unit = if (system == UnitSystem.METRIC) "kg" else "lb"
-        val sign = if (value < 0.0) "-" else ""
-        return "$sign${oneDecimal(abs(value))} $unit/week"
+        return "${oneDecimal(abs(value))} $unit/week"
     }
 
     fun displayGoalRate(kgPerWeek: Double, system: UnitSystem): Double = when (system) {
@@ -211,15 +216,35 @@ object Units {
 
     data class QuantityDisplay(val amount: Double, val label: String)
 
-    fun waterGlassMillilitres(system: UnitSystem): Double = when (system) {
-        UnitSystem.METRIC -> 250.0
-        UnitSystem.IMPERIAL -> 8.0 * MILLILITRES_PER_FLUID_OUNCE
+    /** A water amount for a text field: millilitres under metric, fluid ounces under imperial. */
+    fun displayWaterAmount(ml: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> ml
+        UnitSystem.IMPERIAL -> ml / MILLILITRES_PER_FLUID_OUNCE
     }
 
-    /** Quick-add label in the unit the glass is actually measured in. */
-    fun formatWaterQuickAdd(ml: Double, system: UnitSystem): String = when (system) {
+    fun waterAmountMl(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed
+        UnitSystem.IMPERIAL -> displayed * MILLILITRES_PER_FLUID_OUNCE
+    }
+
+    /** A water amount carries the unit it was measured in: whole ml, or one-decimal fl oz. */
+    fun formatWaterAmount(ml: Double, system: UnitSystem): String = when (system) {
         UnitSystem.METRIC -> "${ml.roundToLong()} ml"
         UnitSystem.IMPERIAL -> "${oneDecimal(ml / MILLILITRES_PER_FLUID_OUNCE)} fl oz"
+    }
+
+    /**
+     * A water amount read aloud: whole millilitres, or fluid ounces that drop a trailing zero
+     * when the amount is exact, so a glyph announces "32 fluid ounces" rather than "32.0".
+     */
+    fun spokenWaterAmount(ml: Double, system: UnitSystem): String = when (system) {
+        UnitSystem.METRIC -> "${ml.roundToLong()} millilitres"
+        UnitSystem.IMPERIAL -> "${spokenOunces(ml / MILLILITRES_PER_FLUID_OUNCE)} fluid ounces"
+    }
+
+    private fun spokenOunces(ounces: Double): String {
+        val scaled = (ounces * 10.0).roundToLong()
+        return if (scaled % 10L == 0L) (scaled / 10L).toString() else oneDecimal(ounces)
     }
 
     private fun oneDecimal(value: Double): String {

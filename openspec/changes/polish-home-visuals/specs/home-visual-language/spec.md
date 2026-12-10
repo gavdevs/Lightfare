@@ -44,14 +44,26 @@ The micronutrient section label MUST read `MICRONUTRIENTS` together with the tra
 - **THEN** its header reads `MICRONUTRIENTS · n OF 12 TRACKED`
 - **AND** a string search for `MICROS` as a standalone word finds nothing
 
-### Requirement: Icons on every section and diary row
+### Requirement: One icon family
 
-Each home section and each diary meal row MUST begin with an icon on the same optical box. Icons MUST come from `LightIcons` when a matching glyph exists, otherwise from local one-unit-stroke Canvas glyphs in the tool. Emoji and image assets MUST NOT be used as icons.
+Every icon MUST come from `LightIcons`. The tool MUST NOT draw its own icon glyphs, with one
+exception: the disclosure chevron, which the SDK set does not carry. Emoji and image assets MUST NOT
+be used as icons.
 
-#### Scenario: Every section is anchored by a glyph
+#### Scenario: No mixed stroke weights
 
-- **WHEN** the home panel and diary panel are rendered
-- **THEN** each section header and each meal row has exactly one leading icon
+- **WHEN** any screen renders an icon
+- **THEN** it is an SDK icon, and no locally drawn glyph appears on the same screen beside it
+
+### Requirement: Section headers are text anchors
+
+A section header MUST be a caps label with no icon. An SDK icon MAY appear on a control where it
+carries meaning the label cannot, such as the alarm a fast ends with.
+
+#### Scenario: The root footer offers no home control
+
+- **WHEN** the footer is drawn at the root, where no panel stands behind it
+- **THEN** the left slot is empty, and every icon in the bar is an SDK icon
 
 ### Requirement: Quantitative visuals driven by real totals
 

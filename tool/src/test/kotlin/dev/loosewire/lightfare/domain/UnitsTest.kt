@@ -55,10 +55,17 @@ class UnitsTest {
         assertEquals("165.3 lb", Units.formatWeight(75.0, Units.UnitSystem.IMPERIAL))
         assertEquals("2.5 L", Units.formatVolume(2500.0, Units.UnitSystem.METRIC))
         assertEquals("84.5 fl oz", Units.formatVolume(2500.0, Units.UnitSystem.IMPERIAL))
-        assertEquals(250.0, Units.waterGlassMillilitres(Units.UnitSystem.METRIC), 0.0)
-        assertEquals(236.5882365, Units.waterGlassMillilitres(Units.UnitSystem.IMPERIAL), 1e-9)
-        assertEquals("250 ml", Units.formatWaterQuickAdd(250.0, Units.UnitSystem.METRIC))
-        assertEquals("8.0 fl oz", Units.formatWaterQuickAdd(236.5882365, Units.UnitSystem.IMPERIAL))
+        assertEquals(250.0, Units.displayWaterAmount(250.0, Units.UnitSystem.METRIC), 0.0)
+        assertEquals(
+            250.0,
+            Units.waterAmountMl(
+                Units.displayWaterAmount(250.0, Units.UnitSystem.IMPERIAL),
+                Units.UnitSystem.IMPERIAL,
+            ),
+            1e-9,
+        )
+        assertEquals("250 ml", Units.formatWaterAmount(250.0, Units.UnitSystem.METRIC))
+        assertEquals("8.0 fl oz", Units.formatWaterAmount(236.5882365, Units.UnitSystem.IMPERIAL))
     }
 
     @Test
@@ -82,12 +89,22 @@ class UnitsTest {
     @Test
     fun bodyFieldsRoundTripThroughTheirDisplayUnit() {
         assertEquals(75.0, Units.weightKg(Units.displayWeight(75.0, Units.UnitSystem.IMPERIAL), Units.UnitSystem.IMPERIAL), 1e-9)
-        assertEquals(178.0, Units.heightCm(Units.displayHeight(178.0, Units.UnitSystem.IMPERIAL), Units.UnitSystem.IMPERIAL), 1e-9)
         assertEquals(-0.25, Units.goalRateKgPerWeek(Units.displayGoalRate(-0.25, Units.UnitSystem.IMPERIAL), Units.UnitSystem.IMPERIAL), 1e-9)
         assertEquals(2500.0, Units.waterMl(Units.displayWater(2500.0, Units.UnitSystem.IMPERIAL), Units.UnitSystem.IMPERIAL), 1e-9)
         assertEquals("178.0 cm", Units.formatHeight(178.0, Units.UnitSystem.METRIC))
-        assertEquals("70.1 in", Units.formatHeight(178.0, Units.UnitSystem.IMPERIAL))
-        assertEquals("-0.6 lb/week", Units.formatGoalRate(-0.25, Units.UnitSystem.IMPERIAL))
+        assertEquals("5 FT 10 IN", Units.formatHeight(178.0, Units.UnitSystem.IMPERIAL))
+        assertEquals("0.6 lb/week", Units.formatGoalRate(-0.25, Units.UnitSystem.IMPERIAL))
+    }
+
+    @Test
+    fun imperialHeightRoundsThroughFeetAndInches() {
+        listOf(5 to 10, 6 to 0, 5 to 2).forEach { (feet, inches) ->
+            val cm = Units.heightCm(feet, inches)
+            assertEquals(feet, Units.heightFeet(cm))
+            assertEquals(inches, Units.heightInches(cm))
+        }
+        assertEquals(180.0, Units.heightCm(5, 11), 0.0)
+        assertEquals("5 FT 11 IN", Units.formatHeight(Units.heightCm(5, 11), Units.UnitSystem.IMPERIAL))
     }
 
     @Test

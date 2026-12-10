@@ -88,8 +88,8 @@ way it already does.
 
 ### Requirement: The diary opens from home
 
-The diary SHALL have no footer slot. It SHALL open from home: the day-and-energy block on home is
-tappable and opens today's diary.
+The diary SHALL also open from home: the day-and-energy block on home is tappable and opens today's
+diary, beside the diary's own footer slot.
 
 #### Scenario: opening the diary from home
 
@@ -99,14 +99,14 @@ tappable and opens today's diary.
 
 ### Requirement: The footer uses SDK icons only
 
-All five footer slots SHALL use the SDK's own icons and nothing drawn locally: `LIGHT_LOGO` for home (the
-SDK has no house; the logo is its only mark for the app itself), `LIST` for the diary, `ADD` for quick add,
+All five footer slots SHALL use the SDK's own icons and nothing drawn locally: `ACCEPT` for home (a hollow
+upright triangle, the owner's pick), `LIST` for the diary, `ADD` for quick add,
 `ALARM` for fasting, `SETTINGS` for settings. Glyph size stays 1.5 grid units and the bar three grid units.
 
 #### Scenario: reading the bar
 
 - **WHEN** the footer is drawn on any panel
-- **THEN** the five slots show the logo, a list, a plus, an alarm and a gear, all from the SDK's icon set
+- **THEN** the five slots show a hollow triangle, a list, a plus, an alarm and a gear, all from the SDK's icon set
 - **AND** the diary slot is a list glyph, not a magnifier
 
 ### Requirement: The library's field is full width and its barcode row stands clear

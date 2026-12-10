@@ -2,18 +2,19 @@
 
 ## Card L — the fixed five-slot footer
 
-- [ ] L1 `footerSlots` returns the same five slots for every panel; `Panel.LIBRARY` added; `FooterSlot`
-      gains `HOME` and `LIBRARY`; `BACK`, `DIARY` and `FASTING`-as-left-slot are removed from the map.
-- [ ] L2 Glyphs: home (a house drawn at 1.5 units, matching the local glyph family), fasting (`ALARM`),
-      quick add (`ADD`), library (`LARGE_LIST`), settings (`SETTINGS`). `CONTROL_GLYPH_UNITS` stays 1.5 and
+- [ ] L1 `footerSlots` returns the same five slots on every panel, left to right: home, diary, quick
+      add, fasting, settings; `Panel.LIBRARY` stays for the add flow; `FooterSlot` carries
+      `HOME`, `DIARY`, `QUICK_ADD`, `FASTING`, `SETTINGS`, plus the item view's `TRASH` and `CHECK`.
+- [ ] L2 Glyphs: home (`ACCEPT`), diary (`LIST`), quick add (`ADD`), fasting (`ALARM`), settings
+      (`SETTINGS`); no locally drawn navigation mark. `CONTROL_GLYPH_UNITS` stays 1.5 and
       `FOOTER_HEIGHT_UNITS` stays 3.
 - [ ] L3 Slot taps open the destination at root level: history cleared, panel swapped, no stacking.
 - [ ] L4 Unit tests for the five-slot map on every panel, and for home clearing history.
 
 ## Card M — back at the top left, item view dynamic
 
-- [ ] M1 A shared top-bar component: back at the left, title centred, nothing at the right except home's
-      settings slot. Used by diary, fasting, quick add, library, settings, water, weight, height.
+- [ ] M1 A shared top-bar component: back at the left, title centred, nothing at the right. Used by diary,
+      fasting, quick add, library, settings, water, weight, height.
 - [ ] M2 Back pops one level and is described `Back`; home draws no back.
 - [ ] M3 `ENTRY_EDIT` footer is `TRASH` + `ACCEPT` (check in a circle) only; the centre is empty; the panel
       keeps no delete or save row of its own.
@@ -27,6 +28,13 @@
 - [ ] N2 Quick add is unchanged: four meals, weight row, clock preselection, no explanation copy.
 - [ ] N3 The day-and-energy block on home opens today's diary; the block keeps its current drawing.
 - [ ] N4 Fasting page's footer is the five slots; its old back/plus slots are gone.
+
+## Card U — home's top bar is title-only
+
+- [ ] U1 Home's top bar is `LIGHTFARE` and nothing else: no back at the left, no settings control at the
+      right. Settings opens from the footer's fifth slot.
+- [ ] U2 Audit every panel's top bar for a control the footer already carries; none may repeat one.
+- [ ] U3 Home's bar stays three grid units tall, so the first content row keeps its y.
 
 ## Gates
 

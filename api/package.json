@@ -1,0 +1,14 @@
+{
+  "name": "lightfare-api",
+  "private": true,
+  "type": "module",
+  "description": "Fat Secret proxy for the Lightfare Light Phone tool",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

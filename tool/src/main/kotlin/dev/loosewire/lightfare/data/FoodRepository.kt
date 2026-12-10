@@ -1,9 +1,24 @@
 package dev.loosewire.lightfare.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import dev.loosewire.lightfare.data.remote.RemoteFood
+import dev.loosewire.lightfare.domain.FoodPortion
+import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
+import kotlinx.serialization.Serializable
 
-/** One searchable food: shipped USDA data or a locally created custom food. */
+/** One named serving; grams are canonical, the label is display text from the provider. */
+@Serializable
+data class FoodServing(
+    val label: String,
+    val grams: Double,
+)
+
+/**
+ * One searchable food: shipped USDA data, a local custom food, or a cached Fat Secret food.
+ * [category] is the USDA browse category or the brand; it is empty when the source has neither,
+ * never the provider's own name.
+ */
 data class FoodChoice(
     val foodId: Long?,
     val name: String,
@@ -11,7 +26,32 @@ data class FoodChoice(
     val servingGrams: Double,
     val servingLabel: String,
     val per100g: NutrientAmounts,
-)
+    /** Fat Secret's food id when this choice came from the remote cache. */
+    val remoteId: String? = null,
+    val servings: List<FoodServing> = emptyList(),
+) {
+    /** Provenance follows the food's own field, so a mixed result list credits each row. */
+    val source: String
+        get() = when {
+            remoteId != null -> FoodSource.FAT_SECRET
+            foodId == null -> FoodSource.CUSTOM
+            else -> FoodSource.USDA
+        }
+}
+
+fun RemoteFood.toChoice(): FoodChoice {
+    val serving = servings.firstOrNull() ?: FoodServing("100 g", 100.0)
+    return FoodChoice(
+        foodId = null,
+        name = name,
+        category = brand?.takeIf { it.isNotBlank() }.orEmpty(),
+        servingGrams = serving.grams,
+        servingLabel = serving.label,
+        per100g = per100g,
+        remoteId = id,
+        servings = servings,
+    )
+}
 
 class FoodRepository(
     private val foods: FoodDao,
@@ -30,8 +70,13 @@ class FoodRepository(
             servingGrams = food.servingGrams,
             servingLabel = food.servingLabel,
             per100g = per100g,
+            servings = listOf(FoodServing(food.servingLabel, food.servingGrams)),
         )
     }
+
+    /** Every USDA household measure for a bundled food, in source order. Empty when it has none. */
+    suspend fun portions(foodId: Long): List<FoodPortion> =
+        foods.portions(foodId).map { FoodPortion(label = it.label, grams = it.grams) }
 
     suspend fun search(text: String, limit: Int = 40): List<FoodChoice> {
         val trimmed = text.trim()
@@ -41,10 +86,11 @@ class FoodRepository(
             FoodChoice(
                 foodId = null,
                 name = food.name,
-                category = "custom",
+                category = "",
                 servingGrams = food.servingGrams,
                 servingLabel = food.servingLabel,
                 per100g = food.amountsPer100g(),
+                servings = listOf(FoodServing(food.servingLabel, food.servingGrams)),
             )
         }
 
@@ -73,6 +119,7 @@ class FoodRepository(
                 servingGrams = food.servingGrams,
                 servingLabel = food.servingLabel,
                 per100g = perFood[food.id] ?: NutrientAmounts(),
+                servings = listOf(FoodServing(food.servingLabel, food.servingGrams)),
             )
         }
     }

@@ -1,6 +1,7 @@
 package dev.loosewire.lightfare.data
 
 import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.Water
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -17,6 +18,8 @@ data class BackupDocument(
     val barcodes: List<BarcodeBackup> = emptyList(),
     val water: List<WaterBackup> = emptyList(),
     val fasts: List<FastBackup> = emptyList(),
+    /** Absent in schema 1 and 2 backups; those import with no skipped meals. */
+    val skips: List<MealSkipBackup> = emptyList(),
     val settings: SettingsBackup? = null,
 )
 
@@ -32,6 +35,8 @@ data class EntryBackup(
     val date: String,
     val meal: String,
     val foodId: Long? = null,
+    /** Absent in backups written before Fat Secret search; those entries are bundled/custom. */
+    val remoteFoodId: String? = null,
     val name: String,
     val grams: Double,
     val quantity: Double,
@@ -58,13 +63,32 @@ data class BarcodeBackup(
     val foodName: String,
 )
 
+/**
+ * One water total per day. Schema 3 and earlier wrote a row per press under `createdAt`; those
+ * decode with a zero [updatedAt] and are summed by [dailyWater] before import.
+ */
 @Serializable
 data class WaterBackup(
-    val id: Long,
     val date: String,
     val millilitres: Double,
-    val createdAt: Long,
-)
+    val updatedAt: Long = 0,
+    /** Legacy per-press write time, kept only so an old backup still says when it was written. */
+    val createdAt: Long = 0,
+) {
+    val writtenAt: Long get() = maxOf(updatedAt, createdAt)
+}
+
+/** Sums the legacy per-press rows of a day into the single total storage now keeps. */
+fun List<WaterBackup>.dailyWater(): List<WaterBackup> =
+    groupBy { it.date }
+        .map { (date, rows) ->
+            WaterBackup(
+                date = date,
+                millilitres = rows.sumOf { it.millilitres },
+                updatedAt = rows.maxOf { it.writtenAt },
+            )
+        }
+        .sortedBy { it.date }
 
 @Serializable
 data class FastBackup(
@@ -72,6 +96,13 @@ data class FastBackup(
     val startMillis: Long,
     val endMillis: Long? = null,
     val presetHours: Int,
+)
+
+@Serializable
+data class MealSkipBackup(
+    val date: String,
+    val meal: String,
+    val createdAt: Long,
 )
 
 @Serializable
@@ -86,9 +117,16 @@ data class SettingsBackup(
     val goalRateKgPerWeek: Double,
     val dietPreset: String,
     val waterGoalMl: Double,
+    /** Absent in schema 1-3 backups; those import the glass-sized default. */
+    val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     val fastingPresetHours: Int,
     val defaultUnit: String,
     val updatedAt: Long,
+    /** Absent in schema 1 backups; a fast from that era imports as off with no custom ceiling. */
+    val fastingEnabled: Boolean = false,
+    val netCarbCeilingG: Double? = null,
+    /** Absent in schema 1-4 backups; those import with online search off. */
+    val fatSecretEnabled: Boolean = false,
 )
 
 @Serializable
@@ -114,7 +152,12 @@ data class NutrientBackup(
 )
 
 object BackupCodec {
-    const val SCHEMA = 1
+    /**
+     * 5 adds the online-search switch; 4 stores water as one total per day; 3 added skipped meals;
+     * 2 added the fasting switch and the custom net-carb ceiling.
+     */
+    const val SCHEMA = 5
+    private const val LEGACY_SCHEMA = 1
 
     private val json = Json {
         encodeDefaults = true
@@ -131,7 +174,7 @@ object BackupCodec {
         } catch (exception: IllegalArgumentException) {
             throw IllegalArgumentException("Not a Lightfare backup", exception)
         }
-        require(document.schema == SCHEMA) {
+        require(document.schema in LEGACY_SCHEMA..SCHEMA) {
             "Unsupported backup schema ${document.schema}"
         }
         return document
@@ -146,12 +189,13 @@ data class ImportCounts(
     val barcodes: Int = 0,
     val water: Int = 0,
     val fasts: Int = 0,
+    val skips: Int = 0,
     val settings: Boolean = false,
     val skipped: Int = 0,
 ) {
     /** Data rows the import would insert; settings are a replaced snapshot, reported separately. */
     val added: Int
-        get() = entries + days + customFoods + barcodes + water + fasts
+        get() = entries + days + customFoods + barcodes + water + fasts + skips
 }
 
 data class ImportPreview(
@@ -206,6 +250,7 @@ fun EntryEntity.toBackup(): EntryBackup = EntryBackup(
     date = date,
     meal = meal,
     foodId = foodId,
+    remoteFoodId = remoteFoodId,
     name = name,
     grams = grams,
     quantity = quantity,
@@ -222,6 +267,7 @@ fun EntryBackup.toEntity(): EntryEntity {
         date = date,
         meal = meal,
         foodId = foodId,
+        remoteFoodId = remoteFoodId,
         name = name,
         grams = grams,
         quantity = quantity,
@@ -287,6 +333,31 @@ fun CustomFoodBackup.toEntity(): CustomFoodEntity {
     )
 }
 
+fun WaterBackup.toEntity(): WaterEntity = WaterEntity(
+    date = date,
+    millilitres = millilitres,
+    updatedAt = writtenAt,
+)
+
+fun FastBackup.toEntity(): FastEntity = FastEntity(
+    id = id,
+    startMillis = startMillis,
+    endMillis = endMillis,
+    presetHours = presetHours,
+)
+
+fun MealSkipEntity.toBackup(): MealSkipBackup = MealSkipBackup(
+    date = date,
+    meal = meal,
+    createdAt = createdAt,
+)
+
+fun MealSkipBackup.toEntity(): MealSkipEntity = MealSkipEntity(
+    date = date,
+    meal = meal,
+    createdAt = createdAt,
+)
+
 fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     unitSystem = unitSystem,
     heightCm = heightCm,
@@ -298,9 +369,13 @@ fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     goalRateKgPerWeek = goalRateKgPerWeek,
     dietPreset = dietPreset,
     waterGoalMl = waterGoalMl,
+    waterContainerMl = waterContainerMl,
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,
+    fastingEnabled = fastingEnabled,
+    netCarbCeilingG = netCarbCeilingG,
+    fatSecretEnabled = fatSecretEnabled,
 )
 
 fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
@@ -315,7 +390,11 @@ fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
     goalRateKgPerWeek = goalRateKgPerWeek,
     dietPreset = dietPreset,
     waterGoalMl = waterGoalMl,
+    waterContainerMl = waterContainerMl,
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,
+    fastingEnabled = fastingEnabled,
+    netCarbCeilingG = netCarbCeilingG,
+    fatSecretEnabled = fatSecretEnabled,
 )

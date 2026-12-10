@@ -67,11 +67,19 @@ class PresetsTest {
     }
 
     @Test
-    fun onlyKetoSetsACeiling() {
-        assertEquals(30.0, Presets.netCarbCeilingG(DietPreset.KETO))
-        assertNull(Presets.netCarbCeilingG(DietPreset.BALANCED))
-        assertNull(Presets.netCarbCeilingG(DietPreset.HIGH_PROTEIN))
-        assertNull(Presets.netCarbCeilingG(DietPreset.MEDITERRANEAN))
+    fun onlyKetoSetsADefaultCeiling() {
+        assertEquals(30.0, Presets.defaultCeiling(DietPreset.KETO))
+        assertNull(Presets.defaultCeiling(DietPreset.BALANCED))
+        assertNull(Presets.defaultCeiling(DietPreset.HIGH_PROTEIN))
+        assertNull(Presets.defaultCeiling(DietPreset.MEDITERRANEAN))
+    }
+
+    @Test
+    fun customCeilingOverridesThePresetAndUnsetFallsBack() {
+        assertEquals(45.0, Presets.effectiveCeiling(45.0, DietPreset.KETO))
+        assertEquals(45.0, Presets.effectiveCeiling(45.0, DietPreset.BALANCED))
+        assertEquals(30.0, Presets.effectiveCeiling(null, DietPreset.KETO))
+        assertNull(Presets.effectiveCeiling(null, DietPreset.BALANCED))
     }
 
     @Test

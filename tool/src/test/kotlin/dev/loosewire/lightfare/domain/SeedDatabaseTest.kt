@@ -35,6 +35,24 @@ class SeedDatabaseTest {
         )
     }
 
+    @Test
+    fun converterKeepsEveryUsdaPortionForAFood() {
+        val database = findDatabase()
+        val output = run(callVerifier(database, "Egg, whole, raw, fresh"))
+        val values = parse(output)
+
+        assertEquals("6", values["portions"], output)
+        // The first portion stays the food's serving for every caller that predates portions.
+        assertEquals(
+            "${values["serving_label"]}|${values["serving_grams"]}",
+            values["portion.0"],
+            output,
+        )
+        assertEquals("1 medium|44.0", values["portion.1"], output)
+        assertEquals("1 large|50.0", values["portion.5"], output)
+        assertEquals(6, values.keys.count { it.startsWith("portion.") }, output)
+    }
+
     private fun findDatabase(): File {
         val candidates = listOf(
             File("src/main/assets/foods.db"),

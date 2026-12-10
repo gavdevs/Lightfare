@@ -20,6 +20,9 @@ interface FoodDao {
     @Query("SELECT * FROM nutrients WHERE food_id IN (:foodIds)")
     suspend fun nutrientsFor(foodIds: List<Long>): List<FoodNutrientEntity>
 
+    @Query("SELECT * FROM portions WHERE food_id = :foodId ORDER BY seq")
+    suspend fun portions(foodId: Long): List<FoodPortionEntity>
+
     /** The FTS4 index is created by tools/build-foods-db, so the join is a raw query. */
     @RawQuery(observedEntities = [FoodEntity::class])
     suspend fun search(query: SupportSQLiteQuery): List<FoodEntity>
@@ -116,20 +119,55 @@ interface BarcodeDao {
 }
 
 @Dao
+interface RemoteFoodDao {
+    @Upsert
+    suspend fun upsert(food: RemoteFoodEntity)
+
+    @Query("SELECT * FROM remote_foods WHERE food_id = :foodId")
+    suspend fun byId(foodId: String): RemoteFoodEntity?
+}
+
+@Dao
+interface RemoteBarcodeDao {
+    @Upsert
+    suspend fun upsert(link: RemoteBarcodeEntity)
+
+    @Query("SELECT * FROM remote_barcodes WHERE barcode = :barcode")
+    suspend fun byBarcode(barcode: String): RemoteBarcodeEntity?
+}
+
+@Dao
 interface WaterDao {
-    @Insert
-    suspend fun insert(water: WaterEntity)
+    /** Idempotent by primary key: the wheel may write the same total repeatedly. */
+    @Upsert
+    suspend fun setTotal(water: WaterEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnoring(water: WaterEntity): Long
 
-    @Query("SELECT COALESCE(SUM(millilitres), 0) FROM water WHERE date = :date")
-    suspend fun totalForDate(date: String): Double
+    @Query("SELECT millilitres FROM water WHERE date = :date")
+    suspend fun totalForDate(date: String): Double?
 
-    @Query("SELECT * FROM water ORDER BY id")
+    @Query("SELECT * FROM water ORDER BY date")
     suspend fun all(): List<WaterEntity>
 
     @Query("DELETE FROM water")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface WeightDao {
+    /** Idempotent by primary key: a second save in the day keeps one row with the later value. */
+    @Upsert
+    suspend fun set(weight: WeightEntity)
+
+    @Query("SELECT kg FROM weights WHERE date = :date")
+    suspend fun kgForDate(date: String): Double?
+
+    @Query("SELECT * FROM weights ORDER BY date")
+    suspend fun all(): List<WeightEntity>
+
+    @Query("DELETE FROM weights")
     suspend fun deleteAll()
 }
 
@@ -147,10 +185,32 @@ interface FastDao {
     @Query("SELECT * FROM fasts WHERE end_millis IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun active(): FastEntity?
 
+    /** The history the fasting page reads: completed fasts, newest first. */
+    @Query("SELECT * FROM fasts WHERE end_millis IS NOT NULL ORDER BY start_millis DESC LIMIT :limit")
+    suspend fun recentlyCompleted(limit: Int): List<FastEntity>
+
     @Query("SELECT * FROM fasts ORDER BY id")
     suspend fun all(): List<FastEntity>
 
     @Query("DELETE FROM fasts")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface MealSkipDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(skip: MealSkipEntity): Long
+
+    @Query("SELECT meal FROM meal_skips WHERE date = :date ORDER BY meal")
+    suspend fun mealsForDate(date: String): List<String>
+
+    @Query("SELECT * FROM meal_skips ORDER BY date, meal")
+    suspend fun all(): List<MealSkipEntity>
+
+    @Query("DELETE FROM meal_skips WHERE date = :date AND meal = :meal")
+    suspend fun delete(date: String, meal: String)
+
+    @Query("DELETE FROM meal_skips")
     suspend fun deleteAll()
 }
 

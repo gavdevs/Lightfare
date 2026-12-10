@@ -38,6 +38,28 @@ class FastingTest {
     }
 
     @Test
+    fun alertIsPerFastAtTheWindowEnd() {
+        val start = 1_000_000L
+        assertEquals("fast-7", Fasting.alertId(7))
+        assertEquals(
+            start + 16 * 3_600_000L,
+            Fasting.alertTriggerMillis(start, 16),
+        )
+        assertEquals("16H · EATING WINDOW OPEN", Fasting.alertText(16))
+        assertNull(Fasting.alertTriggerMillis(start, 0))
+    }
+
+    @Test
+    fun theWindowChoicesAreTheDocumentedPresets() {
+        assertEquals(
+            listOf(12, 14, 16, 18, 20),
+            FastingPreset.entries.filter { it != FastingPreset.CUSTOM }.map { it.hours },
+        )
+        assertEquals("18:6", Fasting.windowLabel(18))
+        assertEquals("17:7", Fasting.windowLabel(17))
+    }
+
+    @Test
     fun activeWindowDependsOnEnd() {
         assertTrue(FastWindow(1L).isActive)
         assertFalse(FastWindow(1L, 2L).isActive)

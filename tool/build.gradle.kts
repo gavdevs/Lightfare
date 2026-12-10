@@ -1,3 +1,4 @@
+import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -23,6 +24,57 @@ plugins {
     alias(libs.plugins.light.sdk)
 }
 
+/**
+ * Fat Secret access is configured outside the repository. The distributed build asks the proxy in
+ * `api/` at `LIGHTFARE_API_URL`, which comes from `-PlightfareApiUrl=`, then
+ * `~/.config/lightfare/api.env`, then the deployed Worker; that build embeds no credentials.
+ * `-PfatSecretDirect=true` is the owner's own build: it reads `~/.config/lightfare/fatsecret.env`
+ * with `FATSECRET_CLIENT_ID` and `FATSECRET_CLIENT_SECRET`, and only that build fails when they
+ * are missing. `-PallowNoFatSecret=true` is the explicit offline/CI opt-out that skips that
+ * failure; with no credentials a direct build has no provider and reads bundled foods only.
+ */
+fun envValues(file: File): Map<String, String> =
+    if (!file.isFile) {
+        emptyMap()
+    } else {
+        file.readLines().mapNotNull { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) return@mapNotNull null
+            val split = trimmed.indexOf('=')
+            if (split <= 0) return@mapNotNull null
+            trimmed.substring(0, split).trim() to
+                trimmed.substring(split + 1).trim().trim('"').trim('\'')
+        }.toMap()
+    }
+
+fun buildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val fatSecretFile = providers.gradleProperty("fatSecretEnv").orNull
+    ?.let { File(it) }
+    ?: File(System.getProperty("user.home"), ".config/lightfare/fatsecret.env")
+val fatSecret = envValues(fatSecretFile)
+val allowNoFatSecret = providers.gradleProperty("allowNoFatSecret").orNull.toBoolean()
+val fatSecretDirect = providers.gradleProperty("fatSecretDirect").orNull.toBoolean()
+val missingFatSecret = listOf("FATSECRET_CLIENT_ID", "FATSECRET_CLIENT_SECRET")
+    .filter { fatSecret[it].isNullOrBlank() }
+if (fatSecretDirect && !allowNoFatSecret && (!fatSecretFile.isFile || missingFatSecret.isNotEmpty())) {
+    throw GradleException(
+        "Fat Secret credentials are missing: ${fatSecretFile.absolutePath}" +
+            (if (missingFatSecret.isEmpty()) "" else " (missing ${missingFatSecret.joinToString()})") +
+            ". Create the file with both keys (mode 600), omit -PfatSecretDirect=true for the " +
+            "proxy build, or build with -PallowNoFatSecret=true for the bundled-only binary.",
+    )
+}
+
+/** The proxy build's base URL; the phone mints no token and holds no credential. */
+val lightfareApiUrl = providers.gradleProperty("lightfareApiUrl").orNull?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: envValues(File(System.getProperty("user.home"), ".config/lightfare/api.env"))["LIGHTFARE_API_URL"]
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    ?: "https://lightfare.loosewire.dev"
+
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
 
@@ -42,6 +94,24 @@ android {
         targetSdk = rootProject.ext["targetSdk"] as Int
 
         manifestPlaceholders["sdkVersion"] = property("sdkVersion") as String
+
+        buildConfigField("String", "LIGHTFARE_API_URL", buildConfigString(lightfareApiUrl))
+        buildConfigField("boolean", "FATSECRET_DIRECT", fatSecretDirect.toString())
+        // Only a direct-mode build embeds the pair; a proxy build carries no credential value.
+        buildConfigField(
+            "String",
+            "FATSECRET_CLIENT_ID",
+            buildConfigString(if (fatSecretDirect) fatSecret["FATSECRET_CLIENT_ID"] ?: "" else ""),
+        )
+        buildConfigField(
+            "String",
+            "FATSECRET_CLIENT_SECRET",
+            buildConfigString(if (fatSecretDirect) fatSecret["FATSECRET_CLIENT_SECRET"] ?: "" else ""),
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

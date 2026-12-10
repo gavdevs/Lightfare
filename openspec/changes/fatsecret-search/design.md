@@ -61,6 +61,13 @@ Secret, and on a food detail whose numbers came from Fat Secret. Bundled results
 credit. One provider constant per row's provenance, decided at render time from the food's own
 source field — so mixed result lists stay honest.
 
+## Result order
+
+Bundled matches come first. The bundled search requires every query token as a word prefix, so
+its rows are the precise answers — and the only ones carrying household portions — while Fat
+Secret's fuzzy hits follow. The list stays a single scroll: each row names its own source, so a
+mixed list credits every row without section headers.
+
 ## Offline and failure states
 
 | condition | behaviour |

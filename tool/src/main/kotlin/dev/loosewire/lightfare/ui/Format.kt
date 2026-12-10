@@ -26,6 +26,18 @@ object Format {
     fun percent(status: NutrientStatus): String =
         status.percentOfDailyValue?.let { "${it.roundToLong()}%" } ?: ""
 
+    /** A full-table value with its own unit; missing stays `unknown`, never a zero. */
+    fun nutrientValue(status: NutrientStatus): String {
+        val value = status.amount ?: return "unknown"
+        val shown = when (status.definition.unit) {
+            "kcal" -> Units.formatKcal(value)
+            "mg" -> Units.formatMilligrams(value)
+            "µg" -> Units.formatMicrograms(value)
+            else -> Units.formatGrams(value)
+        }
+        return "$shown ${status.definition.unit}"
+    }
+
     fun clockTime(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(epochMillis).atZone(zone)
             .format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))

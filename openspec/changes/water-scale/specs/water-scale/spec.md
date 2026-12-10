@@ -40,6 +40,22 @@ A total that is not a whole number of containers MUST render a partially filled 
 - **WHEN** the total exceeds the glyph capacity of the row
 - **THEN** the row shows the overflow as a count and the total stays correct
 
+### Requirement: A glass is exactly eight fluid ounces
+
+The default container MUST be exactly 8 fl oz (236.6 ml), not a rounded 250 ml, so that one glyph reads `8.0 fl oz` in the imperial display and four glasses read `32.0 fl oz`. When the goal is not a whole number of containers the glyph count MUST round up and any overflow MUST be drawn, never hidden.
+
+#### Scenario: Four glasses in imperial
+
+- **WHEN** the user selects the fourth glyph of the day
+- **THEN** the total reads `32.0 fl oz` against an `84.5 fl oz` goal
+- **AND** the stored value is 946 ml
+
+#### Scenario: Every glyph is named
+
+- **WHEN** the glyph row is rendered
+- **THEN** each glyph carries a content description naming its position and the total it would set, for example `Glass 4, set to 32 fluid ounces`
+- **AND** the hold-for-custom control carries its own description
+
 ### Requirement: A custom amount can be entered
 
 The section MUST offer a custom amount entry for bottles and partial glasses, with the container size selectable in settings (8 fl oz, 16 fl oz, custom). Changing the container MUST NOT change the stored total.

@@ -1,9 +1,13 @@
 package dev.loosewire.lightfare.data
 
+import dev.loosewire.lightfare.domain.Presets
+import dev.loosewire.lightfare.domain.Water
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BackupCodecTest {
     private val document = BackupDocument(
@@ -41,8 +45,9 @@ class BackupCodecTest {
             ),
         ),
         barcodes = listOf(BarcodeBackup("0123456789012", 12_345, "Banana")),
-        water = listOf(WaterBackup(1, "2026-12-09", 500.0, 11L)),
+        water = listOf(WaterBackup(date = "2026-12-09", millilitres = 500.0, updatedAt = 11L)),
         fasts = listOf(FastBackup(1, 1_000L, 2_000L, 16), FastBackup(2, 3_000L, null, 18)),
+        skips = listOf(MealSkipBackup("2026-12-09", "LUNCH", 13L)),
         settings = SettingsBackup(
             unitSystem = "IMPERIAL",
             heightCm = 178.0,
@@ -54,9 +59,12 @@ class BackupCodecTest {
             goalRateKgPerWeek = -0.25,
             dietPreset = "KETO",
             waterGoalMl = 2500.0,
-            fastingPresetHours = 16,
+            fastingPresetHours = 18,
             defaultUnit = "GRAM",
             updatedAt = 12L,
+            fastingEnabled = true,
+            netCarbCeilingG = 45.0,
+            fatSecretEnabled = true,
         ),
     )
 
@@ -83,14 +91,78 @@ class BackupCodecTest {
 
         val settings = document.settings!!.toEntity()
         assertEquals("GRAM", settings.defaultUnit)
+        assertTrue(settings.fastingEnabled)
+        assertEquals(45.0, settings.netCarbCeilingG)
+        assertTrue(settings.fatSecretEnabled)
         assertEquals(document.settings, settings.toBackup())
+
+        val skip = document.skips.single().toEntity()
+        assertEquals("LUNCH", skip.meal)
+        assertEquals(document.skips.single(), skip.toBackup())
     }
 
     @Test
-    fun rejectsAnotherSchema() {
-        val text = BackupCodec.encode(document).replace("\"schema\":1", "\"schema\":2")
+    fun rejectsAnUnknownSchema() {
+        val text = BackupCodec.encode(document).replace("\"schema\":5", "\"schema\":6")
         val error = assertFailsWith<IllegalArgumentException> { BackupCodec.decode(text) }
-        assertEquals("Unsupported backup schema 2", error.message)
+        assertEquals("Unsupported backup schema 6", error.message)
+    }
+
+    @Test
+    fun aSchemaFourBackupImportsWithOnlineSearchOff() {
+        val legacy = """
+            {"schema":4,"exportedAt":1,"settings":{
+              "unitSystem":"METRIC","heightCm":178.0,"weightKg":75.0,"age":30,
+              "sex":"MALE","activity":"MODERATE","goalWeightKg":70.0,
+              "goalRateKgPerWeek":-0.25,"dietPreset":"KETO","waterGoalMl":2500.0,
+              "fastingPresetHours":16,"defaultUnit":"SERVING","updatedAt":1,
+              "fastingEnabled":true}}
+        """.trimIndent()
+        val settings = BackupCodec.decode(legacy).settings!!.toEntity()
+        assertFalse(settings.fatSecretEnabled)
+        assertTrue(settings.fastingEnabled)
+    }
+
+    @Test
+    fun aSchemaOneBackupStillImportsWithFastingOff() {
+        val legacy = """
+            {"schema":1,"exportedAt":1,"settings":{
+              "unitSystem":"METRIC","heightCm":178.0,"weightKg":75.0,"age":30,
+              "sex":"MALE","activity":"MODERATE","goalWeightKg":70.0,
+              "goalRateKgPerWeek":-0.25,"dietPreset":"KETO","waterGoalMl":2500.0,
+              "fastingPresetHours":16,"defaultUnit":"SERVING","updatedAt":1}}
+        """.trimIndent()
+        val decoded = BackupCodec.decode(legacy)
+        val settings = decoded.settings!!.toEntity()
+        assertFalse(settings.fastingEnabled)
+        assertNull(settings.netCarbCeilingG)
+        assertEquals(Water.DEFAULT_CONTAINER_ML, settings.waterContainerMl)
+        assertTrue(decoded.skips.isEmpty())
+        assertEquals(30.0, Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()))
+    }
+
+    @Test
+    fun aLegacyBackupSumsWaterRowsIntoOneDailyTotal() {
+        val legacy = """
+            {"schema":3,"exportedAt":1,"water":[
+              {"id":1,"date":"2026-12-09","millilitres":250.0,"createdAt":5},
+              {"id":2,"date":"2026-12-09","millilitres":250.0,"createdAt":6},
+              {"id":3,"date":"2026-12-09","millilitres":250.0,"createdAt":7},
+              {"id":4,"date":"2026-12-10","millilitres":500.0,"createdAt":8}]}
+        """.trimIndent()
+        val daily = BackupCodec.decode(legacy).water.dailyWater()
+        assertEquals(2, daily.size)
+        assertEquals(750.0, daily.first().millilitres)
+        assertEquals(7L, daily.first().updatedAt)
+        assertEquals(500.0, daily.last().millilitres)
+    }
+
+    @Test
+    fun freshSettingsDefaultFastingAndOnlineSearchToOff() {
+        val settings = SettingsDefaults.settings
+        assertFalse(settings.fastingEnabled)
+        assertFalse(settings.fatSecretEnabled)
+        assertNull(settings.netCarbCeilingG)
     }
 
     @Test

@@ -8,6 +8,16 @@ Collapsed:
 BREAKFAST                       4 · 320 KCAL   ＋
 ```
 
+Chooser open (the `＋` is its own target):
+
+```
+BREAKFAST                       4 · 320 KCAL   ＋
+────────────
+ADD FOOD
+COPY FROM YESTERDAY             TUE 9 · 4 ITEMS
+CANCEL
+```
+
 Open:
 
 ```
@@ -16,20 +26,22 @@ BREAKFAST                       4 · 320 KCAL   ＋
   Oatmeal            40 G · 150 KCAL      ›
   Blueberries        80 G · 45 KCAL       ›
   ...
-  SKIP  ·  COPY TO TODAY
+  SKIP
 ────────────
 LUNCH                           0 · 0 KCAL    ＋
 ```
 
 - The whole left area of the row toggles the accordion; the `＋` is its own target and never
-  toggles (a mis-tap that opens the add flow must be cheap to escape, so it pushes add with
-  the meal fixed).
+  toggles. It opens a compact chooser on that row: `ADD FOOD`, `COPY FROM YESTERDAY` with the
+  previous day named and its item count, and `CANCEL`. Copy stays disabled when the previous
+  day has nothing for the meal.
+- Copying still confirms on `CopyScreen` with the source meal and item count before writing.
 - Spacing between meal rows grows to at least two grid units, and an open meal adds a hairline
   above its item list — separation comes from space and rules, not boxes.
 - Entries are one-line rows: name left, `amount · kcal` right, chevron. Selecting one opens the
   food detail from `food-details`.
-- `SKIP` / `UNSKIP` and `COPY` move onto the open meal's footer line; they were the actions
-  that used to live on the retired meal panel.
+- `SKIP` / `UNSKIP` stays on the open meal's footer line; the old `COPY TO TODAY` text link is
+  gone because the row chooser owns copying.
 
 ## The retired panel
 

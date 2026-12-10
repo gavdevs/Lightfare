@@ -1,5 +1,6 @@
 package dev.loosewire.lightfare.ui
 
+import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,17 +21,17 @@ import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.BackupCodec
@@ -38,6 +39,8 @@ import dev.loosewire.lightfare.data.BackupFiles
 import dev.loosewire.lightfare.data.BackupRepository
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.FastAlerts
+import dev.loosewire.lightfare.data.LightFastAlertSink
 import dev.loosewire.lightfare.data.ImportCounts
 import dev.loosewire.lightfare.data.ImportPreview
 import dev.loosewire.lightfare.data.SettingsDefaults
@@ -50,8 +53,11 @@ import dev.loosewire.lightfare.domain.ActivityLevel
 import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
+import dev.loosewire.lightfare.domain.GoalDirection
+import dev.loosewire.lightfare.domain.GoalRate
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.Units
+import dev.loosewire.lightfare.domain.Water
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,15 +66,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
+
+private data class LoadedSettings(
+    val settings: SettingsEntity,
+    val targets: DailyTargets,
+    val files: List<String>,
+    val alertsAllowed: Boolean,
+)
 
 data class SettingsState(
     val loaded: Boolean = false,
     val settings: SettingsEntity = SettingsDefaults.settings,
     val targets: DailyTargets? = null,
+    val alertsAllowed: Boolean = false,
     val files: List<String> = emptyList(),
     val confirmClear: Boolean = false,
     val importFile: String? = null,
     val importPreview: ImportPreview? = null,
+    /** The disclosure panel replaced the list: only its TURN ON stores the setting. */
+    val disclosureOpen: Boolean = false,
     val message: String? = null,
     val error: String? = null,
 )
@@ -93,17 +110,22 @@ class SettingsViewModel(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val settings = diary.settings()
-                    Triple(settings, diary.targets(), files.list())
+                    LoadedSettings(
+                        settings = diary.settings(),
+                        targets = diary.targets(),
+                        files = files.list(),
+                        alertsAllowed = diary.alertsAvailable(),
+                    )
                 }
             }
-            result.onSuccess { (settings, targets, listed) ->
+            result.onSuccess { loaded ->
                 _state.update {
                     it.copy(
                         loaded = true,
-                        settings = settings,
-                        targets = targets,
-                        files = listed,
+                        settings = loaded.settings,
+                        targets = loaded.targets,
+                        alertsAllowed = loaded.alertsAllowed,
+                        files = loaded.files,
                         error = null,
                     )
                 }
@@ -153,19 +175,71 @@ class SettingsViewModel(
         }
     }
 
-    fun cycleFastingPreset() {
-        update {
-            val presets = listOf(16, 18, 20)
-            val current = presets.indexOf(it.fastingPresetHours).takeIf { index -> index >= 0 } ?: 0
-            it.copy(fastingPresetHours = presets[(current + 1) % presets.size])
+    fun toggleFasting() {
+        update { it.copy(fastingEnabled = !it.fastingEnabled) }
+    }
+
+    /**
+     * The FAT SECRET SEARCH row: off opens the disclosure and stores nothing; on stores false
+     * immediately. Turning it on is deliberately a second press inside the panel.
+     */
+    fun pressFatSecretRow() {
+        if (_state.value.settings.fatSecretEnabled) {
+            update { it.copy(fatSecretEnabled = false) }
+        } else {
+            _state.update { it.copy(disclosureOpen = true, message = null, error = null) }
         }
     }
 
-    fun cycleGoalRate() {
-        val rates = listOf(-0.75, -0.5, -0.25, 0.0, 0.25, 0.5)
+    fun cancelFatSecretDisclosure() {
+        _state.update { it.copy(disclosureOpen = false) }
+    }
+
+    /** The panel's only storing control, and the only path from off to on. */
+    fun enableFatSecret() {
+        _state.update { it.copy(disclosureOpen = false) }
+        update { it.copy(fatSecretEnabled = true) }
+    }
+
+    /** 12 · 14 · 16 · 18 · 20, then wraps; a custom hour value moves to the next preset above it. */
+    fun cycleFastingPreset() {
+        val presets = listOf(12, 14, 16, 18, 20)
         update {
-            val next = rates.firstOrNull { rate -> rate > it.goalRateKgPerWeek + 1e-9 } ?: rates.first()
-            it.copy(goalRateKgPerWeek = next)
+            it.copy(
+                fastingPresetHours = presets.firstOrNull { hours -> hours > it.fastingPresetHours }
+                    ?: presets.first(),
+            )
+        }
+    }
+
+    fun setFastingHours(hours: Int) {
+        if (hours !in 1..23) return reportError("FASTING WINDOW MUST BE 1-23 HOURS")
+        update { it.copy(fastingPresetHours = hours) }
+    }
+
+    fun setNetCarbCeilingG(grams: Double) {
+        if (grams !in 1.0..200.0) return reportError("NET CARB CEILING MUST BE 1-200 G")
+        update { it.copy(netCarbCeilingG = grams) }
+    }
+
+    fun clearNetCarbCeiling() {
+        update { it.copy(netCarbCeilingG = null) }
+    }
+
+    fun chooseGoalDirection(direction: GoalDirection) {
+        update { it.copy(goalRateKgPerWeek = GoalRate.directed(it.goalRateKgPerWeek, direction)) }
+    }
+
+    /** Only a losing or gaining goal has a rate; MAINTAIN hides the row entirely. */
+    fun cycleGoalRate() {
+        update {
+            val direction = GoalDirection.of(it.goalRateKgPerWeek)
+            if (direction == GoalDirection.MAINTAIN) {
+                it
+            } else {
+                val next = GoalRate.nextMagnitudeKg(it.goalRateKgPerWeek)
+                it.copy(goalRateKgPerWeek = GoalRate.directed(next, direction))
+            }
         }
     }
 
@@ -189,14 +263,26 @@ class SettingsViewModel(
         update { it.copy(age = years) }
     }
 
-    fun setGoalRateKgPerWeek(value: Double) {
-        if (value !in -2.0..2.0) return reportError("RATE MUST BE BETWEEN -2 AND 2 KG/WEEK")
-        update { it.copy(goalRateKgPerWeek = value) }
-    }
-
     fun setWaterGoalMl(ml: Double) {
         if (ml !in 0.0..10_000.0) return reportError("WATER GOAL MUST BE 0-10 L")
         update { it.copy(waterGoalMl = ml) }
+    }
+
+    /** GLASS, BOTTLE, GLASS…; a custom size returns to the glass rather than inventing a value. */
+    fun cycleWaterContainer() {
+        update {
+            val next = when {
+                abs(it.waterContainerMl - Water.DEFAULT_CONTAINER_ML) <= 0.5 -> Water.BOTTLE_ML
+                abs(it.waterContainerMl - Water.BOTTLE_ML) <= 0.5 -> Water.DEFAULT_CONTAINER_ML
+                else -> Water.DEFAULT_CONTAINER_ML
+            }
+            it.copy(waterContainerMl = next)
+        }
+    }
+
+    fun setWaterContainerMl(ml: Double) {
+        if (ml !in 1.0..2000.0) return reportError("CONTAINER MUST BE 1-2000 ML")
+        update { it.copy(waterContainerMl = ml) }
     }
 
     fun reportError(message: String) {
@@ -333,10 +419,15 @@ class SettingsViewModel(
     }
 }
 
-class SettingsScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+class SettingsScreen(
+    sealedActivity: SealedLightActivity,
+    private val history: PanelHistory,
+) : LightScreen<Unit, SettingsViewModel>(sealedActivity) {
 
-    private val diary = DiaryRepository(Databases.user(lightContext))
+    private val diary = DiaryRepository(
+        Databases.user(lightContext),
+        alerts = FastAlerts(LightFastAlertSink(lightContext.notifications)),
+    )
     private val backup = BackupRepository(Databases.user(lightContext))
     private val files = BackupFiles(lightContext.fileShare)
 
@@ -348,6 +439,7 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
+        val notificationPermission = rememberPermissionRequestLauncher(Manifest.permission.POST_NOTIFICATIONS)
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -355,7 +447,12 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("SETTINGS"))
+                PanelTopBar(
+                    title = "SETTINGS",
+                    onBack = {
+                        if (state.disclosureOpen) viewModel.cancelFatSecretDisclosure() else goBack()
+                    },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -364,24 +461,56 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                     ) {
                         LightText("READING SETTINGS", variant = LightTextVariant.Detail, lighten = true)
                     }
+                } else if (state.disclosureOpen) {
+                    FatSecretDisclosure(
+                        modifier = Modifier.weight(1f),
+                        onTurnOn = viewModel::enableFatSecret,
+                    )
                 } else {
                     SettingsPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onUnitSystem = viewModel::cycleUnitSystem,
                         onDefaultUnit = viewModel::cycleDefaultUnit,
+                        onFatSecretRow = viewModel::pressFatSecretRow,
                         onSex = viewModel::cycleSex,
                         onActivity = viewModel::cycleActivity,
                         onDietPreset = viewModel::cycleDietPreset,
+                        onGoalDirection = viewModel::chooseGoalDirection,
                         onGoalRate = viewModel::cycleGoalRate,
+                        onFastingToggle = {
+                            val enabling = !state.settings.fastingEnabled
+                            viewModel.toggleFasting()
+                            // Asking again after a refusal would block nothing; the fast still runs.
+                            if (enabling) notificationPermission?.launch()
+                        },
                         onFastingPreset = viewModel::cycleFastingPreset,
-                        onHeight = {
+                        onFastingHours = {
                             editNumber(
-                                "Height (${state.heightUnit()})",
-                                Units.displayHeight(state.settings.heightCm, state.settings.unitSystem()),
-                            ) { value ->
-                                viewModel.setHeightCm(Units.heightCm(value, state.settings.unitSystem()))
-                            }
+                                "Fasting window (hours)",
+                                state.settings.fastingPresetHours.toDouble(),
+                            ) { value -> viewModel.setFastingHours(value.toInt()) }
+                        },
+                        onNetCarbCeiling = {
+                            editNumber(
+                                "Net carb ceiling (g)",
+                                state.settings.netCarbCeilingG
+                                    ?: state.targets?.netCarbCeilingG
+                                    ?: 30.0,
+                            ) { value -> viewModel.setNetCarbCeilingG(value) }
+                        },
+                        onNetCarbClear = viewModel::clearNetCarbCeiling,
+                        onHeight = {
+                            navigateTo(
+                                {
+                                    HeightEditorScreen(
+                                        it,
+                                        state.settings.heightCm,
+                                        state.settings.unitSystem(),
+                                        history.push(Panel.HEIGHT),
+                                    )
+                                },
+                            ) { centimetres -> viewModel.setHeightCm(centimetres) }
                         },
                         onWeight = {
                             editNumber(
@@ -404,16 +533,6 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                                 viewModel.setAge(value.toInt())
                             }
                         },
-                        onGoalRateEdit = {
-                            editNumber(
-                                "Goal rate (${state.rateUnit()}/week)",
-                                Units.displayGoalRate(state.settings.goalRateKgPerWeek, state.settings.unitSystem()),
-                            ) { value ->
-                                viewModel.setGoalRateKgPerWeek(
-                                    Units.goalRateKgPerWeek(value, state.settings.unitSystem()),
-                                )
-                            }
-                        },
                         onWaterGoal = {
                             editNumber(
                                 "Water goal (${state.waterUnit()})",
@@ -422,34 +541,34 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                                 viewModel.setWaterGoalMl(Units.waterMl(value, state.settings.unitSystem()))
                             }
                         },
+                        onWaterContainer = viewModel::cycleWaterContainer,
+                        onWaterContainerEdit = {
+                            editNumber(
+                                "Water container (ml)",
+                                state.settings.waterContainerMl,
+                            ) { value -> viewModel.setWaterContainerMl(value) }
+                        },
                         onExport = viewModel::export,
                         onImport = viewModel::previewImport,
+                        onClearRequest = viewModel::requestClear,
+                        onClearCancel = viewModel::cancelClear,
+                        onClearConfirm = viewModel::clearAll,
                     )
                 }
 
-                val preview = state.importPreview
-                when {
-                    preview != null -> LightBottomBar(
+                if (state.importPreview != null && !state.disclosureOpen) {
+                    LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
                             LightBarButton.Text(text = "IMPORT", onClick = viewModel::confirmImport),
                         ),
                     )
-
-                    state.confirmClear -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelClear),
-                            LightBarButton.Text(text = "CONFIRM CLEAR", onClick = viewModel::clearAll),
-                        ),
-                    )
-
-                    else -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CLEAR DATA", onClick = viewModel::requestClear),
-                            LightBarButton.Text(text = "BACK", onClick = { goBack() }),
-                        ),
-                    )
                 }
+
+                Footer(
+                    panel = Panel.SETTINGS,
+                    onOpen = { openPanel(it, Panel.SETTINGS, history) },
+                )
             }
         }
     }
@@ -475,33 +594,44 @@ private fun SettingsPanel(
     modifier: Modifier,
     onUnitSystem: () -> Unit,
     onDefaultUnit: () -> Unit,
+    onFatSecretRow: () -> Unit,
     onSex: () -> Unit,
     onActivity: () -> Unit,
     onDietPreset: () -> Unit,
+    onGoalDirection: (GoalDirection) -> Unit,
     onGoalRate: () -> Unit,
+    onFastingToggle: () -> Unit,
     onFastingPreset: () -> Unit,
+    onFastingHours: () -> Unit,
+    onNetCarbCeiling: () -> Unit,
+    onNetCarbClear: () -> Unit,
     onHeight: () -> Unit,
     onWeight: () -> Unit,
     onGoalWeight: () -> Unit,
     onAge: () -> Unit,
-    onGoalRateEdit: () -> Unit,
     onWaterGoal: () -> Unit,
+    onWaterContainer: () -> Unit,
+    onWaterContainerEdit: () -> Unit,
     onExport: () -> Unit,
     onImport: (String) -> Unit,
+    onClearRequest: () -> Unit,
+    onClearCancel: () -> Unit,
+    onClearConfirm: () -> Unit,
 ) {
     val settings = state.settings
     val system = settings.unitSystem()
     val stats = settings.bodyStats()
     val preset = settings.dietPreset()
     val targets = state.targets
+    val direction = GoalDirection.of(settings.goalRateKgPerWeek)
 
     LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
-        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        Kicker("UNITS")
+        GroupTitle("UNITS")
         SettingRow(
             label = "UNIT SYSTEM",
             value = system.name,
@@ -513,30 +643,41 @@ private fun SettingsPanel(
             onClick = onDefaultUnit,
         )
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("BODY")
+        GroupTitle("BODY")
         SettingRow("HEIGHT", Units.formatHeight(settings.heightCm, system), onHeight)
         SettingRow("WEIGHT", Units.formatWeight(settings.weightKg, system), onWeight)
         SettingRow("AGE", settings.age.toString(), onAge)
         SettingRow("SEX", stats.sex.name, onSex)
         SettingRow("ACTIVITY", stats.activity.label, onActivity)
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("GOAL")
+        GroupTitle("GOAL")
+        SettingRow(
+            "LOSE",
+            directionValue(direction, GoalDirection.LOSE),
+            { onGoalDirection(GoalDirection.LOSE) },
+        )
+        SettingRow(
+            "MAINTAIN",
+            directionValue(direction, GoalDirection.MAINTAIN),
+            { onGoalDirection(GoalDirection.MAINTAIN) },
+        )
+        SettingRow(
+            "GAIN",
+            directionValue(direction, GoalDirection.GAIN),
+            { onGoalDirection(GoalDirection.GAIN) },
+        )
+        if (direction == GoalDirection.MAINTAIN) {
+            Note("NO RATE · TARGETS AT MAINTENANCE")
+        } else {
+            SettingRow(
+                "GOAL RATE",
+                Units.formatGoalRate(settings.goalRateKgPerWeek, system),
+                onGoalRate,
+            )
+        }
         SettingRow("GOAL WEIGHT", Units.formatWeight(settings.goalWeightKg, system), onGoalWeight)
-        SettingRow(
-            "GOAL RATE",
-            Units.formatGoalRate(settings.goalRateKgPerWeek, system),
-            onGoalRate,
-        )
-        SettingRow(
-            label = "SET RATE",
-            value = "TAP TO ENTER",
-            onClick = onGoalRateEdit,
-        )
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("DIET")
+        GroupTitle("DIET")
         SettingRow("PRESET", preset.label, onDietPreset)
         if (targets == null) {
             SettingRow("DAILY TARGETS", "NOT COMPUTED", null)
@@ -546,23 +687,58 @@ private fun SettingsPanel(
                 "P ${Format.grams(targets.proteinG)} G · C ${Format.grams(targets.carbohydrateG)} G · " +
                     "F ${Format.grams(targets.fatG)} G PER DAY",
             )
-            targets.netCarbCeilingG?.let { ceiling ->
-                SettingRow("NET CARB CEILING", "${Format.grams(ceiling)} G", null)
+            val ceiling = targets.netCarbCeilingG
+            SettingRow(
+                "NET CARB CEILING",
+                when {
+                    settings.netCarbCeilingG != null ->
+                        "${Format.grams(settings.netCarbCeilingG)} G · CUSTOM"
+
+                    ceiling != null -> "${Format.grams(ceiling)} G · PRESET"
+                    else -> "NONE"
+                },
+                onNetCarbCeiling,
+            )
+            if (settings.netCarbCeilingG != null) {
+                SettingRow("CEILING", "USE PRESET", onNetCarbClear)
             }
         }
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("WATER & FASTING")
+        GroupTitle("WATER & FASTING")
         SettingRow("WATER GOAL", Units.formatVolume(settings.waterGoalMl, system), onWaterGoal)
         SettingRow(
-            "FASTING PRESET",
-            FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
-                ?: "${settings.fastingPresetHours}H",
-            onFastingPreset,
+            "WATER CONTAINER",
+            Water.containerLabel(settings.waterContainerMl),
+            onWaterContainer,
         )
+        SettingRow("CONTAINER SIZE", "TAP TO ENTER ML", onWaterContainerEdit)
+        SettingRow("FAST ALARM", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
+        if (settings.fastingEnabled) {
+            SettingRow(
+                "WINDOW",
+                FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
+                    ?: "${settings.fastingPresetHours}H",
+                onFastingPreset,
+            )
+            SettingRow("SET WINDOW", "TAP TO ENTER", onFastingHours)
+            if (!state.alertsAllowed) {
+                Note("NOTIFICATIONS OFF · NO ALERT")
+            }
+        }
 
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Kicker("DATA")
+        GroupTitle("DATA")
+        SettingRow(
+            label = "FAT SECRET SEARCH",
+            value = if (settings.fatSecretEnabled) "ON" else "OFF",
+            onClick = onFatSecretRow,
+        )
+        Note(
+            if (settings.fatSecretEnabled) {
+                "Search text and barcodes go to Fat Secret."
+            } else {
+                "Searches only the foods on this phone."
+            },
+        )
         SettingRow("EXPORT JSON", "TAP TO WRITE", onExport)
         if (state.files.isEmpty()) {
             SettingRow("IMPORT JSON", "NO EXPORT FILES YET", null)
@@ -593,16 +769,6 @@ private fun SettingsPanel(
             )
         }
 
-        if (state.confirmClear) {
-            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-            Hairline()
-            LightText(
-                text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
-                variant = LightTextVariant.Copy,
-                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-            )
-        }
-
         state.message?.let {
             LightText(
                 text = it,
@@ -619,8 +785,80 @@ private fun SettingsPanel(
             )
         }
 
+        if (state.confirmClear) {
+            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+            Hairline()
+            LightText(
+                text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+            SettingRow("CANCEL CLEAR", "KEEPS EVERYTHING", onClearCancel)
+            SettingRow("CONFIRM CLEAR", "ERASE LOCAL DATA", onClearConfirm)
+        } else {
+            SettingRow("CLEAR DATA", "TAP TO CONFIRM", onClearRequest)
+        }
+
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
     }
+}
+
+/**
+ * The disclosure the off row opens: what leaves the phone, what it is for, what never leaves, and
+ * the one control that stores the setting. Back at the top left leaves it off.
+ */
+@Composable
+private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
+    LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        LightText(text = "BEFORE YOU TURN THIS ON", variant = LightTextVariant.Copy)
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine("Searching Fat Secret sends three things off this phone:")
+        DisclosureLine("- the words you type into a search")
+        DisclosureLine("- a barcode you scan")
+        DisclosureLine("- the id of a food you open")
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "They are used only to answer that lookup, by Fat Secret, a third-party food database.",
+        )
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "Your meals, weight, fasts, water and history stay on this phone and are never sent.",
+        )
+
+        Spacer(modifier = Modifier.height(1.5f.gridUnitsAsDp()))
+        SettingRow(label = "TURN ON", value = "", onClick = onTurnOn)
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}
+
+@Composable
+private fun DisclosureLine(text: String) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Detail,
+        lighten = true,
+        modifier = Modifier.padding(bottom = 0.25f.gridUnitsAsDp()),
+    )
+}
+
+/**
+ * A settings group title: content ink, two grid units of air above so a new group reads as a new
+ * block, and one unit before its first row. Row pitch inside the group is untouched.
+ */
+@Composable
+private fun GroupTitle(text: String) {
+    Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
+    LightText(text = text, variant = LightTextVariant.Detail, maxLines = 1)
+    Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
 }
 
 @Composable
@@ -685,13 +923,10 @@ private fun Note(text: String) {
     )
 }
 
-private fun SettingsState.heightUnit(): String =
-    if (settings.unitSystem() == Units.UnitSystem.METRIC) "cm" else "in"
+private fun directionValue(current: GoalDirection, choice: GoalDirection): String =
+    if (current == choice) "SELECTED" else "TAP"
 
 private fun SettingsState.weightUnit(): String =
-    if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
-
-private fun SettingsState.rateUnit(): String =
     if (settings.unitSystem() == Units.UnitSystem.METRIC) "kg" else "lb"
 
 private fun SettingsState.waterUnit(): String =
@@ -703,6 +938,7 @@ private fun ImportCounts.summary(): String = buildString {
     if (barcodes > 0) append(" · $barcodes CODES")
     if (water > 0) append(" · $water WATER")
     if (fasts > 0) append(" · $fasts FASTS")
+    if (skips > 0) append(" · $skips SKIPPED MEALS")
     if (settings) append(" · SETTINGS RESTORED")
     if (skipped > 0) append(" · $skipped KEPT")
 }

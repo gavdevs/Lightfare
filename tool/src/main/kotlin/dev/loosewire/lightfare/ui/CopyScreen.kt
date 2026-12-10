@@ -22,14 +22,13 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.CopyDay
@@ -65,6 +64,7 @@ class CopyViewModel(
     private val repository: DiaryRepository,
     private val targetDate: String,
     private val initialSource: String?,
+    private val initialMeal: String? = null,
 ) : LightViewModel<Int>() {
     private val _state = MutableStateFlow(CopyState(targetDate = targetDate))
     val state: StateFlow<CopyState> = _state.asStateFlow()
@@ -84,11 +84,16 @@ class CopyViewModel(
                 }
             }
             result.onSuccess { (days, source, entries) ->
+                // A copy started from a meal row arrives with that meal already chosen.
+                val pending = initialMeal
+                    ?.takeIf { meal -> entries.any { it.meal == meal } }
+                    ?.let(::CopyScope)
                 _state.update {
                     it.copy(
                         days = days,
                         sourceDate = source,
                         sourceEntries = entries,
+                        pending = pending,
                         loaded = true,
                         error = null,
                     )
@@ -150,6 +155,8 @@ class CopyScreen(
     sealedActivity: SealedLightActivity,
     private val targetDate: String,
     private val initialSource: String?,
+    private val history: PanelHistory,
+    private val initialMeal: String? = null,
 ) : LightScreen<Int, CopyViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -158,7 +165,7 @@ class CopyScreen(
         get() = CopyViewModel::class.java
 
     override fun createViewModel(): CopyViewModel =
-        CopyViewModel(repository, targetDate, initialSource)
+        CopyViewModel(repository, targetDate, initialSource, initialMeal)
 
     @Composable
     override fun Content() {
@@ -172,7 +179,7 @@ class CopyScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("COPY TO TODAY"))
+                PanelTopBar(title = "COPY TO TODAY", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -183,10 +190,11 @@ class CopyScreen(
                     }
                 } else {
                     LightScrollView(
+                        scrollBarPosition = LightScrollBarPosition.None,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 1f.gridUnitsAsDp()),
+                            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
                     ) {
                         if (state.days.isEmpty()) {
                             LightText(
@@ -249,17 +257,18 @@ class CopyScreen(
                     }
                 }
 
-                LightBottomBar(
-                    items = if (pending == null) {
-                        listOf(
-                            LightBarButton.Text(text = "BACK", onClick = { goBack(0) }),
-                        )
-                    } else {
-                        listOf(
+                if (pending != null) {
+                    LightBottomBar(
+                        items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancel),
                             LightBarButton.Text(text = "CONFIRM COPY", onClick = viewModel::confirm),
-                        )
-                    },
+                        ),
+                    )
+                }
+
+                Footer(
+                    panel = Panel.COPY,
+                    onOpen = { openPanel(it, Panel.COPY, history) },
                 )
             }
 

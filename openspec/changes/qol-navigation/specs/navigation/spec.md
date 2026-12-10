@@ -2,7 +2,7 @@
 
 ### Requirement: Every panel has a visible exit
 
-Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer in the same place, and the left slot MUST leave the panel: `BACK` on any panel that sits above home, `HOME` on home itself. No screen may depend on a system back button or gesture to be escapable.
+Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show a persistent three-slot footer in the same place, and the left slot MUST perform a back action that returns to the panel the user came from. It MUST read `HOME` only at the root, and MUST NOT be implemented as a jump to a fixed destination. No screen may depend on a system back button or gesture to be escapable.
 
 #### Scenario: Leaving the diary
 
@@ -14,6 +14,12 @@ Each panel (home, diary, meal, add, settings, fast, copy, entry edit) MUST show 
 
 - **WHEN** any panel is rendered
 - **THEN** the footer is present with the left slot reading `BACK`, or `HOME` when the panel is home
+
+#### Scenario: Back returns to the previous panel
+
+- **WHEN** the user goes home → diary → food detail and presses the footer back control once
+- **THEN** the diary is shown, not home
+- **AND** pressing it again returns to home, where the slot then reads `HOME`
 
 ### Requirement: Back lives in one place
 
@@ -81,3 +87,23 @@ The diary MUST allow marking a meal skipped for a given day, and clearing that m
 - **WHEN** a meal has no entries and was never skipped
 - **THEN** it reads `EMPTY`
 - **AND** it does not read `SKIPPED`
+
+### Requirement: Panel-only actions sit in the content, never pinned
+
+Destructive or occasional panel actions — `CLEAR DATA`, `EXPORT`, `SAVE` — MUST be the last rows of the panel's scroll content on the panel's own background, not pinned to the bottom of the screen. Only the footer chrome is sticky. A pinned destructive control MUST NOT consume fixed vertical space on a panel the user rarely visits for that action.
+
+#### Scenario: Settings clear data
+
+- **WHEN** the settings panel is opened
+- **THEN** `CLEAR DATA` scrolls with the rest of the rows as the last item
+- **AND** it is not pinned above the footer
+
+### Requirement: Inputs span the content width
+
+A text input in a panel MUST span the panel's full content width, sharing its left and right edges with the panel's body text and dividers. It MUST NOT be rendered as a narrower inset box.
+
+#### Scenario: Search field
+
+- **WHEN** the add panel is rendered
+- **THEN** the search field's left and right edges align with the panel's hairlines and body text
+- **AND** there is no wider margin on either side of the field

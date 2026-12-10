@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,22 +24,36 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextField
+import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
+import dev.loosewire.lightfare.BuildConfig
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.FoodChoice
 import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.data.FoodServing
+import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.defaultEntryUnit
+import dev.loosewire.lightfare.data.unitSystem
+import dev.loosewire.lightfare.data.remote.FatSecretClient
+import dev.loosewire.lightfare.data.remote.FatSecretConfig
+import dev.loosewire.lightfare.data.remote.FoodSearch
+import dev.loosewire.lightfare.data.remote.RemoteFoodSearch
+import dev.loosewire.lightfare.data.remote.RemoteResult
+import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.DayLedger
+import dev.loosewire.lightfare.domain.FoodSource
+import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.RemoteFailure
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +63,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 data class AddState(
+    val meal: String? = null,
+    val suggestedMeal: String = Meals.forClock(),
     val query: String = "",
     val results: List<FoodChoice> = emptyList(),
     val searching: Boolean = false,
@@ -57,22 +75,47 @@ data class AddState(
     val quantity: Double = 1.0,
     val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
     val grams: Double = 0.0,
+    val servingIndex: Int = 0,
     val linkingBarcode: String? = null,
     val knownBarcode: String? = null,
+    val remoteConfigured: Boolean = false,
+    val remoteNotice: String? = null,
     val savedId: Long? = null,
     val error: String? = null,
+    /** Today's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
+    val todayWeightKg: Double? = null,
+    val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
+    /** The library opens with the search field focused; consuming it stops a second focus. */
+    val focusOnOpen: Boolean = false,
 ) {
+    /** The amount under consideration; it is a draft and never part of the day's totals. */
+    val pending: NutrientAmounts?
+        get() = selected?.per100g?.forGrams(grams)
+
     val kcal: Double?
-        get() = selected?.per100g?.forGrams(grams)?.energyKcal
+        get() = pending?.let { DayLedger(pending = it).preview.energyKcal }
+
+    /** The chosen named serving, or the food's single default when the provider sent none. */
+    fun servingOf(choice: FoodChoice): FoodServing =
+        choice.servings.getOrNull(servingIndex)
+            ?: FoodServing(choice.servingLabel, choice.servingGrams)
 }
 
 class AddViewModel(
     private val diary: DiaryRepository,
     private val foods: FoodRepository,
+    private val remote: RemoteFoodSearch?,
     private val date: String,
-    private val meal: String,
+    initialMeal: String?,
+    private val library: Boolean = false,
 ) : LightViewModel<Long>() {
-    private val _state = MutableStateFlow(AddState())
+    private val _state = MutableStateFlow(
+        AddState(
+            meal = initialMeal,
+            remoteConfigured = remote?.configured == true,
+            focusOnOpen = library,
+        ),
+    )
     val state: StateFlow<AddState> = _state.asStateFlow()
     private var searchGeneration = 0
     private var defaultUnit = Units.ServingUnit.SERVING
@@ -81,6 +124,31 @@ class AddViewModel(
         viewModelScope.launch {
             defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
         }
+        // The library has no weigh-in row; quick add still opens with today's value.
+        if (!library) refreshWeight()
+    }
+
+    fun consumeFocusOnOpen() {
+        _state.update { it.copy(focusOnOpen = false) }
+    }
+
+    /** The quick-add WEIGHT row: today's logged value, never a stored zero for a missing day. */
+    fun refreshWeight() {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val settings = diary.settings()
+                    diary.weightKg(DayKey.today()) to settings.unitSystem()
+                }
+            }
+            loaded.onSuccess { (kilograms, system) ->
+                _state.update { it.copy(todayWeightKg = kilograms, unitSystem = system) }
+            }
+        }
+    }
+
+    fun selectMeal(meal: String) {
+        _state.update { it.copy(meal = meal) }
     }
 
     fun search(text: String) {
@@ -92,54 +160,107 @@ class AddViewModel(
                 searching = query.isNotEmpty(),
                 selected = null,
                 knownBarcode = null,
+                remoteNotice = null,
                 error = null,
             )
         }
         if (query.isEmpty()) {
-            _state.update { it.copy(results = emptyList(), searching = false) }
+            _state.update {
+                it.copy(results = emptyList(), searching = false, remoteNotice = null)
+            }
             return
         }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { foods.search(query) } }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    remote?.search(query) ?: FoodSearch(foods.search(query))
+                }
+            }
             // Only the newest query may publish results.
             if (request != searchGeneration) return@launch
-            result.onSuccess { choices ->
+            result.onSuccess { found ->
                 val linkable = if (_state.value.linkingBarcode != null) {
-                    choices.filter { it.foodId != null }
+                    found.results.filter { it.foodId != null || it.remoteId != null }
                 } else {
-                    choices
+                    found.results
                 }
-                _state.update { it.copy(results = linkable, searching = false) }
+                _state.update {
+                    it.copy(
+                        results = linkable,
+                        searching = false,
+                        remoteNotice = found.failure?.let(FoodSource::notice),
+                    )
+                }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(searching = false, error = error.message ?: "Search failed")
+                    it.copy(
+                        searching = false,
+                        remoteNotice = null,
+                        error = error.message ?: "Search failed",
+                    )
                 }
             }
         }
     }
 
     fun select(choice: FoodChoice) {
+        if (choice.remoteId == null) {
+            applySelection(choice)
+            return
+        }
+        _state.update { it.copy(searching = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { remote?.resolve(choice) } }
+            result.onSuccess { resolved ->
+                when (resolved) {
+                    is RemoteResult.Ok -> {
+                        _state.update { it.copy(searching = false) }
+                        applySelection(resolved.value)
+                    }
+
+                    is RemoteResult.Failed -> _state.update {
+                        it.copy(
+                            searching = false,
+                            remoteNotice = FoodSource.notice(resolved.failure)
+                                ?: "FAT SECRET DID NOT RETURN THIS FOOD",
+                        )
+                    }
+
+                    null -> _state.update { it.copy(searching = false) }
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(searching = false, error = error.message ?: "Could not load the food")
+                }
+            }
+        }
+    }
+
+    private fun applySelection(choice: FoodChoice) {
         val unit = defaultUnit
+        val serving = choice.servings.firstOrNull()
+            ?: FoodServing(choice.servingLabel, choice.servingGrams)
         _state.update {
             it.copy(
                 selected = choice,
-                quantity = ServingEdit.displayQuantity(choice.servingGrams, unit, choice.servingGrams),
+                servingIndex = 0,
+                quantity = ServingEdit.displayQuantity(serving.grams, unit, serving.grams),
                 unit = unit,
-                grams = choice.servingGrams,
+                grams = serving.grams,
+                remoteNotice = null,
+                error = null,
             )
         }
     }
 
-    fun clearSelection() {
-        _state.update { it.copy(selected = null, knownBarcode = null) }
-    }
-
     fun changeQuantity(delta: Double) {
         _state.update { current ->
+            val choice = current.selected
+            val servingGrams = choice?.let { current.servingOf(it).grams } ?: 0.0
             val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
             current.copy(
                 quantity = quantity,
-                grams = ServingEdit.gramsFor(quantity, current.unit, current.selected?.servingGrams ?: 0.0),
+                grams = ServingEdit.gramsFor(quantity, current.unit, servingGrams),
             )
         }
     }
@@ -154,8 +275,31 @@ class AddViewModel(
                 quantity = ServingEdit.displayQuantity(
                     current.grams,
                     next,
-                    choice.servingGrams,
+                    current.servingOf(choice).grams,
                 ),
+            )
+        }
+    }
+
+    /** Picking another named serving keeps the displayed servings count, not the gram value. */
+    fun changeServing(forward: Boolean) {
+        _state.update { current ->
+            val choice = current.selected ?: return@update current
+            if (choice.servings.size < 2) return@update current
+            val next = Math.floorMod(
+                current.servingIndex + if (forward) 1 else -1,
+                choice.servings.size,
+            )
+            val serving = choice.servings[next]
+            val grams = if (current.unit == Units.ServingUnit.SERVING) {
+                ServingEdit.round2(current.quantity * serving.grams)
+            } else {
+                current.grams
+            }
+            current.copy(
+                servingIndex = next,
+                grams = grams,
+                quantity = ServingEdit.displayQuantity(grams, current.unit, serving.grams),
             )
         }
     }
@@ -167,22 +311,27 @@ class AddViewModel(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val link = diary.barcode(code)
-                    link to link?.let { foods.byId(it.foodId) }
+                    if (link != null) {
+                        BarcodeLookup(foods.byId(link.foodId), null)
+                    } else if (remote != null) {
+                        when (val found = remote.barcode(code)) {
+                            is RemoteResult.Ok -> BarcodeLookup(found.value, null)
+                            is RemoteResult.Failed -> BarcodeLookup(null, found.failure)
+                        }
+                    } else {
+                        BarcodeLookup(null, null)
+                    }
                 }
             }
-            result.onSuccess { (_, choice) ->
+            result.onSuccess { (choice, failure) ->
                 if (choice != null) {
+                    applySelection(choice)
                     _state.update {
                         it.copy(
-                            selected = choice,
-                            quantity = 1.0,
-                            unit = Units.ServingUnit.SERVING,
-                            grams = choice.servingGrams,
-                            linkingBarcode = null,
                             knownBarcode = code,
+                            linkingBarcode = null,
                             query = "",
                             results = emptyList(),
-                            error = null,
                         )
                     }
                 } else {
@@ -193,6 +342,7 @@ class AddViewModel(
                             knownBarcode = null,
                             query = "",
                             results = emptyList(),
+                            remoteNotice = failure?.let(FoodSource::notice),
                             error = null,
                         )
                     }
@@ -206,19 +356,24 @@ class AddViewModel(
     fun save() {
         val current = _state.value
         val choice = current.selected ?: return
+        val meal = current.meal ?: return
+        val serving = current.servingOf(choice)
+        val chosen = choice.copy(
+            servingGrams = serving.grams,
+            servingLabel = serving.label,
+        )
         val code = current.linkingBarcode
-        if (code != null && choice.foodId == null) {
-            _state.update { it.copy(error = "Custom foods cannot be linked to a barcode") }
-            return
-        }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (code != null && choice.foodId != null) {
-                        diary.linkBarcode(code, choice.foodId, choice.name)
+                    when {
+                        code == null -> Unit
+                        choice.remoteId != null -> remote?.rememberBarcode(code, choice)
+                        choice.foodId != null -> diary.linkBarcode(code, choice.foodId, choice.name)
+                        else -> error("Custom foods cannot be linked to a barcode")
                     }
                     diary.log(
-                        choice = choice,
+                        choice = chosen,
                         date = date,
                         meal = meal,
                         quantity = current.quantity,
@@ -233,28 +388,74 @@ class AddViewModel(
                 }
         }
     }
+
+    /** Drop the preview; called when the add flow is left without saving. */
+    fun discardDraft() {
+        _state.update { it.copy(selected = null, grams = 0.0) }
+    }
+
+    /** Leaving or cancelling the add flow discards the draft; nothing was ever committed. */
+    override fun onCleared() {
+        discardDraft()
+        super.onCleared()
+    }
+
+    private data class BarcodeLookup(val choice: FoodChoice?, val failure: RemoteFailure?)
 }
 
 class AddScreen(
     sealedActivity: SealedLightActivity,
     private val date: String,
-    private val meal: String,
+    private val meal: String?,
+    private val history: PanelHistory,
+    /** The library variant: search first, then the meal, then the amount. */
+    private val library: Boolean = false,
 ) : LightScreen<Long, AddViewModel>(sealedActivity) {
 
-    private val diary = DiaryRepository(Databases.user(lightContext))
+    private val database = Databases.user(lightContext)
+    private val diary = DiaryRepository(database)
     private val foods = FoodRepository(
         Databases.foods(lightContext).foodDao(),
-        Databases.user(lightContext).customFoodDao(),
+        database.customFoodDao(),
     )
+    private val remoteSearch: RemoteFoodSearch? = FatSecretConfig(
+        clientId = BuildConfig.FATSECRET_CLIENT_ID,
+        clientSecret = BuildConfig.FATSECRET_CLIENT_SECRET,
+        proxyUrl = BuildConfig.LIGHTFARE_API_URL,
+        direct = BuildConfig.FATSECRET_DIRECT,
+    ).takeIf { it.configured }?.let { config ->
+        RemoteFoodSearch(
+            bundled = foods,
+            cache = RemoteFoodCache(database.remoteFoodDao(), database.remoteBarcodeDao()),
+            client = FatSecretClient(config),
+            // One source of truth: the stored setting, read at the moment of the call.
+            enabled = { diary.settings().fatSecretEnabled },
+        )
+    }
 
     override val viewModelClass: Class<AddViewModel>
         get() = AddViewModel::class.java
 
-    override fun createViewModel(): AddViewModel = AddViewModel(diary, foods, date, meal)
+    override fun createViewModel(): AddViewModel =
+        AddViewModel(diary, foods, remoteSearch, date, meal, library)
 
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
+        val targetMeal = state.meal
+        val searchEditor: (String, String, (LightTextEditResult) -> Unit) -> Unit =
+            { _, text, onResult ->
+                editText(
+                    title = "Search",
+                    text = text,
+                    singleLine = true,
+                    submitLabel = "SEARCH",
+                    onResult = onResult,
+                )
+            }
+        val openBarcode = {
+            navigateTo({ BarcodeScreen(it) }) { code -> viewModel.onBarcode(code) }
+        }
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -262,50 +463,109 @@ class AddScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(
-                    center = LightTopBarCenter.Text("ADD · ${Meals.label(meal).uppercase()}"),
+                PanelTopBar(
+                    title = when {
+                        library -> "LIBRARY"
+                        targetMeal != null -> "ADD · ${Meals.label(targetMeal).uppercase()}"
+                        else -> "ADD TO"
+                    },
+                    onBack = {
+                        viewModel.discardDraft()
+                        goBack()
+                    },
                 )
 
                 val selected = state.selected
-                if (selected == null) {
-                    SearchPanel(
+                when {
+                    // The library starts on the search surface, with the meal still to choose.
+                    library && selected == null -> SearchPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onSearch = viewModel::search,
                         onSelect = viewModel::select,
-                        editText = { title, text, onResult ->
-                            editText(title = title, text = text, singleLine = true, submitLabel = "SEARCH", onResult = onResult)
+                        editText = searchEditor,
+                        onBarcode = openBarcode,
+                    )
+
+                    // A chosen food asks for its meal before the amount.
+                    library && targetMeal == null -> MealPickerPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onMeal = viewModel::selectMeal,
+                        onWeight = {},
+                        showWeight = false,
+                    )
+
+                    !library && targetMeal == null -> MealPickerPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onMeal = viewModel::selectMeal,
+                        onWeight = {
+                            navigateTo(
+                                { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
+                            ) { viewModel.refreshWeight() }
                         },
+                        showHeading = false,
                     )
-                    LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(
-                                text = "BARCODE",
-                                onClick = {
-                                    navigateTo({ BarcodeScreen(it) }) { code ->
-                                        viewModel.onBarcode(code)
-                                    }
-                                },
-                            ),
-                        ),
+
+                    selected == null -> SearchPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onSearch = viewModel::search,
+                        onSelect = viewModel::select,
+                        editText = searchEditor,
                     )
-                } else {
-                    ServingPanel(
+
+                    else -> ServingPanel(
                         state = state,
                         choice = selected,
                         modifier = Modifier.weight(1f),
                         onQuantity = viewModel::changeQuantity,
                         onCycleUnit = viewModel::cycleUnit,
+                        onCycleServing = viewModel::changeServing,
                     )
+                }
+
+                // The footer is the only exit; the bar carries this step's action only.
+                if (selected != null && targetMeal != null) {
                     LightBottomBar(
                         items = listOf(
-                            LightBarButton.Text(text = "BACK", onClick = viewModel::clearSelection),
                             LightBarButton.Text(
                                 text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
                                 onClick = viewModel::save,
                             ),
                         ),
                     )
+                } else if (!library && targetMeal != null) {
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "BARCODE", onClick = openBarcode),
+                        ),
+                    )
+                }
+
+                val panel = if (library) Panel.LIBRARY else Panel.ADD
+                Footer(
+                    panel = panel,
+                    onOpen = { target ->
+                        // A door is a destination: leaving the add flow drops the draft, while
+                        // tapping the panel itself does nothing.
+                        if (target != panel) {
+                            viewModel.discardDraft()
+                            openPanel(target, panel, history)
+                        }
+                    },
+                )
+            }
+
+            // The library opens with the search field focused: one edit, then no repeat when
+            // the scanner or the meal step returns to this panel.
+            LaunchedEffect(Unit) {
+                if (library && viewModel.state.value.focusOnOpen) {
+                    viewModel.consumeFocusOnOpen()
+                    searchEditor("Search", viewModel.state.value.query) { result ->
+                        if (result is LightTextEditResult.Submitted) viewModel.search(result.text)
+                    }
                 }
             }
 
@@ -317,17 +577,134 @@ class AddScreen(
 }
 
 @Composable
+private fun MealPickerPanel(
+    state: AddState,
+    modifier: Modifier,
+    onMeal: (String) -> Unit,
+    onWeight: () -> Unit,
+    /** Quick add carries today's weigh-in; the library's meal step only chooses a meal. */
+    showWeight: Boolean = true,
+    /**
+     * Quick add's top bar already reads `ADD TO`, so the body must not draw the same title again.
+     * The library's meal step keeps it: its top bar is `LIBRARY`, so `ADD TO` names the step.
+     */
+    showHeading: Boolean = true,
+) {
+    val rows = if (showWeight) QuickAdd.rows else Meals.ALL.map { QuickAddRow.Meal(it) }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
+        if (showHeading) {
+            Kicker("ADD TO")
+            Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        }
+        rows.forEach { row ->
+            when (row) {
+                is QuickAddRow.Meal -> MealRow(
+                    meal = row.meal,
+                    suggested = row.meal == state.suggestedMeal,
+                    glyph = row.glyph,
+                    onClick = { onMeal(row.meal) },
+                )
+
+                QuickAddRow.Weight -> WeightRow(
+                    glyph = row.glyph,
+                    todayKg = state.todayWeightKg,
+                    system = state.unitSystem,
+                    onClick = onWeight,
+                )
+            }
+            Hairline()
+        }
+    }
+}
+
+/**
+ * One quick-add row: the glyph in the footer's box, then the label on the group's single left
+ * edge and an optional trailing value. The mark never indents the label differently per row.
+ */
+@Composable
+private fun QuickAddActionRow(
+    glyph: Glyph,
+    label: String,
+    variant: LightTextVariant,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lightClickable(onClick = onClick)
+            .padding(vertical = 0.75f.gridUnitsAsDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(glyph, sizeUnits = CONTROL_GLYPH_UNITS)
+        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+        LightText(
+            text = label,
+            variant = variant,
+            modifier = Modifier.weight(1f),
+        )
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun MealRow(
+    meal: String,
+    suggested: Boolean,
+    glyph: Glyph,
+    onClick: () -> Unit,
+) {
+    QuickAddActionRow(
+        glyph = glyph,
+        label = Meals.label(meal).uppercase(Locale.US),
+        variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun WeightRow(
+    glyph: Glyph,
+    todayKg: Double?,
+    system: Units.UnitSystem,
+    onClick: () -> Unit,
+) {
+    QuickAddActionRow(
+        glyph = glyph,
+        label = "WEIGHT",
+        variant = LightTextVariant.Detail,
+        onClick = onClick,
+        trailing = {
+            LightText(
+                text = todayKg
+                    ?.let { Units.formatWeight(it, system).uppercase(Locale.US) }
+                    ?: "LOG TODAY",
+                variant = LightTextVariant.Detail,
+                lighten = todayKg == null,
+            )
+        },
+    )
+}
+
+@Composable
 private fun SearchPanel(
     state: AddState,
     modifier: Modifier,
     onSearch: (String) -> Unit,
     onSelect: (FoodChoice) -> Unit,
     editText: (String, String, (LightTextEditResult) -> Unit) -> Unit,
+    /** The library carries the scanner as a row of its own; quick add uses its action bar. */
+    onBarcode: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         state.linkingBarcode?.let { code ->
             LightText(
@@ -336,10 +713,13 @@ private fun SearchPanel(
                 modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
             )
         }
+        // The field is the panel's whole width: gutter to gutter, with no glyph taking its edge.
         LightTextField(
             label = "SEARCH",
             value = state.query,
             placeholder = "type a food name",
+            underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
                 editText("Search", state.query) { result ->
                     if (result is LightTextEditResult.Submitted) onSearch(result.text)
@@ -347,9 +727,30 @@ private fun SearchPanel(
             },
         )
 
+        onBarcode?.let { scan ->
+            // The scanner sits on its own row, clear of the field's rule.
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+            QuickAddActionRow(
+                glyph = Glyph.BARCODE,
+                label = "BARCODE",
+                variant = LightTextVariant.Detail,
+                onClick = scan,
+            )
+            Hairline()
+        }
+
         state.error?.let { error ->
             LightText(
                 text = error.uppercase(),
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
+
+        state.remoteNotice?.let { notice ->
+            LightText(
+                text = notice,
                 variant = LightTextVariant.Detail,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
@@ -371,6 +772,8 @@ private fun SearchPanel(
                 LightText(
                     text = if (state.linkingBarcode != null) {
                         "SEARCH FOR THE FOOD THIS CODE BELONGS TO"
+                    } else if (state.remoteConfigured) {
+                        "SEARCH FAT SECRET AND THE BUNDLED DATABASE"
                     } else {
                         "SEARCH THE BUNDLED FOOD DATABASE"
                     },
@@ -387,15 +790,38 @@ private fun SearchPanel(
                 LightText("NO MATCHES", variant = LightTextVariant.Detail, lighten = true)
             }
 
-            else -> LightScrollView(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            else -> LightScrollView(
+                scrollBarPosition = LightScrollBarPosition.None,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
                 state.results.forEach { choice ->
                     SearchRow(choice = choice, onClick = { onSelect(choice) })
                     Hairline()
                 }
             }
         }
+
+        if (state.results.any { it.remoteId != null }) {
+            LightText(
+                text = FoodSource.FAT_SECRET_CREDIT,
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
     }
 }
+
+/**
+ * A result row's second line: source, then the brand or browse category, then the serving.
+ * A generic Fat Secret or custom food has no brand or category, so that segment is dropped
+ * rather than repeating the provider's name.
+ */
+internal fun rowDetail(choice: FoodChoice): String =
+    listOf(choice.source, choice.category.trim(), "${Format.grams(choice.servingGrams)} G")
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
+        .uppercase()
 
 @Composable
 private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
@@ -409,7 +835,7 @@ private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             LightText(choice.name, variant = LightTextVariant.Detail, maxLines = 2)
             LightText(
-                text = "${choice.category.uppercase()} · ${Format.grams(choice.servingGrams)} G SERVING",
+                text = rowDetail(choice),
                 variant = LightTextVariant.Detail,
                 lighten = true,
                 maxLines = 1,
@@ -430,17 +856,24 @@ private fun ServingPanel(
     modifier: Modifier,
     onQuantity: (Double) -> Unit,
     onCycleUnit: () -> Unit,
+    onCycleServing: (Boolean) -> Unit,
 ) {
+    val serving = state.servingOf(choice)
     val amounts = choice.per100g.forGrams(state.grams)
     LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         LightText(choice.name, variant = LightTextVariant.Heading, maxLines = 3)
         Kicker(
-            "${choice.category.uppercase()} · ${choice.per100g.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL / 100 G",
+            listOf(
+                choice.category,
+                choice.per100g.energyKcal
+                    ?.let { "${Format.integer(it)} KCAL / 100 G" } ?: "UNKNOWN KCAL / 100 G",
+            ).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
         )
         state.knownBarcode?.let { code ->
             LightText(
@@ -472,7 +905,7 @@ private fun ServingPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(-0.25) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
                 text = Format.quantity(state.quantity),
@@ -484,11 +917,47 @@ private fun ServingPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(0.25) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
         }
 
         Hairline()
+
+        if (choice.servings.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 0.75f.gridUnitsAsDp()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LightText(
+                    text = "SERVING",
+                    variant = LightTextVariant.Detail,
+                    lighten = true,
+                    modifier = Modifier.weight(1f),
+                )
+                LightText(
+                    text = "‹",
+                    variant = LightTextVariant.Heading,
+                    modifier = Modifier
+                        .lightClickable { onCycleServing(false) }
+                        .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+                )
+                LightText(
+                    text = serving.label.uppercase(),
+                    variant = LightTextVariant.Copy,
+                )
+                LightText(
+                    text = "›",
+                    variant = LightTextVariant.Heading,
+                    modifier = Modifier
+                        .lightClickable { onCycleServing(true) }
+                        .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+                )
+            }
+
+            Hairline()
+        }
 
         Row(
             modifier = Modifier
@@ -518,7 +987,15 @@ private fun ServingPanel(
         )
         if (state.unit == Units.ServingUnit.SERVING) {
             LightText(
-                text = "1 SERVING = ${Format.grams(choice.servingGrams)} G (${choice.servingLabel})",
+                text = "1 SERVING = ${Format.grams(serving.grams)} G (${serving.label})",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
+        if (choice.remoteId != null) {
+            LightText(
+                text = FoodSource.FAT_SECRET_CREDIT,
                 variant = LightTextVariant.Detail,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
