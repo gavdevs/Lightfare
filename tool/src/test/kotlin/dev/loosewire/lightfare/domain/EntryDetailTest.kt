@@ -92,5 +92,9 @@ class EntryDetailTest {
     fun theSourceNamesTheCatalogueOrTheCustomFood() {
         assertEquals(EntryDetail.BUNDLED_SOURCE, EntryDetail.source(foodId = 1234L))
         assertEquals(EntryDetail.CUSTOM_SOURCE, EntryDetail.source(foodId = null))
+        assertEquals(
+            EntryDetail.FAT_SECRET_SOURCE,
+            EntryDetail.source(foodId = null, remoteFoodId = "42"),
+        )
     }
 }

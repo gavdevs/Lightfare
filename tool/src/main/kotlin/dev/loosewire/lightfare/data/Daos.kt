@@ -116,6 +116,24 @@ interface BarcodeDao {
 }
 
 @Dao
+interface RemoteFoodDao {
+    @Upsert
+    suspend fun upsert(food: RemoteFoodEntity)
+
+    @Query("SELECT * FROM remote_foods WHERE food_id = :foodId")
+    suspend fun byId(foodId: String): RemoteFoodEntity?
+}
+
+@Dao
+interface RemoteBarcodeDao {
+    @Upsert
+    suspend fun upsert(link: RemoteBarcodeEntity)
+
+    @Query("SELECT * FROM remote_barcodes WHERE barcode = :barcode")
+    suspend fun byBarcode(barcode: String): RemoteBarcodeEntity?
+}
+
+@Dao
 interface WaterDao {
     /** Idempotent by primary key: the wheel may write the same total repeatedly. */
     @Upsert

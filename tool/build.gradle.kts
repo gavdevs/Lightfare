@@ -1,3 +1,4 @@
+import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -23,6 +24,45 @@ plugins {
     alias(libs.plugins.light.sdk)
 }
 
+/**
+ * Fat Secret credentials live outside the repository and are injected at build time. The file is
+ * `~/.config/lightfare/fatsecret.env` with `FATSECRET_CLIENT_ID` and `FATSECRET_CLIENT_SECRET`.
+ * A missing or incomplete file fails the build with this message; `-PallowNoFatSecret=true` is the
+ * explicit offline/CI opt-out that produces a bundled-only binary.
+ */
+fun fatSecretEnv(file: File): Map<String, String> =
+    if (!file.isFile) {
+        emptyMap()
+    } else {
+        file.readLines().mapNotNull { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) return@mapNotNull null
+            val split = trimmed.indexOf('=')
+            if (split <= 0) return@mapNotNull null
+            trimmed.substring(0, split).trim() to
+                trimmed.substring(split + 1).trim().trim('"').trim('\'')
+        }.toMap()
+    }
+
+fun buildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val fatSecretFile = providers.gradleProperty("fatSecretEnv").orNull
+    ?.let { File(it) }
+    ?: File(System.getProperty("user.home"), ".config/lightfare/fatsecret.env")
+val fatSecret = fatSecretEnv(fatSecretFile)
+val allowNoFatSecret = providers.gradleProperty("allowNoFatSecret").orNull.toBoolean()
+val missingFatSecret = listOf("FATSECRET_CLIENT_ID", "FATSECRET_CLIENT_SECRET")
+    .filter { fatSecret[it].isNullOrBlank() }
+if (!allowNoFatSecret && (!fatSecretFile.isFile || missingFatSecret.isNotEmpty())) {
+    throw GradleException(
+        "Fat Secret credentials are missing: ${fatSecretFile.absolutePath}" +
+            (if (missingFatSecret.isEmpty()) "" else " (missing ${missingFatSecret.joinToString()})") +
+            ". Create the file with both keys (mode 600), or build with " +
+            "-PallowNoFatSecret=true for the bundled-only binary.",
+    )
+}
+
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
 
@@ -42,6 +82,21 @@ android {
         targetSdk = rootProject.ext["targetSdk"] as Int
 
         manifestPlaceholders["sdkVersion"] = property("sdkVersion") as String
+
+        buildConfigField(
+            "String",
+            "FATSECRET_CLIENT_ID",
+            buildConfigString(fatSecret["FATSECRET_CLIENT_ID"] ?: ""),
+        )
+        buildConfigField(
+            "String",
+            "FATSECRET_CLIENT_SECRET",
+            buildConfigString(fatSecret["FATSECRET_CLIENT_SECRET"] ?: ""),
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

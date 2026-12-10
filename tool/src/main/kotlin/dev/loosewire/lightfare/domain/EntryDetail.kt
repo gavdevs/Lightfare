@@ -36,9 +36,17 @@ object EntryDetail {
     fun table(per100g: NutrientAmounts): List<NutrientStatus> =
         Nutrients.definitions.map { Nutrients.status(per100g, it.nutrient) }
 
-    const val BUNDLED_SOURCE = "USDA FOODDATA CENTRAL"
-    const val CUSTOM_SOURCE = "CUSTOM FOOD"
+    const val BUNDLED_SOURCE = FoodSource.USDA
+    const val CUSTOM_SOURCE = FoodSource.CUSTOM
+    const val FAT_SECRET_SOURCE = FoodSource.FAT_SECRET
 
-    /** An entry with no shipped food id was typed by hand; every other id is catalogue data. */
-    fun source(foodId: Long?): String = if (foodId == null) CUSTOM_SOURCE else BUNDLED_SOURCE
+    /**
+     * A remote id wins: the numbers came from Fat Secret even though the row is cached. An entry
+     * with neither id was typed by hand; every other id is bundled catalogue data.
+     */
+    fun source(foodId: Long?, remoteFoodId: String? = null): String = when {
+        remoteFoodId != null -> FAT_SECRET_SOURCE
+        foodId == null -> CUSTOM_SOURCE
+        else -> BUNDLED_SOURCE
+    }
 }

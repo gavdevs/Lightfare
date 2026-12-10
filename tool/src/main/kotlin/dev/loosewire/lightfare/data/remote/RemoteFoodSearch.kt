@@ -1,0 +1,65 @@
+package dev.loosewire.lightfare.data.remote
+
+import dev.loosewire.lightfare.data.FoodChoice
+import dev.loosewire.lightfare.data.FoodRepository
+import dev.loosewire.lightfare.data.RemoteFoodCache
+import dev.loosewire.lightfare.data.toChoice
+import dev.loosewire.lightfare.domain.RemoteFailure
+
+/** The bundled fallback plus, when it produced data, the Fat Secret rows ahead of it. */
+data class FoodSearch(
+    val results: List<FoodChoice>,
+    val failure: RemoteFailure? = null,
+)
+
+/**
+ * Composes the bundled catalogue with Fat Secret. Every failure returns the bundled rows and the
+ * failure that the add screen turns into its one-line notice, so logging is never blocked.
+ */
+class RemoteFoodSearch(
+    private val bundled: FoodRepository,
+    private val cache: RemoteFoodCache,
+    private val client: FatSecretClient,
+) {
+    val configured: Boolean get() = client.configured
+
+    suspend fun search(text: String, limit: Int = 40): FoodSearch {
+        val local = bundled.search(text, limit)
+        if (!client.configured) return FoodSearch(local)
+        return when (val remote = client.search(text)) {
+            is RemoteResult.Ok -> FoodSearch(remote.value.map { it.toChoice() } + local)
+            is RemoteResult.Failed -> FoodSearch(local, remote.failure)
+        }
+    }
+
+    /** The detail call is mandatory before logging: a search row is a preview, not the vector. */
+    suspend fun resolve(choice: FoodChoice): RemoteResult<FoodChoice> {
+        val id = choice.remoteId ?: return RemoteResult.Ok(choice)
+        cache.food(id)?.let { return RemoteResult.Ok(it.toChoice()) }
+        return when (val detail = client.detail(id)) {
+            is RemoteResult.Ok -> {
+                cache.store(detail.value)
+                RemoteResult.Ok(detail.value.toChoice())
+            }
+            is RemoteResult.Failed -> detail
+        }
+    }
+
+    suspend fun barcode(code: String): RemoteResult<FoodChoice?> {
+        cache.barcode(code)?.let { return RemoteResult.Ok(it.toChoice()) }
+        return when (val found = client.barcode(code)) {
+            is RemoteResult.Ok -> {
+                val food = found.value ?: return RemoteResult.Ok(null)
+                cache.store(food)
+                cache.linkBarcode(code, food)
+                RemoteResult.Ok(food.toChoice())
+            }
+            is RemoteResult.Failed -> found
+        }
+    }
+
+    suspend fun rememberBarcode(code: String, choice: FoodChoice) {
+        val id = choice.remoteId ?: return
+        cache.food(id)?.let { cache.linkBarcode(code, it) }
+    }
+}
