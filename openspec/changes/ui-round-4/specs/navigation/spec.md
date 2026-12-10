@@ -51,6 +51,13 @@ detail panel the slots are **delete** and **save**, and the panel SHALL NOT draw
 - **THEN** the footer carries the fasting page, quick add and diary controls
 - **AND** no delete or save control is present
 
+#### Scenario: diary
+
+- **WHEN** the diary panel is open
+- **THEN** the right slot is the fasting page, not the diary
+- **AND** the directory control is not repeated on the panel it already shows
+- **AND** the left slot is the back control and the centre slot is quick add
+
 ### Requirement: The diary's day bar is the first row
 
 The diary SHALL draw the day bar — previous day, the day, next day — as its first row. No title band, no
