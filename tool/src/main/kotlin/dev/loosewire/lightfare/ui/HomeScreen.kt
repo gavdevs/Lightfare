@@ -446,8 +446,9 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
         MacroLine(MacroShade.CARBOHYDRATE, "CARBS", totals.carbohydrateG, targets?.carbohydrateG)
         Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         MacroLine(MacroShade.FAT, "FAT", totals.fatG, targets?.fatG)
-        // Two grid units keep each boundary from reading as one block: row, energy bar, net carbs.
-        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
+        // The bar closes the macro rows with no gap of its own: the label row's one unit below
+        // and the net-carb line's two units after it are what must stay open, and the block has
+        // to end above the footer at rest.
         MacroEnergyBar(shares)
         Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         Row(

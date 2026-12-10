@@ -228,7 +228,8 @@ fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(0.35f.gridUnitsAsDp()))
+        // Exactly one grid unit: the labels are their own row under the bar, not a caption on it.
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
