@@ -184,8 +184,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
             ) {
                 LightTopBar(
                     center = LightTopBarCenter.Text("LIGHTFARE"),
-                    rightButton = LightBarButton.Text(
-                        text = "SETTINGS",
+                    rightButton = LightBarButton.LightIcon(
+                        icon = LightIcons.SETTINGS,
+                        contentDescription = "Settings",
                         onClick = {
                             navigateTo({ SettingsScreen(it, 1) }) {
                                 viewModel.refresh()

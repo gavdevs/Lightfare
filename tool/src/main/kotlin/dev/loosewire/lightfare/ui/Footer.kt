@@ -11,12 +11,18 @@ import androidx.compose.ui.graphics.painter.Painter
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightIconConfiguration
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
 
-/** Every panel the user can stand on; the footer derives its exit label from this. */
+/** Every panel the user can stand on; the footer derives its exit glyph from this. */
 enum class Panel { HOME, DIARY, MEAL, ADD, SETTINGS, FAST, COPY, ENTRY_EDIT }
 
-fun Panel.leftFooterLabel(): String = if (this == Panel.HOME) "FAST" else "HOME"
+/** Back lives in exactly one place: the footer's left slot, on every panel above home. */
+fun Panel.leftFooterIcon(): LightIconConfiguration =
+    if (this == Panel.HOME) LightIcons.ALARM else LightIcons.BACK
+
+fun Panel.leftFooterDescription(): String = if (this == Panel.HOME) "Fasting" else "Back"
 
 /**
  * Pops every panel above home. [depth] is the number of panels stacked above home, carried
@@ -26,7 +32,7 @@ fun SimpleLightScreen<*>.goHome(depth: Int) {
     repeat(depth.coerceAtLeast(0)) { goBack() }
 }
 
-/** Persistent three-slot footer: exit on the left, circled plus in the centre, diary on the right. */
+/** Persistent three-slot footer: exit glyph on the left, circled plus in the centre, diary right. */
 @Composable
 fun Footer(
     panel: Panel,
@@ -37,14 +43,22 @@ fun Footer(
     val plus = rememberCirclePlusPainter()
     LightBottomBar(
         items = listOf(
-            LightBarButton.Text(text = panel.leftFooterLabel(), onClick = onLeft),
+            LightBarButton.LightIcon(
+                icon = panel.leftFooterIcon(),
+                onClick = onLeft,
+                contentDescription = panel.leftFooterDescription(),
+            ),
             LightBarButton.Icon(
                 painter = plus,
                 onClick = onAdd,
                 contentDescription = "Add food",
                 sizeUnits = 3f,
             ),
-            LightBarButton.Text(text = "DIARY", onClick = onDiary),
+            LightBarButton.LightIcon(
+                icon = LightIcons.LIST,
+                onClick = onDiary,
+                contentDescription = "Diary",
+            ),
         ),
     )
 }
