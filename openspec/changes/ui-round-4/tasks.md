@@ -47,3 +47,11 @@
 - [x] F7 Tests: same-day replace leaves one row, out-of-range input is refused, quick-add row order holds with weight present.
 - [x] F8 Screenshots: quick add with marks, weight entry open, quick add showing today's value; device shows the day's calorie total unchanged.
 - [x] F9 Gates green; `openspec validate ui-round-4 --strict` passes.
+
+## Card K — fasting empty state and the clipped history block
+
+- [x] K1 When the last seven days hold no completed fast, the chart draws no bars and no target hairline; one lightened `Detail` line, `NO COMPLETED FASTS YET`, sits inside the chart area. No zero bar, no bare dashed baseline.
+- [x] K2 With at least one completed fast the chart is unchanged: dashed 1 dp target line, met bars content white, short bars secondary, absent days empty.
+- [x] K3 The chart container is three grid units so the `HISTORY` heading clears the footer fold at rest (measured 1067–1116, full 49 px) instead of being cut at the fold.
+- [x] K4 The page keeps its scroll with no bar; the streak/average/longest rows stay at full height and are reachable by scrolling.
+- [x] K5 Screenshots: fasting page with no completed fasts (empty-state line, whole `HISTORY`) and with one seeded fast (bar plus target line); the seeded row is removed afterwards.
