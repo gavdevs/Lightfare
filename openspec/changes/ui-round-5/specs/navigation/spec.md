@@ -89,29 +89,21 @@ tappable and opens today's diary.
 - **THEN** the diary opens on today
 - **AND** the footer still shows the five slots
 
-### Requirement: The footer's glyphs are SDK icons
+### Requirement: The footer's five glyphs share one stroke
 
-Every footer slot SHALL use a glyph from the SDK's own icon set, so the five share one stroke mass and one
-optical size: `ALARM` for fasting, `ADD` for quick add, `SEARCH` for library, `SETTINGS` for settings. The
-library slot SHALL be a magnifier, not a list glyph.
+All five footer glyphs SHALL be drawn at one stroke width — 6 px in a 60 px ink box — and every glyph's ink
+box SHALL be the same size, centred in its slot. Shapes stay the platform's: house, alarm clock, plus in a
+circle, magnifier, gear.
 
-#### Scenario: reading the bar
-
-- **WHEN** the footer is drawn
-- **THEN** the library slot is a magnifier and the fasting slot an alarm
-- **AND** no slot uses a list glyph, which reads as the diary
-
-### Requirement: The home slot matches the SDK's weight
-
-The SDK ships no home glyph, so the home slot SHALL be drawn to the SDK's weight: a house whose stroke mass
-equals the SDK drawables' (1.9 units in a 30.4-unit viewport) and whose ink height matches the other four
-within one pixel. A hairline house beside four SDK glyphs is a defect.
+The SDK's own drawables span 4 to 11 px of stroke at one size, so mixing SDK drawables with drawn marks
+cannot look uniform and SHALL NOT be used for the footer.
 
 #### Scenario: judging the five together
 
 - **WHEN** the footer is drawn
-- **THEN** all five glyphs have the same optical height, within one pixel, measured from their ink boxes
-- **AND** the home glyph's stroke mass matches the SDK glyphs'
+- **THEN** each glyph's median stroke measures the same as the others, within half a pixel
+- **AND** each glyph's ink box is the same size, within one pixel
+- **AND** the library slot is a magnifier and the fasting slot an alarm clock
 
 ### Requirement: The library's field is full width and its barcode row stands clear
 
