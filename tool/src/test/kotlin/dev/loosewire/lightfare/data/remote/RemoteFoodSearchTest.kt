@@ -14,6 +14,9 @@ import dev.loosewire.lightfare.data.RemoteBarcodeEntity
 import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.RemoteFoodDao
 import dev.loosewire.lightfare.data.RemoteFoodEntity
+import dev.loosewire.lightfare.domain.FoodSource
+import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.RemoteFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -96,6 +99,31 @@ class RemoteFoodSearchTest {
         bundled = FoodRepository(BundledFoods(listOf(bundledFood)), NoCustomFoods),
         cache = RemoteFoodCache(foods, barcodes),
         client = FatSecretClient(FatSecretConfig("id", "secret"), transport),
+        enabled = { true },
+    )
+
+    /** Proves the gate: every member throws, so a single call would fail the test. */
+    private object UnreachableClient : FoodProvider {
+        override val configured = true
+        override suspend fun search(expression: String): RemoteResult<List<RemoteFood>> =
+            error("the client must not be called with the setting off")
+
+        override suspend fun detail(foodId: String): RemoteResult<RemoteFood> =
+            error("the client must not be called with the setting off")
+
+        override suspend fun barcode(code: String): RemoteResult<RemoteFood?> =
+            error("the client must not be called with the setting off")
+    }
+
+    private fun gatedSearch(
+        client: FoodProvider = UnreachableClient,
+        foods: RemoteFoodDao = MemoryRemoteFoods(),
+        barcodes: RemoteBarcodeDao = MemoryRemoteBarcodes(),
+    ) = RemoteFoodSearch(
+        bundled = FoodRepository(BundledFoods(listOf(bundledFood)), NoCustomFoods),
+        cache = RemoteFoodCache(foods, barcodes),
+        client = client,
+        enabled = { false },
     )
 
     private fun tokenOr(body: String): (HttpRequest) -> HttpResponse = { request ->
@@ -160,5 +188,62 @@ class RemoteFoodSearchTest {
         assertNull(miss.value)
         assertTrue(foods.rows.isEmpty())
         assertTrue(barcodes.rows.isEmpty())
+    }
+
+    @Test
+    fun withTheSettingOffSearchReturnsBundledRowsAndNeverCallsTheClient() = runBlocking {
+        val found = gatedSearch().search("peanut butter")
+
+        assertEquals(listOf("Peanut butter, smooth style"), found.results.map { it.name })
+        assertEquals(RemoteFailure.DISABLED, found.failure)
+    }
+
+    @Test
+    fun withTheSettingOffABarcodeRefusesWithTheNoticeThatNamesSettings() = runBlocking {
+        val refused = gatedSearch().barcode("049000000443")
+
+        assertIs<RemoteResult.Failed>(refused)
+        assertEquals(RemoteFailure.DISABLED, refused.failure)
+        assertEquals("ONLINE SEARCH IS OFF · TURN IT ON IN SETTINGS", FoodSource.notice(refused.failure))
+    }
+
+    @Test
+    fun withTheSettingOffAnUncachedRemoteFoodIsNotRequested() = runBlocking {
+        val refused = gatedSearch().resolve(
+            FoodChoice(
+                foodId = null,
+                name = "Peanut Butter",
+                category = "Skippy",
+                servingGrams = 32.0,
+                servingLabel = "1 serving",
+                per100g = NutrientAmounts(energyKcal = 593.0),
+                remoteId = "3384",
+            ),
+        )
+
+        assertIs<RemoteResult.Failed>(refused)
+        assertEquals(RemoteFailure.DISABLED, refused.failure)
+    }
+
+    @Test
+    fun withTheSettingOffACachedRemoteFoodStillResolves() = runBlocking {
+        val foods = MemoryRemoteFoods()
+        val barcodes = MemoryRemoteBarcodes()
+        foods.rows["50268544"] = RemoteFoodEntity(
+            foodId = "50268544",
+            name = "Mayonesa",
+            brand = "Mccormick",
+            nutrientsJson = """{"energyKcal":600.0}""",
+            servingsJson = """[{"label":"1 tbsp","grams":15.0}]""",
+            fetchedAt = 0,
+        )
+        barcodes.rows["049000000443"] =
+            RemoteBarcodeEntity("049000000443", "50268544", "Mayonesa", createdAt = 0)
+
+        val found = gatedSearch(foods = foods, barcodes = barcodes).barcode("049000000443")
+
+        val resolved = assertIs<RemoteResult.Ok<FoodChoice?>>(found)
+        assertEquals("Mayonesa", resolved.value?.name)
+        assertEquals("50268544", resolved.value?.remoteId)
     }
 }

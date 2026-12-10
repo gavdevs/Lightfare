@@ -64,6 +64,7 @@ class BackupCodecTest {
             updatedAt = 12L,
             fastingEnabled = true,
             netCarbCeilingG = 45.0,
+            fatSecretEnabled = true,
         ),
     )
 
@@ -92,6 +93,7 @@ class BackupCodecTest {
         assertEquals("GRAM", settings.defaultUnit)
         assertTrue(settings.fastingEnabled)
         assertEquals(45.0, settings.netCarbCeilingG)
+        assertTrue(settings.fatSecretEnabled)
         assertEquals(document.settings, settings.toBackup())
 
         val skip = document.skips.single().toEntity()
@@ -101,9 +103,24 @@ class BackupCodecTest {
 
     @Test
     fun rejectsAnUnknownSchema() {
-        val text = BackupCodec.encode(document).replace("\"schema\":4", "\"schema\":5")
+        val text = BackupCodec.encode(document).replace("\"schema\":5", "\"schema\":6")
         val error = assertFailsWith<IllegalArgumentException> { BackupCodec.decode(text) }
-        assertEquals("Unsupported backup schema 5", error.message)
+        assertEquals("Unsupported backup schema 6", error.message)
+    }
+
+    @Test
+    fun aSchemaFourBackupImportsWithOnlineSearchOff() {
+        val legacy = """
+            {"schema":4,"exportedAt":1,"settings":{
+              "unitSystem":"METRIC","heightCm":178.0,"weightKg":75.0,"age":30,
+              "sex":"MALE","activity":"MODERATE","goalWeightKg":70.0,
+              "goalRateKgPerWeek":-0.25,"dietPreset":"KETO","waterGoalMl":2500.0,
+              "fastingPresetHours":16,"defaultUnit":"SERVING","updatedAt":1,
+              "fastingEnabled":true}}
+        """.trimIndent()
+        val settings = BackupCodec.decode(legacy).settings!!.toEntity()
+        assertFalse(settings.fatSecretEnabled)
+        assertTrue(settings.fastingEnabled)
     }
 
     @Test
@@ -141,9 +158,10 @@ class BackupCodecTest {
     }
 
     @Test
-    fun freshSettingsDefaultFastingToOff() {
+    fun freshSettingsDefaultFastingAndOnlineSearchToOff() {
         val settings = SettingsDefaults.settings
         assertFalse(settings.fastingEnabled)
+        assertFalse(settings.fatSecretEnabled)
         assertNull(settings.netCarbCeilingG)
     }
 

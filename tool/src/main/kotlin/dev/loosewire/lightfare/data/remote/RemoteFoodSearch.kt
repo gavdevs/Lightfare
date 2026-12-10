@@ -17,18 +17,23 @@ data class FoodSearch(
 )
 
 /**
- * Composes the bundled catalogue with Fat Secret. Every failure returns the bundled rows and the
- * failure that the add screen turns into its one-line notice, so logging is never blocked.
+ * Composes the bundled catalogue with Fat Secret. The owner's setting is the gate: with it off
+ * not one call reaches the client — search reads the bundled catalogue, and the notice says so.
+ * Every failure returns the bundled rows and the failure that the add screen turns into its
+ * one-line notice, so logging is never blocked. Cache hits resolve with the setting off, so a
+ * food already logged from Fat Secret stays readable.
  */
 class RemoteFoodSearch(
     private val bundled: FoodRepository,
     private val cache: RemoteFoodCache,
-    private val client: FatSecretClient,
+    private val client: FoodProvider,
+    private val enabled: suspend () -> Boolean,
 ) {
     val configured: Boolean get() = client.configured
 
     suspend fun search(text: String, limit: Int = 40): FoodSearch {
         val local = bundled.search(text, limit)
+        if (!enabled()) return FoodSearch(local, RemoteFailure.DISABLED)
         if (!client.configured) return FoodSearch(local)
         return when (val remote = client.search(text)) {
             is RemoteResult.Ok -> FoodSearch(local + remote.value.map { it.toChoice() })
@@ -40,6 +45,7 @@ class RemoteFoodSearch(
     suspend fun resolve(choice: FoodChoice): RemoteResult<FoodChoice> {
         val id = choice.remoteId ?: return RemoteResult.Ok(choice)
         cache.food(id)?.let { return RemoteResult.Ok(it.toChoice()) }
+        if (!enabled()) return RemoteResult.Failed(RemoteFailure.DISABLED)
         return when (val detail = client.detail(id)) {
             is RemoteResult.Ok -> {
                 cache.store(detail.value)
@@ -51,6 +57,7 @@ class RemoteFoodSearch(
 
     suspend fun barcode(code: String): RemoteResult<FoodChoice?> {
         cache.barcode(code)?.let { return RemoteResult.Ok(it.toChoice()) }
+        if (!enabled()) return RemoteResult.Failed(RemoteFailure.DISABLED)
         return when (val found = client.barcode(code)) {
             is RemoteResult.Ok -> {
                 val food = found.value ?: return RemoteResult.Ok(null)

@@ -56,7 +56,7 @@ private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
         RemoteFoodEntity::class,
         RemoteBarcodeEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -238,6 +238,23 @@ private val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(database: SupportSQLiteDatabase) = WeightMigrationV8.apply(database)
 }
 
+/**
+ * v9 makes online search opt-in. The column is additive with a default, so an install keeps every
+ * setting and row and reads back with search confined to the phone.
+ */
+internal object OnlineSearchMigrationV9 {
+    const val ADD_FAT_SECRET_ENABLED =
+        "ALTER TABLE settings ADD COLUMN fatsecret_enabled INTEGER NOT NULL DEFAULT 0"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(ADD_FAT_SECRET_ENABLED)
+    }
+}
+
+private val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(database: SupportSQLiteDatabase) = OnlineSearchMigrationV9.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
     arrayOf(
         MIGRATION_1_2,
@@ -247,6 +264,7 @@ val LIGHTFARE_MIGRATIONS: Array<Migration> =
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
+        MIGRATION_8_9,
     )
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */

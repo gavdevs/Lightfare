@@ -168,6 +168,9 @@ data class SettingsEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "fasting_enabled", defaultValue = "0") val fastingEnabled: Boolean = false,
     @ColumnInfo(name = "net_carb_ceiling_g") val netCarbCeilingG: Double? = null,
+    /** Off on a fresh install and after a wipe: no search leaves the phone until it is turned on. */
+    @ColumnInfo(name = "fatsecret_enabled", defaultValue = "0")
+    val fatSecretEnabled: Boolean = false,
 )
 
 /**

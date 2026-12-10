@@ -84,6 +84,8 @@ data class SettingsState(
     val confirmClear: Boolean = false,
     val importFile: String? = null,
     val importPreview: ImportPreview? = null,
+    /** The disclosure panel replaced the list: only its TURN ON stores the setting. */
+    val disclosureOpen: Boolean = false,
     val message: String? = null,
     val error: String? = null,
 )
@@ -175,6 +177,28 @@ class SettingsViewModel(
 
     fun toggleFasting() {
         update { it.copy(fastingEnabled = !it.fastingEnabled) }
+    }
+
+    /**
+     * The FAT SECRET SEARCH row: off opens the disclosure and stores nothing; on stores false
+     * immediately. Turning it on is deliberately a second press inside the panel.
+     */
+    fun pressFatSecretRow() {
+        if (_state.value.settings.fatSecretEnabled) {
+            update { it.copy(fatSecretEnabled = false) }
+        } else {
+            _state.update { it.copy(disclosureOpen = true, message = null, error = null) }
+        }
+    }
+
+    fun cancelFatSecretDisclosure() {
+        _state.update { it.copy(disclosureOpen = false) }
+    }
+
+    /** The panel's only storing control, and the only path from off to on. */
+    fun enableFatSecret() {
+        _state.update { it.copy(disclosureOpen = false) }
+        update { it.copy(fatSecretEnabled = true) }
     }
 
     /** 12 · 14 · 16 · 18 · 20, then wraps; a custom hour value moves to the next preset above it. */
@@ -423,7 +447,12 @@ class SettingsScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                PanelTopBar(title = "SETTINGS", onBack = { goBack() })
+                PanelTopBar(
+                    title = "SETTINGS",
+                    onBack = {
+                        if (state.disclosureOpen) viewModel.cancelFatSecretDisclosure() else goBack()
+                    },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -432,12 +461,18 @@ class SettingsScreen(
                     ) {
                         LightText("READING SETTINGS", variant = LightTextVariant.Detail, lighten = true)
                     }
+                } else if (state.disclosureOpen) {
+                    FatSecretDisclosure(
+                        modifier = Modifier.weight(1f),
+                        onTurnOn = viewModel::enableFatSecret,
+                    )
                 } else {
                     SettingsPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onUnitSystem = viewModel::cycleUnitSystem,
                         onDefaultUnit = viewModel::cycleDefaultUnit,
+                        onFatSecretRow = viewModel::pressFatSecretRow,
                         onSex = viewModel::cycleSex,
                         onActivity = viewModel::cycleActivity,
                         onDietPreset = viewModel::cycleDietPreset,
@@ -521,7 +556,7 @@ class SettingsScreen(
                     )
                 }
 
-                if (state.importPreview != null) {
+                if (state.importPreview != null && !state.disclosureOpen) {
                     LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
@@ -559,6 +594,7 @@ private fun SettingsPanel(
     modifier: Modifier,
     onUnitSystem: () -> Unit,
     onDefaultUnit: () -> Unit,
+    onFatSecretRow: () -> Unit,
     onSex: () -> Unit,
     onActivity: () -> Unit,
     onDietPreset: () -> Unit,
@@ -691,6 +727,18 @@ private fun SettingsPanel(
         }
 
         GroupTitle("DATA")
+        SettingRow(
+            label = "FAT SECRET SEARCH",
+            value = if (settings.fatSecretEnabled) "ON" else "OFF",
+            onClick = onFatSecretRow,
+        )
+        Note(
+            if (settings.fatSecretEnabled) {
+                "Search text and barcodes go to Fat Secret."
+            } else {
+                "Searches only the foods on this phone."
+            },
+        )
         SettingRow("EXPORT JSON", "TAP TO WRITE", onExport)
         if (state.files.isEmpty()) {
             SettingRow("IMPORT JSON", "NO EXPORT FILES YET", null)
@@ -753,6 +801,53 @@ private fun SettingsPanel(
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
     }
+}
+
+/**
+ * The disclosure the off row opens: what leaves the phone, what it is for, what never leaves, and
+ * the one control that stores the setting. Back at the top left leaves it off.
+ */
+@Composable
+private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
+    LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        LightText(text = "BEFORE YOU TURN THIS ON", variant = LightTextVariant.Copy)
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine("Searching Fat Secret sends three things off this phone:")
+        DisclosureLine("- the words you type into a search")
+        DisclosureLine("- a barcode you scan")
+        DisclosureLine("- the id of a food you open")
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "They are used only to answer that lookup, by Fat Secret, a third-party food database.",
+        )
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "Your meals, weight, fasts, water and history stay on this phone and are never sent.",
+        )
+
+        Spacer(modifier = Modifier.height(1.5f.gridUnitsAsDp()))
+        SettingRow(label = "TURN ON", value = "", onClick = onTurnOn)
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}
+
+@Composable
+private fun DisclosureLine(text: String) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Detail,
+        lighten = true,
+        modifier = Modifier.padding(bottom = 0.25f.gridUnitsAsDp()),
+    )
 }
 
 /**

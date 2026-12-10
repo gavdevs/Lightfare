@@ -125,6 +125,8 @@ data class SettingsBackup(
     /** Absent in schema 1 backups; a fast from that era imports as off with no custom ceiling. */
     val fastingEnabled: Boolean = false,
     val netCarbCeilingG: Double? = null,
+    /** Absent in schema 1-4 backups; those import with online search off. */
+    val fatSecretEnabled: Boolean = false,
 )
 
 @Serializable
@@ -151,10 +153,10 @@ data class NutrientBackup(
 
 object BackupCodec {
     /**
-     * 4 stores water as one total per day; 3 added skipped meals; 2 added the fasting switch and
-     * the custom net-carb ceiling.
+     * 5 adds the online-search switch; 4 stores water as one total per day; 3 added skipped meals;
+     * 2 added the fasting switch and the custom net-carb ceiling.
      */
-    const val SCHEMA = 4
+    const val SCHEMA = 5
     private const val LEGACY_SCHEMA = 1
 
     private val json = Json {
@@ -373,6 +375,7 @@ fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     updatedAt = updatedAt,
     fastingEnabled = fastingEnabled,
     netCarbCeilingG = netCarbCeilingG,
+    fatSecretEnabled = fatSecretEnabled,
 )
 
 fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
@@ -393,4 +396,5 @@ fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
     updatedAt = updatedAt,
     fastingEnabled = fastingEnabled,
     netCarbCeilingG = netCarbCeilingG,
+    fatSecretEnabled = fatSecretEnabled,
 )

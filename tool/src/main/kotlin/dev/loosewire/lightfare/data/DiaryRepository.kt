@@ -312,6 +312,11 @@ class DiaryRepository(
         saveSettings(settings().copy(fastingEnabled = enabled))
     }
 
+    /** The Settings row's ON: the only path that lets a search leave the phone. */
+    suspend fun setFatSecretEnabled(enabled: Boolean) {
+        saveSettings(settings().copy(fatSecretEnabled = enabled))
+    }
+
     fun today(): String = DayKey.today()
 
     private suspend fun ensureTarget(settings: SettingsEntity) {

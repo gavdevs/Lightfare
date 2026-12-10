@@ -4,6 +4,7 @@ import dev.loosewire.lightfare.domain.RemoteFailure
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -255,5 +256,83 @@ class FatSecretClientTest {
         assertEquals(120.0, result.value.servings.single().grams)
         assertTrue(transport.requests.last().url.contains("/rest/food/v3"))
         assertTrue(transport.requests.last().url.contains("food_id=42"))
+    }
+
+    private fun proxyClient(transport: HttpTransport) = FatSecretClient(
+        FatSecretConfig(proxyUrl = "https://lightfare-api.example", direct = false),
+        transport,
+    )
+
+    @Test
+    fun proxyModeCallsTheWorkersPathsAndMintsNoToken() = runBlocking {
+        val foodBody = """
+            {"food":{"food_id":"42","food_name":"Rice","servings":{"serving":{
+              "serving_description":"1 cup","metric_serving_amount":"120",
+              "metric_serving_unit":"g","calories":"400"
+            }}}}
+        """.trimIndent()
+        val transport = FakeTransport { request ->
+            when {
+                request.url.contains("/v1/food/") -> HttpResponse(200, foodBody)
+                request.url.contains("/v1/barcode/") -> HttpResponse(200, foodBody)
+                else -> HttpResponse(200, searchBody)
+            }
+        }
+        val client = proxyClient(transport)
+
+        assertIs<RemoteResult.Ok<List<RemoteFood>>>(client.search("peanut butter"))
+        assertIs<RemoteResult.Ok<RemoteFood>>(client.detail("42"))
+        assertIs<RemoteResult.Ok<RemoteFood?>>(client.barcode("049000000443"))
+
+        assertEquals(
+            listOf(
+                "https://lightfare-api.example/v1/search?q=peanut+butter",
+                "https://lightfare-api.example/v1/food/42",
+                "https://lightfare-api.example/v1/barcode/0049000000443",
+            ),
+            transport.requests.map { it.url },
+        )
+        assertTrue(transport.requests.all { it.method == "GET" })
+        assertTrue(transport.requests.all { it.headers["Authorization"] == null })
+    }
+
+    @Test
+    fun aWorkerRateLimitIsTheProviderUnavailable() = runBlocking {
+        val transport = FakeTransport {
+            HttpResponse(429, """{"error":"rate_limited","detail":"daily budget"}""")
+        }
+
+        val result = proxyClient(transport).search("apple")
+
+        assertIs<RemoteResult.Failed>(result)
+        assertEquals(RemoteFailure.NETWORK_UNAVAILABLE, result.failure)
+    }
+
+    @Test
+    fun anUnconfiguredWorkerIsTheUnauthorisedNotice() = runBlocking {
+        val transport = FakeTransport { HttpResponse(503, """{"error":"not_configured"}""") }
+
+        val result = proxyClient(transport).search("apple")
+
+        assertIs<RemoteResult.Failed>(result)
+        assertEquals(RemoteFailure.SIGN_IN_FAILED, result.failure)
+    }
+
+    @Test
+    fun aWorkerUnknownBarcodeIsNoMatch() = runBlocking {
+        val transport = FakeTransport { HttpResponse(404, """{"error":"unknown_barcode"}""") }
+
+        val result = proxyClient(transport).barcode("049000000443")
+
+        assertIs<RemoteResult.Ok<RemoteFood?>>(result)
+        assertNull(result.value)
+    }
+
+    @Test
+    fun bothModesAreConfiguredByThePathTheyActuallyUse() {
+        assertTrue(FatSecretConfig("id", "secret", direct = true).configured)
+        assertFalse(FatSecretConfig("id", "", direct = true).configured)
+        assertTrue(FatSecretConfig(proxyUrl = "https://proxy.example", direct = false).configured)
+        assertFalse(FatSecretConfig(direct = false).configured)
     }
 }

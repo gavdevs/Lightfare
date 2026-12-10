@@ -7,6 +7,10 @@ import kotlin.test.assertNull
 class FoodSourceTest {
     @Test
     fun everyFailureHasTheExactLineTheSpecNames() {
+        assertEquals(
+            "ONLINE SEARCH IS OFF · TURN IT ON IN SETTINGS",
+            FoodSource.notice(RemoteFailure.DISABLED),
+        )
         assertEquals("OFFLINE · BUNDLED FOODS", FoodSource.notice(RemoteFailure.OFFLINE))
         assertEquals("FAT SECRET SIGN-IN FAILED", FoodSource.notice(RemoteFailure.SIGN_IN_FAILED))
         assertEquals(
