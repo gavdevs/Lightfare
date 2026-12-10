@@ -1,6 +1,11 @@
 package dev.loosewire.lightfare.ui
 
+import android.view.KeyEvent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +18,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
@@ -55,13 +68,20 @@ import dev.loosewire.lightfare.domain.Nutrients
 import dev.loosewire.lightfare.domain.SparkPoint
 import dev.loosewire.lightfare.domain.Sparkline
 import dev.loosewire.lightfare.domain.Units
+import dev.loosewire.lightfare.domain.Water
+import dev.loosewire.lightfare.domain.WaterBlock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+/** The optical wheel sends two key notches per detent a thumb feels. */
+private const val NOTCHES_PER_STEP = 2
 
 data class HomeState(
     val loaded: Boolean = false,
@@ -70,6 +90,7 @@ data class HomeState(
     val targets: DailyTargets? = null,
     val waterMl: Double = 0.0,
     val waterGoalMl: Double = 2500.0,
+    val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val activeFastStart: Long? = null,
     val fastingEnabled: Boolean = false,
@@ -83,6 +104,10 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
     private var generation = 0
+    private val waterWrites = Mutex()
+
+    /** Sensor notches banked until a full detent; the Pixart sensor emits two per detent. */
+    private var wheelNotches = 0
 
     init {
         refresh()
@@ -104,18 +129,45 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
         }
     }
 
-    fun addWater() {
+    /** One wheel notch; a detent (two notches) moves the total by one container. */
+    fun wheelNotch(direction: Int) {
+        wheelNotches += direction
+        while (wheelNotches >= NOTCHES_PER_STEP) {
+            wheelNotches -= NOTCHES_PER_STEP
+            stepWater(1)
+        }
+        while (wheelNotches <= -NOTCHES_PER_STEP) {
+            wheelNotches += NOTCHES_PER_STEP
+            stepWater(-1)
+        }
+    }
+
+    fun stepWater(direction: Int) {
         val current = _state.value
+        setWaterTotal(Water.step(current.waterMl, current.waterContainerMl, direction))
+    }
+
+    /** Selecting a glyph jumps straight to that container count. */
+    fun jumpWater(glyphIndex: Int) {
+        val current = _state.value
+        setWaterTotal(Water.jump(current.waterContainerMl, glyphIndex))
+    }
+
+    /** The glyph row and the number follow the wheel immediately, then the write persists. */
+    private fun setWaterTotal(millilitres: Double) {
+        val current = _state.value
+        val value = millilitres.coerceAtLeast(0.0)
+        if (value == current.waterMl) return
+        _state.value = current.copy(waterMl = value)
         viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    repository.addWater(
-                        current.today,
-                        Units.waterGlassMillilitres(current.unitSystem),
-                    )
+            val written = runCatching {
+                waterWrites.withLock {
+                    withContext(Dispatchers.IO) {
+                        repository.setWaterTotal(current.today, value)
+                    }
                 }
             }
-            refresh()
+            if (written.isFailure) refresh()
         }
     }
 
@@ -148,6 +200,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             targets = repository.targets(),
             waterMl = repository.waterMillilitres(today),
             waterGoalMl = settings.waterGoalMl,
+            waterContainerMl = settings.waterContainerMl,
             unitSystem = settings.unitSystem(),
             activeFastStart = active?.takeIf { it.endMillis == null }?.startMillis,
             fastingEnabled = settings.fastingEnabled,
@@ -200,7 +253,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                 } else {
                     HomePanel(
                         state = state,
-                        onWater = viewModel::addWater,
+                        onWaterJump = viewModel::jumpWater,
+                        onWaterCustom = ::openWaterCustom,
                         onFast = viewModel::toggleFast,
                         modifier = Modifier.weight(1f),
                     )
@@ -222,6 +276,30 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
         }
     }
 
+    /**
+     * The wheel is this screen's water scrubber: one detent changes the total by one container.
+     * WHEEL_CLICK is the wheel held in, which opens the custom amount instead.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val wheel = WheelKeys.of(event) ?: return super.onKeyDown(keyCode, event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (wheel) {
+                WheelKey.UP -> viewModel.wheelNotch(1)
+                WheelKey.DOWN -> viewModel.wheelNotch(-1)
+                WheelKey.CLICK -> openWaterCustom()
+            }
+        }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (WheelKeys.of(event) != null) true else super.onKeyUp(keyCode, event)
+
+    private fun openWaterCustom() {
+        val today = viewModel.state.value.today
+        navigateTo({ WaterCustomScreen(it, today, 1) }) { viewModel.refresh() }
+    }
+
     @Composable
     private fun LoadingPane(modifier: Modifier = Modifier) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -233,7 +311,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 @Composable
 private fun HomePanel(
     state: HomeState,
-    onWater: () -> Unit,
+    onWaterJump: (Int) -> Unit,
+    onWaterCustom: () -> Unit,
     onFast: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -272,8 +351,10 @@ private fun HomePanel(
                 HomeSection.WATER -> WaterSection(
                     waterMl = state.waterMl,
                     goalMl = state.waterGoalMl,
+                    containerMl = state.waterContainerMl,
                     unitSystem = state.unitSystem,
-                    onWater = onWater,
+                    onJump = onWaterJump,
+                    onCustom = onWaterCustom,
                 )
 
                 HomeSection.FASTING -> FastingSection(
@@ -417,19 +498,22 @@ private fun MacroRow(label: String, amount: Double?, target: Double?) {
 private fun WaterSection(
     waterMl: Double,
     goalMl: Double,
+    containerMl: Double,
     unitSystem: Units.UnitSystem,
-    onWater: () -> Unit,
+    onJump: (Int) -> Unit,
+    onCustom: () -> Unit,
 ) {
+    val scale = Water.scale(waterMl, goalMl, containerMl)
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
             glyph = Glyph.DROP,
             label = "WATER",
             trailing = {
                 LightText(
-                    text = "+ ADD",
+                    text = "HOLD",
                     variant = LightTextVariant.Detail,
                     modifier = Modifier
-                        .lightClickable(onClick = onWater)
+                        .lightClickable(onClick = onCustom)
                         .padding(start = 0.5f.gridUnitsAsDp()),
                 )
             },
@@ -450,12 +534,108 @@ private fun WaterSection(
             )
         }
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
-        WaterBlocks(
-            waterMl = waterMl,
-            goalMl = goalMl,
-            modifier = Modifier.lightClickable(onClick = onWater),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                scale.blocks.forEachIndexed { index, block ->
+                    GlassGlyph(
+                        block = block,
+                        selected = scale.cursor == index,
+                        onClick = { onJump(index) },
+                        onLongClick = onCustom,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (scale.overflow > 0) {
+                Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+                LightText(
+                    text = "+${scale.overflow}",
+                    variant = LightTextVariant.Copy,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(0.3f.gridUnitsAsDp()))
+        LightText(
+            text = "TURN TO SET · HOLD FOR CUSTOM",
+            variant = LightTextVariant.Detail,
+            lighten = true,
         )
     }
+}
+
+/**
+ * One container. Empty is a 1 dp outline, a full glass is solid, and a partial glass keeps its
+ * fraction visibly grey instead of rounding to full or empty. The cursor marks the current glass.
+ */
+@Composable
+private fun GlassGlyph(
+    block: WaterBlock,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LightThemeTokens.colors
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .padding(vertical = 0.1f.gridUnitsAsDp()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.15f.gridUnitsAsDp()),
+        ) {
+            drawGlass(block.fill, colors.content, colors.contentSecondary)
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(if (selected) colors.content else Color.Transparent),
+        )
+    }
+}
+
+private fun DrawScope.drawGlass(fill: Float, content: Color, secondary: Color) {
+    val width = size.width
+    val height = size.height
+    val path = Path().apply {
+        moveTo(width * 0.08f, height * 0.05f)
+        lineTo(width * 0.92f, height * 0.05f)
+        lineTo(width * 0.72f, height * 0.95f)
+        quadraticTo(width * 0.5f, height * 1.0f, width * 0.28f, height * 0.95f)
+        close()
+    }
+    if (fill > 0f) {
+        clipPath(path) {
+            drawRect(
+                color = if (fill >= 1f) content else secondary,
+                topLeft = Offset(0f, height * (1f - fill.coerceIn(0f, 1f))),
+                size = Size(width, height * fill.coerceIn(0f, 1f)),
+            )
+        }
+    }
+    drawPath(
+        path = path,
+        color = if (fill >= 1f) content else secondary,
+        style = Stroke(width = 1.dp.toPx()),
+    )
 }
 
 @Composable

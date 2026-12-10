@@ -117,16 +117,17 @@ interface BarcodeDao {
 
 @Dao
 interface WaterDao {
-    @Insert
-    suspend fun insert(water: WaterEntity)
+    /** Idempotent by primary key: the wheel may write the same total repeatedly. */
+    @Upsert
+    suspend fun setTotal(water: WaterEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnoring(water: WaterEntity): Long
 
-    @Query("SELECT COALESCE(SUM(millilitres), 0) FROM water WHERE date = :date")
-    suspend fun totalForDate(date: String): Double
+    @Query("SELECT millilitres FROM water WHERE date = :date")
+    suspend fun totalForDate(date: String): Double?
 
-    @Query("SELECT * FROM water ORDER BY id")
+    @Query("SELECT * FROM water ORDER BY date")
     suspend fun all(): List<WaterEntity>
 
     @Query("DELETE FROM water")

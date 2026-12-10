@@ -211,13 +211,19 @@ object Units {
 
     data class QuantityDisplay(val amount: Double, val label: String)
 
-    fun waterGlassMillilitres(system: UnitSystem): Double = when (system) {
-        UnitSystem.METRIC -> 250.0
-        UnitSystem.IMPERIAL -> 8.0 * MILLILITRES_PER_FLUID_OUNCE
+    /** A water amount for a text field: millilitres under metric, fluid ounces under imperial. */
+    fun displayWaterAmount(ml: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> ml
+        UnitSystem.IMPERIAL -> ml / MILLILITRES_PER_FLUID_OUNCE
     }
 
-    /** Quick-add label in the unit the glass is actually measured in. */
-    fun formatWaterQuickAdd(ml: Double, system: UnitSystem): String = when (system) {
+    fun waterAmountMl(displayed: Double, system: UnitSystem): Double = when (system) {
+        UnitSystem.METRIC -> displayed
+        UnitSystem.IMPERIAL -> displayed * MILLILITRES_PER_FLUID_OUNCE
+    }
+
+    /** A water amount carries the unit it was measured in: whole ml, or one-decimal fl oz. */
+    fun formatWaterAmount(ml: Double, system: UnitSystem): String = when (system) {
         UnitSystem.METRIC -> "${ml.roundToLong()} ml"
         UnitSystem.IMPERIAL -> "${oneDecimal(ml / MILLILITRES_PER_FLUID_OUNCE)} fl oz"
     }

@@ -24,6 +24,7 @@ object SettingsDefaults {
         goalRateKgPerWeek = -0.25,
         dietPreset = "BALANCED",
         waterGoalMl = 2500.0,
+        waterContainerMl = 250.0,
         fastingPresetHours = 16,
         defaultUnit = "SERVING",
         updatedAt = 0,
@@ -151,10 +152,12 @@ class DiaryRepository(
             if (dayEntries.isEmpty()) null else DayTotals.sum(dayEntries.map { it.amounts() }).energyKcal
         }
 
-    suspend fun waterMillilitres(date: String): Double = water.totalForDate(date)
+    suspend fun waterMillilitres(date: String): Double = water.totalForDate(date) ?: 0.0
 
-    suspend fun addWater(date: String, millilitres: Double) {
-        water.insert(WaterEntity(date = date, millilitres = millilitres, createdAt = clock()))
+    /** Replaces the day's total. Idempotent, so a wheel that rewrites the same value adds nothing. */
+    suspend fun setWaterTotal(date: String, millilitres: Double) {
+        val total = if (millilitres.isFinite()) millilitres.coerceAtLeast(0.0) else 0.0
+        water.setTotal(WaterEntity(date = date, millilitres = total, updatedAt = clock()))
     }
 
     suspend fun activeFastEntity(): FastEntity? = fasts.active()

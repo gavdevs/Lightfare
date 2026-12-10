@@ -110,12 +110,12 @@ data class MealSkipEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/** One total per day: the wheel rewrites this row, so it cannot accumulate double counts. */
 @Entity(tableName = "water")
 data class WaterEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "date") val date: String,
+    @PrimaryKey @ColumnInfo(name = "date") val date: String,
     @ColumnInfo(name = "millilitres") val millilitres: Double,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 
 @Entity(tableName = "fasts")
@@ -139,6 +139,8 @@ data class SettingsEntity(
     @ColumnInfo(name = "goal_rate_kg_per_week") val goalRateKgPerWeek: Double,
     @ColumnInfo(name = "diet_preset") val dietPreset: String,
     @ColumnInfo(name = "water_goal_ml") val waterGoalMl: Double,
+    @ColumnInfo(name = "water_container_ml", defaultValue = "250.0")
+    val waterContainerMl: Double = 250.0,
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
     @ColumnInfo(name = "default_unit", defaultValue = "SERVING") val defaultUnit: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,

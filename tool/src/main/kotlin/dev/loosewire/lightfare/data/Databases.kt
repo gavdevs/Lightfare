@@ -32,7 +32,7 @@ abstract class FoodDatabase : RoomDatabase() {
         SettingsEntity::class,
         TargetEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -133,8 +133,39 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(database: SupportSQLiteDatabase) = MealSkipMigrationV5.apply(database)
 }
 
+/**
+ * v6 replaces the append-only water log with one total per day. Legacy rows are summed per date
+ * before the old table is dropped, so history survives; the container size is additive with a
+ * default and never rewrites a stored total.
+ */
+internal object WaterMigrationV6 {
+    const val ADD_CONTAINER =
+        "ALTER TABLE settings ADD COLUMN water_container_ml REAL NOT NULL DEFAULT 250.0"
+    const val CREATE_TOTAL_TABLE =
+        "CREATE TABLE IF NOT EXISTS water_daily (" +
+            "date TEXT NOT NULL, millilitres REAL NOT NULL, updated_at INTEGER NOT NULL, " +
+            "PRIMARY KEY(date))"
+    const val SUM_LEGACY =
+        "INSERT OR REPLACE INTO water_daily (date, millilitres, updated_at) " +
+            "SELECT date, SUM(millilitres), MAX(created_at) FROM water GROUP BY date"
+    const val DROP_LEGACY = "DROP TABLE water"
+    const val RENAME = "ALTER TABLE water_daily RENAME TO water"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(ADD_CONTAINER)
+        database.execSQL(CREATE_TOTAL_TABLE)
+        database.execSQL(SUM_LEGACY)
+        database.execSQL(DROP_LEGACY)
+        database.execSQL(RENAME)
+    }
+}
+
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(database: SupportSQLiteDatabase) = WaterMigrationV6.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {
