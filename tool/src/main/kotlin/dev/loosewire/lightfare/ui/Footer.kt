@@ -50,6 +50,17 @@ data class PanelHistory(val panels: List<Panel> = emptyList()) {
     }
 }
 
+/** A root-level destination: the day the panel needs and the history it stands on. */
+data class PanelDoor(val date: String, val history: PanelHistory)
+
+/** The library door: the search panel alone, on today, never a layer over another panel. */
+fun libraryDoor(today: String = DayKey.today()): PanelDoor =
+    PanelDoor(today, PanelHistory.ROOT.rooted(Panel.LIBRARY))
+
+/** The home day block's door: today's diary alone, on the day the block was tapped. */
+fun diaryDoor(today: String = DayKey.today()): PanelDoor =
+    PanelDoor(today, PanelHistory.ROOT.rooted(Panel.DIARY))
+
 /** The control a footer slot carries. */
 enum class FooterSlot { HOME, FASTING, QUICK_ADD, LIBRARY, SETTINGS, TRASH, CHECK }
 
@@ -171,8 +182,10 @@ fun <T> SimpleLightScreen<T>.openPanel(
     when (target) {
         Panel.FAST -> navigateTo({ FastScreen(it, history.rooted(Panel.FAST)) })
         Panel.ADD -> navigateTo({ AddScreen(it, today, null, history.rooted(Panel.ADD)) })
-        // The library panel is card N's; until it lands this door opens the existing add search.
-        Panel.LIBRARY -> navigateTo({ AddScreen(it, today, null, history.rooted(Panel.ADD)) })
+        Panel.LIBRARY -> {
+            val door = libraryDoor()
+            navigateTo({ AddScreen(it, door.date, null, door.history, library = true) })
+        }
         Panel.SETTINGS -> navigateTo({ SettingsScreen(it, history.rooted(Panel.SETTINGS)) })
         else -> Unit
     }

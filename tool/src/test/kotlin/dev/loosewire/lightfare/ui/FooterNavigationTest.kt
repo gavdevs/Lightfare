@@ -1,5 +1,6 @@
 package dev.loosewire.lightfare.ui
 
+import dev.loosewire.lightfare.domain.DayKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,5 +22,21 @@ class FooterNavigationTest {
 
         assertEquals(listOf(Panel.DIARY), diary.panels)
         assertEquals(listOf(Panel.DIARY, Panel.ENTRY_EDIT), detail.panels)
+    }
+
+    @Test
+    fun theHomeBlockOpensTodaysDiary() {
+        val door = diaryDoor()
+
+        assertEquals(DayKey.today(), door.date)
+        assertEquals(listOf(Panel.DIARY), door.history.panels)
+    }
+
+    @Test
+    fun theLibraryOpensAtRoot() {
+        val door = libraryDoor()
+
+        assertEquals(listOf(Panel.LIBRARY), door.history.panels)
+        assertEquals(DayKey.today(), door.date)
     }
 }
