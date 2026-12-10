@@ -66,3 +66,18 @@ Skipping a meal and copying a meal forward MUST be reachable from the expanded m
 
 - **WHEN** the user expands yesterday's dinner
 - **THEN** a copy action is available there and copies that meal forward
+
+### Requirement: No page-level copy bar
+
+The diary MUST NOT reserve a bar or button for `COPY` at page level. The meal row's action control MUST offer both adding food to that meal and copying a meal into it (for example `COPY FROM YESTERDAY`), so copying is a per-meal decision. The sticky footer remains the only global chrome on the page.
+
+#### Scenario: The row action offers both
+
+- **WHEN** the user selects the action control on the lunch row
+- **THEN** the choices include adding food and copying a previous day's lunch
+- **AND** no separate copy button exists at the bottom of the diary
+
+#### Scenario: Copy target is explicit
+
+- **WHEN** the user chooses copy on a meal
+- **THEN** the source meal and day are named before anything is written
