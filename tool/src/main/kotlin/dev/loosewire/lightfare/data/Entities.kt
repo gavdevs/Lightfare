@@ -5,6 +5,8 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+import dev.loosewire.lightfare.domain.Water
+
 /** Read-only food data copied from assets/foods.db. */
 @Entity(tableName = "foods")
 data class FoodEntity(
@@ -151,7 +153,7 @@ data class SettingsEntity(
     @ColumnInfo(name = "diet_preset") val dietPreset: String,
     @ColumnInfo(name = "water_goal_ml") val waterGoalMl: Double,
     @ColumnInfo(name = "water_container_ml", defaultValue = "250.0")
-    val waterContainerMl: Double = 250.0,
+    val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
     @ColumnInfo(name = "default_unit", defaultValue = "SERVING") val defaultUnit: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,

@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
@@ -555,6 +557,7 @@ private fun WaterSection(
                     variant = LightTextVariant.Detail,
                     modifier = Modifier
                         .lightClickable(onClick = onCustom)
+                        .semantics { contentDescription = Water.CUSTOM_HOLD_DESCRIPTION }
                         .padding(start = 0.5f.gridUnitsAsDp()),
                 )
             },
@@ -587,6 +590,7 @@ private fun WaterSection(
                     GlassGlyph(
                         block = block,
                         selected = scale.cursor == index,
+                        description = Water.glyphDescription(index, scale.containerMl, unitSystem),
                         onClick = { onJump(index) },
                         onLongClick = onCustom,
                         modifier = Modifier.weight(1f),
@@ -619,6 +623,7 @@ private fun WaterSection(
 private fun GlassGlyph(
     block: WaterBlock,
     selected: Boolean,
+    description: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -633,6 +638,7 @@ private fun GlassGlyph(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
+            .semantics { contentDescription = description }
             .padding(vertical = 0.1f.gridUnitsAsDp()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

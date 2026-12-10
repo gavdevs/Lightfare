@@ -11,6 +11,7 @@ import dev.loosewire.lightfare.domain.Presets
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.Targets
 import dev.loosewire.lightfare.domain.Units
+import dev.loosewire.lightfare.domain.Water
 
 object SettingsDefaults {
     val settings = SettingsEntity(
@@ -24,7 +25,7 @@ object SettingsDefaults {
         goalRateKgPerWeek = -0.25,
         dietPreset = "BALANCED",
         waterGoalMl = 2500.0,
-        waterContainerMl = 250.0,
+        waterContainerMl = Water.DEFAULT_CONTAINER_ML,
         fastingPresetHours = 16,
         defaultUnit = "SERVING",
         updatedAt = 0,

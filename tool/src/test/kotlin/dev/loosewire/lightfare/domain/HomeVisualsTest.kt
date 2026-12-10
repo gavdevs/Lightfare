@@ -184,7 +184,39 @@ class WaterScaleTest {
         val scale = Water.scale(250.0, 2500.0, 0.0)
         assertEquals(Water.DEFAULT_CONTAINER_ML, scale.containerMl)
         assertTrue(scale.blocks.first().isFull)
-        assertEquals(250.0, Water.step(0.0, Double.NaN, 1), 1e-9)
+        assertEquals(Water.DEFAULT_CONTAINER_ML, Water.step(0.0, Double.NaN, 1), 1e-9)
+    }
+
+    @Test
+    fun theDefaultGlassIsExactlyEightFluidOunces() {
+        assertEquals(236.5882365, Water.DEFAULT_CONTAINER_ML, 1e-9)
+
+        val fourGlasses = Water.jump(Water.DEFAULT_CONTAINER_ML, 3)
+        assertEquals(946.352946, fourGlasses, 1e-9)
+        assertEquals("946 ml", Units.formatWaterAmount(fourGlasses, Units.UnitSystem.METRIC))
+        assertEquals("32.0 fl oz", Units.formatVolume(fourGlasses, Units.UnitSystem.IMPERIAL))
+
+        val scale = Water.scale(fourGlasses, goalMl = 2500.0, containerMl = Water.DEFAULT_CONTAINER_ML)
+        assertEquals(11, scale.blocks.size)
+        assertEquals(4, scale.blocks.count { it.isFull })
+        assertEquals(3, scale.cursor)
+        assertEquals(0, scale.overflow)
+    }
+
+    @Test
+    fun everyGlassIsNamedByPositionAndTheAmountItWouldSet() {
+        assertEquals(
+            "Glass 4, set to 32 fluid ounces",
+            Water.glyphDescription(3, Water.DEFAULT_CONTAINER_ML, Units.UnitSystem.IMPERIAL),
+        )
+        assertEquals(
+            "Glass 1, set to 237 millilitres",
+            Water.glyphDescription(0, Water.DEFAULT_CONTAINER_ML, Units.UnitSystem.METRIC),
+        )
+        assertEquals(
+            "Glass 11, set to 88 fluid ounces",
+            Water.glyphDescription(10, Water.DEFAULT_CONTAINER_ML, Units.UnitSystem.IMPERIAL),
+        )
     }
 }
 
