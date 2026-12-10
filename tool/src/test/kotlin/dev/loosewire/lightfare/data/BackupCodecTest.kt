@@ -44,7 +44,7 @@ class BackupCodecTest {
             ),
         ),
         barcodes = listOf(BarcodeBackup("0123456789012", 12_345, "Banana")),
-        water = listOf(WaterBackup(1, "2026-12-09", 500.0, 11L)),
+        water = listOf(WaterBackup(date = "2026-12-09", millilitres = 500.0, updatedAt = 11L)),
         fasts = listOf(FastBackup(1, 1_000L, 2_000L, 16), FastBackup(2, 3_000L, null, 18)),
         skips = listOf(MealSkipBackup("2026-12-09", "LUNCH", 13L)),
         settings = SettingsBackup(
@@ -100,9 +100,9 @@ class BackupCodecTest {
 
     @Test
     fun rejectsAnUnknownSchema() {
-        val text = BackupCodec.encode(document).replace("\"schema\":3", "\"schema\":4")
+        val text = BackupCodec.encode(document).replace("\"schema\":4", "\"schema\":5")
         val error = assertFailsWith<IllegalArgumentException> { BackupCodec.decode(text) }
-        assertEquals("Unsupported backup schema 4", error.message)
+        assertEquals("Unsupported backup schema 5", error.message)
     }
 
     @Test
@@ -118,8 +118,25 @@ class BackupCodecTest {
         val settings = decoded.settings!!.toEntity()
         assertFalse(settings.fastingEnabled)
         assertNull(settings.netCarbCeilingG)
+        assertEquals(250.0, settings.waterContainerMl)
         assertTrue(decoded.skips.isEmpty())
         assertEquals(30.0, Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()))
+    }
+
+    @Test
+    fun aLegacyBackupSumsWaterRowsIntoOneDailyTotal() {
+        val legacy = """
+            {"schema":3,"exportedAt":1,"water":[
+              {"id":1,"date":"2026-12-09","millilitres":250.0,"createdAt":5},
+              {"id":2,"date":"2026-12-09","millilitres":250.0,"createdAt":6},
+              {"id":3,"date":"2026-12-09","millilitres":250.0,"createdAt":7},
+              {"id":4,"date":"2026-12-10","millilitres":500.0,"createdAt":8}]}
+        """.trimIndent()
+        val daily = BackupCodec.decode(legacy).water.dailyWater()
+        assertEquals(2, daily.size)
+        assertEquals(750.0, daily.first().millilitres)
+        assertEquals(7L, daily.first().updatedAt)
+        assertEquals(500.0, daily.last().millilitres)
     }
 
     @Test

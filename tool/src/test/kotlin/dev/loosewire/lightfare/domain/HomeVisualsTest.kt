@@ -42,29 +42,68 @@ class MacroSharesTest {
     }
 }
 
-class WaterBlocksTest {
+class WaterScaleTest {
     @Test
-    fun eightBlocksCoverTheGoal() {
-        assertEquals(8, Water.blocks(0.0, 2500.0).size)
-        assertTrue(Water.blocks(0.0, 2500.0).all { it.isEmpty })
-        assertTrue(Water.blocks(2500.0, 2500.0).all { it.isFull })
-        assertTrue(Water.blocks(5000.0, 2500.0).all { it.isFull })
+    fun steppingAddsOneContainerAndFillsOneGlyph() {
+        assertEquals(250.0, Water.step(0.0, 250.0, 1), 1e-9)
+
+        var total = 0.0
+        repeat(8) { total = Water.step(total, 250.0, 1) }
+        assertEquals(2000.0, total, 1e-9)
+
+        val scale = Water.scale(total, goalMl = 2500.0, containerMl = 250.0)
+        assertEquals(10, scale.blocks.size)
+        assertEquals(8, scale.blocks.count { it.isFull })
+        assertEquals(7, scale.cursor)
+        assertEquals(0, scale.overflow)
     }
 
     @Test
-    fun partialGlassKeepsItsFraction() {
-        val blocks = Water.blocks(waterMl = 1375.0, goalMl = 2500.0)
-        assertEquals(4, blocks.count { it.isFull })
-        val partial = blocks[4]
-        assertTrue(partial.isPartial)
-        assertEquals(0.4f, partial.fill, 1e-6f)
-        assertTrue(blocks.drop(5).all { it.isEmpty })
+    fun steppingBackCannotGoBelowEmpty() {
+        assertEquals(0.0, Water.step(100.0, 250.0, -1), 1e-9)
+        assertEquals(0.0, Water.step(0.0, 250.0, -1), 1e-9)
     }
 
     @Test
-    fun unusableGoalDrawsEmptyBlocks() {
-        assertTrue(Water.blocks(1000.0, 0.0).all { it.isEmpty })
-        assertTrue(Water.blocks(1000.0, Double.NaN).all { it.isEmpty })
+    fun selectingAGlassJumpsToThatAmount() {
+        assertEquals(1250.0, Water.jump(250.0, 4), 1e-9)
+
+        val scale = Water.scale(1250.0, goalMl = 2500.0, containerMl = 250.0)
+        assertEquals(5, scale.blocks.count { it.isFull })
+        assertEquals(4, scale.cursor)
+    }
+
+    @Test
+    fun aHalfGlassStaysPartial() {
+        val scale = Water.scale(125.0, goalMl = 2500.0, containerMl = 250.0)
+        assertTrue(scale.blocks[0].isPartial)
+        assertEquals(0.5f, scale.blocks[0].fill, 1e-6f)
+        assertEquals(0, scale.cursor)
+        assertTrue(scale.blocks.drop(1).all { it.isEmpty })
+    }
+
+    @Test
+    fun theRowStopsAtTwelveAndCountsTheOverflow() {
+        val scale = Water.scale(3250.0, goalMl = 3000.0, containerMl = 250.0)
+        assertEquals(12, scale.blocks.size)
+        assertTrue(scale.blocks.all { it.isFull })
+        assertEquals(1, scale.overflow)
+        assertEquals(0, Water.scale(3000.0, 3000.0, 250.0).overflow)
+    }
+
+    @Test
+    fun theGlyphCountFollowsGoalAndContainer() {
+        assertEquals(10, Water.scale(0.0, 2500.0, 250.0).blocks.size)
+        assertEquals(6, Water.scale(0.0, 2500.0, Water.BOTTLE_ML).blocks.size)
+        assertEquals(0, Water.scale(0.0, 0.0, 250.0).blocks.size)
+    }
+
+    @Test
+    fun anUnusableContainerFallsBackToTheGlass() {
+        val scale = Water.scale(250.0, 2500.0, 0.0)
+        assertEquals(Water.DEFAULT_CONTAINER_ML, scale.containerMl)
+        assertTrue(scale.blocks.first().isFull)
+        assertEquals(250.0, Water.step(0.0, Double.NaN, 1), 1e-9)
     }
 }
 

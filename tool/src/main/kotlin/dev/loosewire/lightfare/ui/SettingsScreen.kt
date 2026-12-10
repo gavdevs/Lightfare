@@ -58,6 +58,7 @@ import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.Units
+import dev.loosewire.lightfare.domain.Water
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
 
 private data class LoadedSettings(
     val settings: SettingsEntity,
@@ -237,6 +239,23 @@ class SettingsViewModel(
     fun setWaterGoalMl(ml: Double) {
         if (ml !in 0.0..10_000.0) return reportError("WATER GOAL MUST BE 0-10 L")
         update { it.copy(waterGoalMl = ml) }
+    }
+
+    /** GLASS, BOTTLE, GLASS…; a custom size returns to the glass rather than inventing a value. */
+    fun cycleWaterContainer() {
+        update {
+            val next = when {
+                abs(it.waterContainerMl - Water.DEFAULT_CONTAINER_ML) <= 0.5 -> Water.BOTTLE_ML
+                abs(it.waterContainerMl - Water.BOTTLE_ML) <= 0.5 -> Water.DEFAULT_CONTAINER_ML
+                else -> Water.DEFAULT_CONTAINER_ML
+            }
+            it.copy(waterContainerMl = next)
+        }
+    }
+
+    fun setWaterContainerMl(ml: Double) {
+        if (ml !in 1.0..2000.0) return reportError("CONTAINER MUST BE 1-2000 ML")
+        update { it.copy(waterContainerMl = ml) }
     }
 
     fun reportError(message: String) {
@@ -489,6 +508,13 @@ class SettingsScreen(
                                 viewModel.setWaterGoalMl(Units.waterMl(value, state.settings.unitSystem()))
                             }
                         },
+                        onWaterContainer = viewModel::cycleWaterContainer,
+                        onWaterContainerEdit = {
+                            editNumber(
+                                "Water container (ml)",
+                                state.settings.waterContainerMl,
+                            ) { value -> viewModel.setWaterContainerMl(value) }
+                        },
                         onExport = viewModel::export,
                         onImport = viewModel::previewImport,
                     )
@@ -567,6 +593,8 @@ private fun SettingsPanel(
     onAge: () -> Unit,
     onGoalRateEdit: () -> Unit,
     onWaterGoal: () -> Unit,
+    onWaterContainer: () -> Unit,
+    onWaterContainerEdit: () -> Unit,
     onExport: () -> Unit,
     onImport: (String) -> Unit,
 ) {
@@ -648,6 +676,12 @@ private fun SettingsPanel(
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Kicker("WATER & FASTING")
         SettingRow("WATER GOAL", Units.formatVolume(settings.waterGoalMl, system), onWaterGoal)
+        SettingRow(
+            "WATER CONTAINER",
+            Water.containerLabel(settings.waterContainerMl),
+            onWaterContainer,
+        )
+        SettingRow("CONTAINER SIZE", "TAP TO ENTER ML", onWaterContainerEdit)
         SettingRow("FASTING", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
         if (settings.fastingEnabled) {
             SettingRow(

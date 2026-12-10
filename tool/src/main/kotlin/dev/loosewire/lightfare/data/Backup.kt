@@ -1,6 +1,7 @@
 package dev.loosewire.lightfare.data
 
 import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.Water
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -60,13 +61,32 @@ data class BarcodeBackup(
     val foodName: String,
 )
 
+/**
+ * One water total per day. Schema 3 and earlier wrote a row per press under `createdAt`; those
+ * decode with a zero [updatedAt] and are summed by [dailyWater] before import.
+ */
 @Serializable
 data class WaterBackup(
-    val id: Long,
     val date: String,
     val millilitres: Double,
-    val createdAt: Long,
-)
+    val updatedAt: Long = 0,
+    /** Legacy per-press write time, kept only so an old backup still says when it was written. */
+    val createdAt: Long = 0,
+) {
+    val writtenAt: Long get() = maxOf(updatedAt, createdAt)
+}
+
+/** Sums the legacy per-press rows of a day into the single total storage now keeps. */
+fun List<WaterBackup>.dailyWater(): List<WaterBackup> =
+    groupBy { it.date }
+        .map { (date, rows) ->
+            WaterBackup(
+                date = date,
+                millilitres = rows.sumOf { it.millilitres },
+                updatedAt = rows.maxOf { it.writtenAt },
+            )
+        }
+        .sortedBy { it.date }
 
 @Serializable
 data class FastBackup(
@@ -95,6 +115,8 @@ data class SettingsBackup(
     val goalRateKgPerWeek: Double,
     val dietPreset: String,
     val waterGoalMl: Double,
+    /** Absent in schema 1-3 backups; those import the glass-sized default. */
+    val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     val fastingPresetHours: Int,
     val defaultUnit: String,
     val updatedAt: Long,
@@ -126,8 +148,11 @@ data class NutrientBackup(
 )
 
 object BackupCodec {
-    /** 3 adds skipped meals; 2 added the fasting switch and the custom net-carb ceiling. */
-    const val SCHEMA = 3
+    /**
+     * 4 stores water as one total per day; 3 added skipped meals; 2 added the fasting switch and
+     * the custom net-carb ceiling.
+     */
+    const val SCHEMA = 4
     private const val LEGACY_SCHEMA = 1
 
     private val json = Json {
@@ -302,6 +327,12 @@ fun CustomFoodBackup.toEntity(): CustomFoodEntity {
     )
 }
 
+fun WaterBackup.toEntity(): WaterEntity = WaterEntity(
+    date = date,
+    millilitres = millilitres,
+    updatedAt = writtenAt,
+)
+
 fun FastBackup.toEntity(): FastEntity = FastEntity(
     id = id,
     startMillis = startMillis,
@@ -332,6 +363,7 @@ fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     goalRateKgPerWeek = goalRateKgPerWeek,
     dietPreset = dietPreset,
     waterGoalMl = waterGoalMl,
+    waterContainerMl = waterContainerMl,
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,
@@ -351,6 +383,7 @@ fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
     goalRateKgPerWeek = goalRateKgPerWeek,
     dietPreset = dietPreset,
     waterGoalMl = waterGoalMl,
+    waterContainerMl = waterContainerMl,
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,

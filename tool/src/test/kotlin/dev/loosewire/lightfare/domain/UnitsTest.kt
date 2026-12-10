@@ -55,10 +55,17 @@ class UnitsTest {
         assertEquals("165.3 lb", Units.formatWeight(75.0, Units.UnitSystem.IMPERIAL))
         assertEquals("2.5 L", Units.formatVolume(2500.0, Units.UnitSystem.METRIC))
         assertEquals("84.5 fl oz", Units.formatVolume(2500.0, Units.UnitSystem.IMPERIAL))
-        assertEquals(250.0, Units.waterGlassMillilitres(Units.UnitSystem.METRIC), 0.0)
-        assertEquals(236.5882365, Units.waterGlassMillilitres(Units.UnitSystem.IMPERIAL), 1e-9)
-        assertEquals("250 ml", Units.formatWaterQuickAdd(250.0, Units.UnitSystem.METRIC))
-        assertEquals("8.0 fl oz", Units.formatWaterQuickAdd(236.5882365, Units.UnitSystem.IMPERIAL))
+        assertEquals(250.0, Units.displayWaterAmount(250.0, Units.UnitSystem.METRIC), 0.0)
+        assertEquals(
+            250.0,
+            Units.waterAmountMl(
+                Units.displayWaterAmount(250.0, Units.UnitSystem.IMPERIAL),
+                Units.UnitSystem.IMPERIAL,
+            ),
+            1e-9,
+        )
+        assertEquals("250 ml", Units.formatWaterAmount(250.0, Units.UnitSystem.METRIC))
+        assertEquals("8.0 fl oz", Units.formatWaterAmount(236.5882365, Units.UnitSystem.IMPERIAL))
     }
 
     @Test

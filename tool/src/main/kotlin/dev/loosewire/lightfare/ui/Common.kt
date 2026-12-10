@@ -25,7 +25,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.domain.Macros
-import dev.loosewire.lightfare.domain.Water
 import kotlinx.coroutines.delay
 import java.time.Clock
 import java.time.LocalTime
@@ -177,40 +176,6 @@ fun MacroEnergyBar(
                             .weight(share.toFloat())
                             .fillMaxHeight()
                             .background(color),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun WaterBlocks(
-    waterMl: Double,
-    goalMl: Double,
-    modifier: Modifier = Modifier,
-) {
-    val blocks = Water.blocks(waterMl, goalMl)
-    val content = LightThemeTokens.colors.content
-    val secondary = LightThemeTokens.colors.contentSecondary
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        blocks.forEach { block ->
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(1f.gridUnitsAsDp())
-                    .background(secondary.copy(alpha = 0.35f)),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                if (!block.isEmpty) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(block.fill)
-                            .background(if (block.isPartial) secondary else content),
                     )
                 }
             }
