@@ -115,7 +115,7 @@ function rateLimited(ip, perMinute) {
 
 /**
  * Serves from cache, or calls the provider and caches the result — but never caches a provider error.
- * Fat Secret reports failures as HTTP 200 with an `error` object, so the body has to be inspected:
+ * Fat Secret reports failures as HTTP 200 with an error object, so the body has to be inspected:
  * an error must reach the caller as a failure, and must not sit in the cache for days.
  */
 async function cached(env, key, ttl, produce) {
