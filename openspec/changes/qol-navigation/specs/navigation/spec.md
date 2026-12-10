@@ -25,6 +25,30 @@ The back affordance MUST occupy the same slot, at the same size, on every panel:
 - **THEN** the back control is at the identical position and size each time
 
 
+### Requirement: Footer and header are icon-only
+
+The footer and the header MUST use glyphs, not words: settings, fasting and diary each render as one icon with no text label, and the centre action stays a circled plus. Icons MUST come from `LightIcons` where a glyph exists (`BACK`, `FAST`, `LIST`, `SETTINGS`) and from the tool's local one-unit-stroke glyphs otherwise. Footer height MUST NOT exceed four grid units including the centre circle, and the header MUST NOT exceed three.
+
+#### Scenario: No text in the footer
+
+- **WHEN** the footer is rendered on any panel
+- **THEN** it contains icons only, with no word labels
+- **AND** its height is at most four grid units
+
+#### Scenario: Settings is a glyph
+
+- **WHEN** the header is rendered
+- **THEN** settings appears as the gear icon, not the word `SETTINGS`
+
+### Requirement: Icons keep a spoken name
+
+Every icon-only control MUST carry a content description equal to its action (`Back`, `Home`, `Add food`, `Diary`, `Fasting`, `Settings`) so that tests and accessibility can identify it without pixels.
+
+#### Scenario: Described controls
+
+- **WHEN** the footer and header are rendered
+- **THEN** each icon exposes a content description naming its action
+
 ### Requirement: Centre quick-add action
 
 The footer MUST show a circled plus action in the centre on every panel. Selecting it MUST open the add-food flow with a meal picker offering breakfast, lunch, dinner and snacks, preselecting the meal implied by the current time (04–10 breakfast, 10–15 lunch, 15–21 dinner, otherwise snacks). The saved entry MUST land in the chosen meal and the flow MUST return to the panel it was opened from.
