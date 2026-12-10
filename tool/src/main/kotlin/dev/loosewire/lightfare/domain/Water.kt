@@ -35,7 +35,11 @@ data class WaterScale(
  * so changing either re-shapes the row but never the stored millilitres.
  */
 object Water {
-    const val DEFAULT_CONTAINER_ML = 250.0
+    /** A typical drinking glass is eight fluid ounces, never a rounded 250 ml. */
+    const val DEFAULT_CONTAINER_ML = 8.0 * Units.MILLILITRES_PER_FLUID_OUNCE
+
+    /** What the HOLD control on the water header announces to accessibility services. */
+    const val CUSTOM_HOLD_DESCRIPTION = "Hold for custom water amount"
 
     /** The row beyond twelve glyphs is unreadable at arm's length; the excess becomes a count. */
     const val MAX_GLYPHS = 12
@@ -79,6 +83,13 @@ object Water {
     /** Selecting the glyph at [index] (zero-based) sets the total to that many containers. */
     fun jump(containerMl: Double, index: Int): Double =
         usableContainer(containerMl) * (index.coerceAtLeast(0) + 1)
+
+    /** What selecting [index] (zero-based) would set, e.g. "Glass 4, set to 32 fluid ounces". */
+    fun glyphDescription(index: Int, containerMl: Double, system: Units.UnitSystem): String {
+        val position = index.coerceAtLeast(0) + 1
+        val amount = usableContainer(containerMl) * position
+        return "Glass $position, set to ${Units.spokenWaterAmount(amount, system)}"
+    }
 
     /** The settings label for the stored container size. */
     fun containerLabel(containerMl: Double): String = when {

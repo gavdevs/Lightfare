@@ -228,6 +228,20 @@ object Units {
         UnitSystem.IMPERIAL -> "${oneDecimal(ml / MILLILITRES_PER_FLUID_OUNCE)} fl oz"
     }
 
+    /**
+     * A water amount read aloud: whole millilitres, or fluid ounces that drop a trailing zero
+     * when the amount is exact, so a glyph announces "32 fluid ounces" rather than "32.0".
+     */
+    fun spokenWaterAmount(ml: Double, system: UnitSystem): String = when (system) {
+        UnitSystem.METRIC -> "${ml.roundToLong()} millilitres"
+        UnitSystem.IMPERIAL -> "${spokenOunces(ml / MILLILITRES_PER_FLUID_OUNCE)} fluid ounces"
+    }
+
+    private fun spokenOunces(ounces: Double): String {
+        val scaled = (ounces * 10.0).roundToLong()
+        return if (scaled % 10L == 0L) (scaled / 10L).toString() else oneDecimal(ounces)
+    }
+
     private fun oneDecimal(value: Double): String {
         val scaled = (value * 10.0).roundToLong()
         val whole = scaled / 10

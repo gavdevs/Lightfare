@@ -1,6 +1,7 @@
 package dev.loosewire.lightfare.data
 
 import dev.loosewire.lightfare.domain.Presets
+import dev.loosewire.lightfare.domain.Water
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -118,7 +119,7 @@ class BackupCodecTest {
         val settings = decoded.settings!!.toEntity()
         assertFalse(settings.fastingEnabled)
         assertNull(settings.netCarbCeilingG)
-        assertEquals(250.0, settings.waterContainerMl)
+        assertEquals(Water.DEFAULT_CONTAINER_ML, settings.waterContainerMl)
         assertTrue(decoded.skips.isEmpty())
         assertEquals(30.0, Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()))
     }
