@@ -96,3 +96,33 @@ of the repeats.
 3. Add the proxy's IP to the Fat Secret console under IP Restrictions — a login only he can make.
 4. Say yes to the legal question: submit as a free, open-source tool and see whether Light accepts Fat
    Secret-derived data.
+
+## The cheapest ways to do it
+
+The expensive part of the design above is not Fat Secret — it is the *fixed IP*. There are four ways to
+avoid paying for one, cheapest first.
+
+| option | monthly | what it costs you |
+|---|---|---|
+| **No proxy: Open Food Facts straight from the phone** (marketplace build) | $0 | No key, no IP rules, ODbL data with attribution; crowd-sourced quality, and their limits are 10 searches/min and 15 product reads/min **per user** when the calls come from the device itself. Requires an honest `User-Agent` with a contact address. |
+| **Cloudflare Worker, free plan** + Fat Secret with `0.0.0.0/0` and `::/0` allow-listed | $0 | Fat Secret's own support recommends exactly those two ranges when the caller has no fixed IP. 100,000 requests/day free on Workers; KV cache free at this volume. The key sits server-side but the IP restriction no longer limits blast radius if it leaks. |
+| **Oracle Cloud Always Free VM** (Ampere, static public IPv4) + Fat Secret with that one IP | $0 | A real fixed IP, so the key keeps its restriction. Costs ops: provisioning, TLS, patching; Oracle reclaims idle instances. |
+| **Hetzner CX22-class VPS** + one allow-listed IP | €4–5 | The boring, reliable version of the row above. |
+
+Separately from hosting, the data plan is the only unavoidable cost: Fat Secret Basic is free (5,000
+calls/day, US data set, attribution, no barcode); **Premier Free** adds barcode and applies to startups under
+$1M, non-profits and students; Premier paid otherwise. Barcode without Premier is not available.
+
+### Recommendation
+
+Split by build, which is the split the app already has:
+
+- **Marketplace build → Open Food Facts, called from the phone.** No proxy to run, no key to leak, no IP
+  question, nothing for Light's reviewers to distrust, and no Fat Secret terms to argue about. Barcode is its
+  strongest feature (EAN/UPC primary key), and the bundled USDA catalogue still covers the gap when a product
+  is unknown or the phone is offline.
+- **Personal/agent build → Fat Secret, through a Cloudflare Worker on the free plan** with the two ranges
+  allow-listed, or on the Oracle free VM if you would rather keep a tight IP restriction.
+
+That gives the owner the accuracy he wants where it is his own key, and gives the public tool a source it can
+legally and practically depend on for nothing.
