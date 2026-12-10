@@ -52,7 +52,9 @@ fun Footer(
                 painter = plus,
                 onClick = onAdd,
                 contentDescription = "Add food",
-                sizeUnits = 3f,
+                // Same 2-unit box as the outlined glyphs beside it; the ring keeps the centre
+                // action legible without a filled disc pulling the whole bar.
+                sizeUnits = 2f,
             ),
             LightBarButton.LightIcon(
                 icon = LightIcons.LIST,
@@ -69,28 +71,33 @@ private fun rememberCirclePlusPainter(): Painter {
     return remember(colors) { CirclePlusPainter(colors.content, colors.background) }
 }
 
-/** Filled circle with a plus cut out in the panel background. */
+/** Ring with a plus inside — outlined like its neighbours instead of a filled disc. */
 private class CirclePlusPainter(
-    private val fill: Color,
-    private val cut: Color,
+    private val ink: Color,
+    private val field: Color,
 ) : Painter() {
     override val intrinsicSize: Size get() = Size.Unspecified
 
     override fun DrawScope.onDraw() {
         val diameter = size.minDimension
-        val radius = diameter / 2f
-        drawCircle(color = fill, radius = radius, center = center)
-        val arm = diameter / 6f
         val stroke = diameter / 14f
+        val radius = (diameter - stroke) / 2f
+        drawCircle(
+            color = ink,
+            radius = radius,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+        val arm = diameter / 5f
         drawLine(
-            color = cut,
+            color = ink,
             start = Offset(center.x - arm, center.y),
             end = Offset(center.x + arm, center.y),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
         drawLine(
-            color = cut,
+            color = ink,
             start = Offset(center.x, center.y - arm),
             end = Offset(center.x, center.y + arm),
             strokeWidth = stroke,
