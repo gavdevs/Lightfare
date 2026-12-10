@@ -517,28 +517,17 @@ class SettingsScreen(
                         },
                         onExport = viewModel::export,
                         onImport = viewModel::previewImport,
+                        onClearRequest = viewModel::requestClear,
+                        onClearCancel = viewModel::cancelClear,
+                        onClearConfirm = viewModel::clearAll,
                     )
                 }
 
-                val preview = state.importPreview
-                when {
-                    preview != null -> LightBottomBar(
+                if (state.importPreview != null) {
+                    LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
                             LightBarButton.Text(text = "IMPORT", onClick = viewModel::confirmImport),
-                        ),
-                    )
-
-                    state.confirmClear -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelClear),
-                            LightBarButton.Text(text = "CONFIRM CLEAR", onClick = viewModel::clearAll),
-                        ),
-                    )
-
-                    else -> LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CLEAR DATA", onClick = viewModel::requestClear),
                         ),
                     )
                 }
@@ -601,6 +590,9 @@ private fun SettingsPanel(
     onWaterContainerEdit: () -> Unit,
     onExport: () -> Unit,
     onImport: (String) -> Unit,
+    onClearRequest: () -> Unit,
+    onClearCancel: () -> Unit,
+    onClearConfirm: () -> Unit,
 ) {
     val settings = state.settings
     val system = settings.unitSystem()
@@ -732,16 +724,6 @@ private fun SettingsPanel(
             )
         }
 
-        if (state.confirmClear) {
-            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-            Hairline()
-            LightText(
-                text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
-                variant = LightTextVariant.Copy,
-                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-            )
-        }
-
         state.message?.let {
             LightText(
                 text = it,
@@ -756,6 +738,20 @@ private fun SettingsPanel(
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
+        }
+
+        if (state.confirmClear) {
+            Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
+            Hairline()
+            LightText(
+                text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+            )
+            SettingRow("CANCEL CLEAR", "KEEPS EVERYTHING", onClearCancel)
+            SettingRow("CONFIRM CLEAR", "ERASE LOCAL DATA", onClearConfirm)
+        } else {
+            SettingRow("CLEAR DATA", "TAP TO CONFIRM", onClearRequest)
         }
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
