@@ -215,7 +215,7 @@ class DiaryScreen(
                                 entries = state.entries.filter { it.meal == meal },
                                 unitSystem = state.unitSystem,
                                 open = meal in state.openMeals,
-                                editable = state.date == state.today,
+                                editable = DiaryAccordion.addAllowed(state.date, state.today),
                                 skipped = meal in state.skipped,
                                 onToggle = { viewModel.rowHit(MealRowHit.Toggle(meal)) },
                                 onAdd = {
@@ -253,10 +253,14 @@ class DiaryScreen(
                 Footer(
                     panel = Panel.DIARY,
                     onLeft = { goHome(depth) },
-                    onAdd = {
-                        navigateTo({ AddScreen(it, state.date, null, depth + 1) }) {
-                            viewModel.refresh()
+                    onAdd = if (DiaryAccordion.addAllowed(state.date, state.today)) {
+                        {
+                            navigateTo({ AddScreen(it, state.date, null, depth + 1) }) {
+                                viewModel.refresh()
+                            }
                         }
+                    } else {
+                        null
                     },
                     onDiary = {},
                 )
@@ -357,18 +361,20 @@ private fun MealSection(
                     lighten = true,
                 )
             }
-            LightText(
-                text = "+",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable(onClick = onAdd)
-                    .padding(
-                        start = 1f.gridUnitsAsDp(),
-                        end = 0.5f.gridUnitsAsDp(),
-                        top = 0.25f.gridUnitsAsDp(),
-                        bottom = 0.25f.gridUnitsAsDp(),
-                    ),
-            )
+            if (editable) {
+                LightText(
+                    text = "+",
+                    variant = LightTextVariant.Heading,
+                    modifier = Modifier
+                        .lightClickable(onClick = onAdd)
+                        .padding(
+                            start = 1f.gridUnitsAsDp(),
+                            end = 0.5f.gridUnitsAsDp(),
+                            top = 0.25f.gridUnitsAsDp(),
+                            bottom = 0.25f.gridUnitsAsDp(),
+                        ),
+                )
+            }
         }
 
         if (open) {
