@@ -152,6 +152,7 @@ data class SettingsEntity(
     @ColumnInfo(name = "goal_rate_kg_per_week") val goalRateKgPerWeek: Double,
     @ColumnInfo(name = "diet_preset") val dietPreset: String,
     @ColumnInfo(name = "water_goal_ml") val waterGoalMl: Double,
+    // The SQL default is the v6 schema's and stays frozen; every insert binds the Kotlin default.
     @ColumnInfo(name = "water_container_ml", defaultValue = "250.0")
     val waterContainerMl: Double = Water.DEFAULT_CONTAINER_ML,
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
