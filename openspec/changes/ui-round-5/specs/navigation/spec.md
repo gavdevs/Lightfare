@@ -81,8 +81,8 @@ way it already does.
 
 ### Requirement: The diary opens from home
 
-The diary SHALL have no footer slot. It SHALL open from home: the day-and-energy block on home is
-tappable and opens today's diary.
+The diary SHALL also open from home: the day-and-energy block on home is tappable and opens today's
+diary, beside the diary's own footer slot.
 
 #### Scenario: opening the diary from home
 

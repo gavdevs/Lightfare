@@ -3,6 +3,7 @@ package dev.loosewire.lightfare.ui
 import com.thelightphone.sdk.ui.LightIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -13,9 +14,9 @@ import kotlin.test.assertNull
 class FooterSlotsTest {
     private val doors = listOf(
         FooterSlot.HOME,
-        FooterSlot.FASTING,
+        FooterSlot.DIARY,
         FooterSlot.QUICK_ADD,
-        FooterSlot.LIBRARY,
+        FooterSlot.FASTING,
         FooterSlot.SETTINGS,
     )
 
@@ -37,9 +38,9 @@ class FooterSlotsTest {
     @Test
     fun everyDoorOpensItsOwnPanel() {
         assertEquals(Panel.HOME, footerTarget(FooterSlot.HOME))
-        assertEquals(Panel.FAST, footerTarget(FooterSlot.FASTING))
+        assertEquals(Panel.DIARY, footerTarget(FooterSlot.DIARY))
         assertEquals(Panel.ADD, footerTarget(FooterSlot.QUICK_ADD))
-        assertEquals(Panel.LIBRARY, footerTarget(FooterSlot.LIBRARY))
+        assertEquals(Panel.FAST, footerTarget(FooterSlot.FASTING))
         assertEquals(Panel.SETTINGS, footerTarget(FooterSlot.SETTINGS))
     }
 
@@ -53,7 +54,10 @@ class FooterSlotsTest {
     fun everyPanelCarriesFiveGlyphs() {
         Panel.entries.forEach { panel ->
             val slots = footerSlots(panel).filterNotNull()
-            slots.forEach { slot -> assertNotNull(footerGlyph(slot), "no glyph for $slot on $panel") }
+            slots.forEach { slot ->
+                // Every navigation slot and the trash have an SDK drawable; the check is drawn.
+                if (slot != FooterSlot.CHECK) assertNotNull(footerIcon(slot), "no icon for $slot on $panel")
+            }
             assertEquals(
                 if (panel == Panel.ENTRY_EDIT) 2 else 5,
                 slots.size,
@@ -63,15 +67,25 @@ class FooterSlotsTest {
     }
 
     @Test
-    fun theLibrarySlotIsTheMagnifierNotTheList() {
-        assertEquals(FooterGlyph.Sdk(LightIcons.SEARCH), footerGlyph(FooterSlot.LIBRARY))
+    fun theDiarySlotIsTheListNotTheSearch() {
+        assertEquals(LightIcons.LIST, footerIcon(FooterSlot.DIARY))
+        assertNotEquals(LightIcons.SEARCH, footerIcon(FooterSlot.DIARY))
     }
 
     @Test
-    fun theOtherFourDoorsKeepTheirSdkGlyphs() {
-        assertEquals(FooterGlyph.Sdk(LightIcons.ALARM), footerGlyph(FooterSlot.FASTING))
-        assertEquals(FooterGlyph.Sdk(LightIcons.ADD), footerGlyph(FooterSlot.QUICK_ADD))
-        assertEquals(FooterGlyph.Sdk(LightIcons.SETTINGS), footerGlyph(FooterSlot.SETTINGS))
-        assertEquals(FooterGlyph.Local(Glyph.HOUSE), footerGlyph(FooterSlot.HOME))
+    fun everyNavigationDoorUsesAnSdkGlyph() {
+        doors.forEach { slot ->
+            assertNotNull(footerIcon(slot), "no SDK glyph for $slot")
+        }
+        assertEquals(LightIcons.LIGHT_LOGO, footerIcon(FooterSlot.HOME))
+        assertEquals(LightIcons.ADD, footerIcon(FooterSlot.QUICK_ADD))
+        assertEquals(LightIcons.ALARM, footerIcon(FooterSlot.FASTING))
+        assertEquals(LightIcons.SETTINGS, footerIcon(FooterSlot.SETTINGS))
+    }
+
+    @Test
+    fun theItemViewKeepsItsTrashAndCheck() {
+        assertEquals(LightIcons.TRASH, footerIcon(FooterSlot.TRASH))
+        assertNull(footerIcon(FooterSlot.CHECK))
     }
 }
