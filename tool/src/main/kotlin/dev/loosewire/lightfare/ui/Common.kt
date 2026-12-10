@@ -21,9 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.thelightphone.sdk.ui.LightIcon
-import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -64,12 +63,14 @@ fun Hairline(modifier: Modifier = Modifier) {
     )
 }
 
+/** Section label: caps, one line, in the secondary ink. */
 @Composable
-fun Kicker(text: String, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Kicker(text: String, modifier: Modifier = Modifier) {
     LightText(
         text = text,
-        variant = if (compact) LightTextVariant.Superfine else LightTextVariant.Detail,
+        variant = LightTextVariant.Detail,
         lighten = true,
+        maxLines = 1,
         modifier = modifier,
     )
 }
@@ -79,49 +80,31 @@ fun ActionWord(text: String, variant: LightTextVariant = LightTextVariant.Button
     LightText(text = text, variant = variant)
 }
 
-/** A hairline with a small gap above and below: sections stay distinct without new pages. */
+/** A hairline with the gap of a section around it: sections breathe, and the panel scrolls. */
 @Composable
 fun SectionDivider() {
-    Spacer(modifier = Modifier.height(0.1f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
     Hairline()
-    Spacer(modifier = Modifier.height(0.1f.gridUnitsAsDp()))
+    Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
 }
 
-/** Glyph and caps label on the same optical box; optional trailing action keeps the right edge. */
+/**
+ * Caps label on its own line, with an optional trailing action keeping the right edge.
+ *
+ * No icon: the SDK set carries no flame, leaf, drop or trend, and the local one-unit glyphs that
+ * stood in for them drew a second stroke weight beside the SDK alarm. A text anchor is one family.
+ */
 @Composable
 fun SectionHeader(
-    glyph: Glyph,
     label: String,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlyphIcon(glyph, sizeUnits = if (compact) 0.8f else 1f)
-        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
-        trailing?.invoke()
-    }
-}
-
-@Composable
-fun SectionHeader(
-    icon: LightIconConfiguration,
-    label: String,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LightIcon(icon = icon, size = if (compact) 0.8f else 1f)
-        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        Kicker(label, modifier = Modifier.weight(1f), compact = compact)
+        Kicker(label, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
@@ -235,18 +218,25 @@ fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             segments.forEach { (shade, share) ->
+                val shadeColor = shade.contentColor()
                 Box(
                     modifier = Modifier
                         .weight(share.toFloat())
                         .fillMaxHeight()
-                        .background(shade.contentColor()),
+                        .background(shadeColor),
                     contentAlignment = Alignment.Center,
                 ) {
                     percentages.percentOf(shade)?.let { percent ->
                         LightText(
                             text = "$percent%",
                             variant = LightTextVariant.Superfine,
-                            color = LightThemeTokens.colors.background,
+                            // The darkest shade is nearly the field colour: ink by luminance, or the
+                            // third percentage is white-on-black printed in black.
+                            color = if (shadeColor.luminance() > 0.5f) {
+                                LightThemeTokens.colors.background
+                            } else {
+                                LightThemeTokens.colors.content
+                            },
                             maxLines = 1,
                         )
                     }

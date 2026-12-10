@@ -47,13 +47,21 @@ using a documented formula, and SHALL derive macro targets from the selected die
 
 ### Requirement: Home summary
 
-The Home screen SHALL show, on one panel, calories remaining, protein/carbohydrate/fat progress, a
-micronutrient list, water progress and the current fast.
+The Home screen SHALL show, in one scrolling column, calories remaining, protein/carbohydrate/fat
+progress, a micronutrient list, water progress and the current fast. Sections are separated by a
+hairline and spaced to be read at arm's length; the column scrolls rather than compressing a section
+to fit the panel.
 
 #### Scenario: Micros ranked by achievement
 
 - **WHEN** the user opens Home
 - **THEN** micronutrients are ordered by percentage of daily value achieved, with unknown values last
+
+#### Scenario: A long day scrolls
+
+- **WHEN** the sections do not fit the panel at their reading size
+- **THEN** the column scrolls and no section shrinks its type, drops its caption, or truncates a
+  value to make the others fit
 
 ### Requirement: Meal diary and day navigation
 
