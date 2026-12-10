@@ -30,8 +30,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -169,7 +167,7 @@ class WaterCustomScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("WATER · CUSTOM"))
+                PanelTopBar(title = "WATER · CUSTOM", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -214,14 +212,7 @@ class WaterCustomScreen(
 
                 Footer(
                     panel = Panel.WATER,
-                    history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, date, history.push(Panel.DIARY)) })
-                    },
+                    onOpen = { openPanel(it, Panel.WATER, history) },
                 )
             }
         }

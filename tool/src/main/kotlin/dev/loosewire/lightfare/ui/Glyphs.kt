@@ -3,6 +3,7 @@ package dev.loosewire.lightfare.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -12,10 +13,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlin.math.PI
@@ -50,6 +53,8 @@ enum class Glyph {
     SNACKS,
     SEARCH,
     WEIGHT,
+    HOUSE,
+    CHECK_CIRCLE,
     CHEVRON_DOWN,
     CHEVRON_UP,
 }
@@ -82,29 +87,67 @@ fun GlyphIcon(
         Modifier.semantics { this.contentDescription = contentDescription }
     }
     Canvas(modifier = modifier.size(sizeUnits.gridUnitsAsDp()).then(semantics)) {
-        val stroke = Stroke(
-            width = GlyphStrokeWidth.toPx(),
-            cap = StrokeCap.Square,
-            join = StrokeJoin.Miter,
+        drawGlyph(glyph, color, glyphStroke())
+    }
+}
+
+/**
+ * The same glyph as a bar control: a bottom-bar item cannot take a composable, so the one-weight
+ * drawing is wrapped in a painter at [CONTROL_GLYPH_UNITS]. The footer's home and save controls
+ * are drawn here because the SDK set has no house, and its accept mark is a filled triangle.
+ */
+@Composable
+fun glyphBarButton(
+    glyph: Glyph,
+    description: String,
+    onClick: () -> Unit,
+): LightBarButton.Icon {
+    val color = LightThemeTokens.colors.content
+    return LightBarButton.Icon(
+        painter = remember(glyph, color) { GlyphPainter(glyph, color) },
+        onClick = onClick,
+        contentDescription = description,
+        sizeUnits = CONTROL_GLYPH_UNITS,
+    )
+}
+
+private class GlyphPainter(
+    private val glyph: Glyph,
+    private val color: Color,
+) : Painter() {
+    override val intrinsicSize: Size = Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        drawGlyph(glyph, color, glyphStroke())
+    }
+}
+
+private fun DrawScope.glyphStroke(): Stroke = Stroke(
+    width = GlyphStrokeWidth.toPx(),
+    cap = StrokeCap.Square,
+    join = StrokeJoin.Miter,
+)
+
+private fun DrawScope.drawGlyph(glyph: Glyph, color: Color, stroke: Stroke) {
+    when (glyph) {
+        Glyph.FLAME -> drawFlame(color, stroke)
+        Glyph.LEAF -> drawLeaf(color, stroke)
+        Glyph.DROP -> drawDrop(color, stroke)
+        Glyph.STAR -> drawStar(color, stroke)
+        Glyph.WEEK -> drawWeek(color, stroke)
+        Glyph.BREAKFAST -> drawBreakfast(color, stroke)
+        Glyph.LUNCH -> drawLunch(color, stroke)
+        Glyph.DINNER -> drawDinner(color, stroke)
+        Glyph.SNACKS -> drawSnacks(color, stroke)
+        Glyph.SEARCH -> drawSearch(color, stroke)
+        Glyph.WEIGHT -> drawWeight(color, stroke)
+        Glyph.HOUSE -> drawHouse(color, stroke)
+        Glyph.CHECK_CIRCLE -> drawCheckCircle(color, stroke)
+        Glyph.CHEVRON_DOWN, Glyph.CHEVRON_UP -> drawChevron(
+            color = color,
+            stroke = stroke,
+            pointingUp = glyph == Glyph.CHEVRON_UP,
         )
-        when (glyph) {
-            Glyph.FLAME -> drawFlame(color, stroke)
-            Glyph.LEAF -> drawLeaf(color, stroke)
-            Glyph.DROP -> drawDrop(color, stroke)
-            Glyph.STAR -> drawStar(color, stroke)
-            Glyph.WEEK -> drawWeek(color, stroke)
-            Glyph.BREAKFAST -> drawBreakfast(color, stroke)
-            Glyph.LUNCH -> drawLunch(color, stroke)
-            Glyph.DINNER -> drawDinner(color, stroke)
-            Glyph.SNACKS -> drawSnacks(color, stroke)
-            Glyph.SEARCH -> drawSearch(color, stroke)
-            Glyph.WEIGHT -> drawWeight(color, stroke)
-            Glyph.CHEVRON_DOWN, Glyph.CHEVRON_UP -> drawChevron(
-                color = color,
-                stroke = stroke,
-                pointingUp = glyph == Glyph.CHEVRON_UP,
-            )
-        }
     }
 }
 
@@ -318,6 +361,52 @@ private fun DrawScope.drawWeight(color: Color, stroke: Stroke) {
         strokeWidth = stroke.width,
         cap = stroke.cap,
     )
+}
+
+/**
+ * A house for the footer's home door: a roof and walls in the same one-dp stroke as the rest of
+ * the local family, with a door so it does not read as an arrow.
+ */
+private fun DrawScope.drawHouse(color: Color, stroke: Stroke) {
+    val w = size.width
+    val h = size.height
+    val roof = Path().apply {
+        moveTo(w * 0.1f, h * 0.46f)
+        lineTo(w * 0.5f, h * 0.1f)
+        lineTo(w * 0.9f, h * 0.46f)
+    }
+    val walls = Path().apply {
+        moveTo(w * 0.19f, h * 0.4f)
+        lineTo(w * 0.19f, h * 0.9f)
+        lineTo(w * 0.81f, h * 0.9f)
+        lineTo(w * 0.81f, h * 0.4f)
+    }
+    val door = Path().apply {
+        moveTo(w * 0.4f, h * 0.9f)
+        lineTo(w * 0.4f, h * 0.62f)
+        lineTo(w * 0.6f, h * 0.62f)
+        lineTo(w * 0.6f, h * 0.9f)
+    }
+    drawPath(roof, color, style = stroke)
+    drawPath(walls, color, style = stroke)
+    drawPath(door, color, style = stroke)
+}
+
+/** A check inside a ring: the logged item's save, at the same one-dp weight as the family. */
+private fun DrawScope.drawCheckCircle(color: Color, stroke: Stroke) {
+    val unit = minOf(size.width, size.height)
+    drawCircle(
+        color = color,
+        radius = unit * 0.44f,
+        center = Offset(size.width * 0.5f, size.height * 0.5f),
+        style = stroke,
+    )
+    val check = Path().apply {
+        moveTo(size.width * 0.3f, size.height * 0.51f)
+        lineTo(size.width * 0.45f, size.height * 0.66f)
+        lineTo(size.width * 0.71f, size.height * 0.36f)
+    }
+    drawPath(check, color, style = stroke)
 }
 
 private fun DrawScope.drawChevron(color: Color, stroke: Stroke, pointingUp: Boolean) {

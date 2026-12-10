@@ -29,8 +29,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.CopyDay
@@ -181,7 +179,7 @@ class CopyScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("COPY TO TODAY"))
+                PanelTopBar(title = "COPY TO TODAY", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -270,14 +268,7 @@ class CopyScreen(
 
                 Footer(
                     panel = Panel.COPY,
-                    history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo({ AddScreen(it, targetDate, null, history.push(Panel.ADD)) })
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, targetDate, history.push(Panel.DIARY)) })
-                    },
+                    onOpen = { openPanel(it, Panel.COPY, history) },
                 )
             }
 

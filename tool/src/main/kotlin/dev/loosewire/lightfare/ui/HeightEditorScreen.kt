@@ -28,8 +28,6 @@ import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.domain.Units
 import java.util.Locale
@@ -42,6 +40,7 @@ class HeightEditorScreen(
     sealedActivity: SealedLightActivity,
     initialHeightCm: Double,
     private val system: Units.UnitSystem,
+    private val history: PanelHistory,
 ) : SimpleLightScreen<Double>(sealedActivity) {
 
     // The text editor takes this screen out of composition, so these live on the screen instance
@@ -125,7 +124,7 @@ class HeightEditorScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("HEIGHT"))
+                PanelTopBar(title = "HEIGHT", onBack = { goBack() })
 
                 LightScrollView(
                     scrollBarPosition = LightScrollBarPosition.None,
@@ -186,6 +185,11 @@ class HeightEditorScreen(
                         LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
                         LightBarButton.Text(text = "SAVE", onClick = { save() }),
                     ),
+                )
+
+                Footer(
+                    panel = Panel.HEIGHT,
+                    onOpen = { openPanel(it, Panel.HEIGHT, history) },
                 )
             }
         }

@@ -32,8 +32,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -187,7 +185,7 @@ class WeightEntryScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("WEIGHT"))
+                PanelTopBar(title = "WEIGHT", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -219,14 +217,7 @@ class WeightEntryScreen(
 
                 Footer(
                     panel = Panel.WEIGHT,
-                    history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, date, history.push(Panel.DIARY)) })
-                    },
+                    onOpen = { openPanel(it, Panel.WEIGHT, history) },
                 )
             }
 

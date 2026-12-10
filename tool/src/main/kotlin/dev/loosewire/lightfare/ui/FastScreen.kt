@@ -37,8 +37,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -223,7 +221,7 @@ class FastScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("FAST"))
+                PanelTopBar(title = "FAST", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -258,16 +256,7 @@ class FastScreen(
 
                 Footer(
                     panel = Panel.FAST,
-                    history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo(
-                            { AddScreen(it, DayKey.today(), null, history.push(Panel.ADD)) },
-                        )
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, DayKey.today(), history.push(Panel.DIARY)) })
-                    },
+                    onOpen = { openPanel(it, Panel.FAST, history) },
                 )
             }
         }
