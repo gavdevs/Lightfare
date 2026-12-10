@@ -4,26 +4,26 @@ Phased so the app is testable as early as possible. Card 1 = phases 1–3.
 
 ## 1. Foundation
 
-- [ ] 1.1 Replace `tool/src/main/kotlin/com/thelightphone/sample/` with `dev/loosewire/lightfare/`; keep the upstream `tool/build.gradle.kts` task set
-- [ ] 1.2 `tool/lighttool.toml`: id `dev.loosewire.lightfare`, label `Lightfare`, versionCode 1, versionName `0.1.0`, permissions `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, capabilities `[]`, orientation `portrait`
-- [ ] 1.3 `domain/` pure Kotlin: `Units.kt`, `Targets.kt`, `Presets.kt`, `Nutrients.kt`, `Fasting.kt`, `NetCarbs.kt`, `DayTotals.kt`
-- [ ] 1.4 JVM tests for every domain function (conversions, BMR/TDEE/goal, splits, net carbs, fast elapsed, totals with null nutrition)
-- [ ] 1.5 Room schema + DAOs for entries, days, custom foods, barcodes, water, fasts, settings, targets; migration hook present from v1
+- [x] 1.1 Replace `tool/src/main/kotlin/com/thelightphone/sample/` with `dev/loosewire/lightfare/`; keep the upstream `tool/build.gradle.kts` task set
+- [x] 1.2 `tool/lighttool.toml`: id `dev.loosewire.lightfare`, label `Lightfare`, versionCode 1, versionName `0.1.0`, permissions `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, capabilities `[]`, orientation `portrait`
+- [x] 1.3 `domain/` pure Kotlin: `Units.kt`, `Targets.kt`, `Presets.kt`, `Nutrients.kt`, `Fasting.kt`, `NetCarbs.kt`, `DayTotals.kt`
+- [x] 1.4 JVM tests for every domain function (conversions, BMR/TDEE/goal, splits, net carbs, fast elapsed, totals with null nutrition)
+- [x] 1.5 Room schema + DAOs for entries, days, custom foods, barcodes, water, fasts, settings, targets; migration hook present from v1
 
 ## 2. Seed database
 
-- [ ] 2.1 `tools/build-foods-db/` (Python 3 stdlib): download USDA FoodData Central SR Legacy, map the 18 nutrient codes, emit `foods.db` with FTS4
-- [ ] 2.2 Measure the output; record size and food count in `tools/build-foods-db/README.md`
-- [ ] 2.3 Commit `tool/src/main/assets/foods.db` and open it with `buildDatabase(..., "lightfare.db") { createFromAsset("foods.db") }`-style configuration (two databases, no writes to the asset)
-- [ ] 2.4 Test: a known food returns the expected kcal and macros per 100 g from the shipped asset
+- [x] 2.1 `tools/build-foods-db/` (Python 3 stdlib): download USDA FoodData Central SR Legacy, map the 18 nutrient codes, emit `foods.db` with FTS4
+- [x] 2.2 Measure the output; record size and food count in `tools/build-foods-db/README.md`
+- [x] 2.3 Commit `tool/src/main/assets/foods.db` and open it with `buildDatabase(..., "lightfare.db") { createFromAsset("foods.db") }`-style configuration (two databases, no writes to the asset)
+- [x] 2.4 Test: a known food returns the expected kcal and macros per 100 g from the shipped asset
 
 ## 3. First runnable slice
 
-- [ ] 3.1 Tool entry point + `LightScreen` navigation shell with Home → Diary → Meal
-- [ ] 3.2 Home: hero remaining kcal, macro line, micro list (3 visible, wheel-scrolled), water line, fast line
-- [ ] 3.3 Diary: today's meals, entries, day navigation, empty states
-- [ ] 3.4 Add: local search over FTS, serving + unit picker, write entry, back to the meal with the new row selected
-- [ ] 3.5 `:tool:assembleDebug` produces an APK; `:tool:testDebugUnitTest` green; dependency validator clean
+- [x] 3.1 Tool entry point + `LightScreen` navigation shell with Home → Diary → Meal
+- [x] 3.2 Home: hero remaining kcal, macro line, micro list (3 visible, wheel-scrolled), water line, fast line
+- [x] 3.3 Diary: today's meals, entries, day navigation, empty states
+- [x] 3.4 Add: local search over FTS, serving + unit picker, write entry, back to the meal with the new row selected
+- [x] 3.5 `:tool:assembleDebug` produces an APK; `:tool:testDebugUnitTest` green; dependency validator clean
 
 ## 4. Diary depth
 

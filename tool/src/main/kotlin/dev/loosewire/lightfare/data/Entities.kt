@@ -1,0 +1,142 @@
+package dev.loosewire.lightfare.data
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** Read-only food data copied from assets/foods.db. */
+@Entity(tableName = "foods")
+data class FoodEntity(
+    @PrimaryKey val id: Long,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "brand") val brand: String,
+    @ColumnInfo(name = "category") val category: String,
+    @ColumnInfo(name = "serving_grams") val servingGrams: Double,
+    @ColumnInfo(name = "serving_label") val servingLabel: String,
+)
+
+@Entity(tableName = "nutrients", primaryKeys = ["food_id", "code"])
+data class FoodNutrientEntity(
+    @ColumnInfo(name = "food_id") val foodId: Long,
+    @ColumnInfo(name = "code") val code: String,
+    @ColumnInfo(name = "amount_per_100g") val amountPer100g: Double,
+)
+
+@Entity(tableName = "days")
+data class DayEntity(
+    @PrimaryKey @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(
+    tableName = "entries",
+    indices = [Index("date"), Index(value = ["date", "meal"])],
+)
+data class EntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "meal") val meal: String,
+    @ColumnInfo(name = "food_id") val foodId: Long?,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "grams") val grams: Double,
+    @ColumnInfo(name = "quantity") val quantity: Double,
+    @ColumnInfo(name = "unit") val unit: String,
+    @ColumnInfo(name = "energy_kcal") val energyKcal: Double?,
+    @ColumnInfo(name = "protein_g") val proteinG: Double?,
+    @ColumnInfo(name = "fat_g") val fatG: Double?,
+    @ColumnInfo(name = "saturated_fat_g") val saturatedFatG: Double?,
+    @ColumnInfo(name = "carbohydrate_g") val carbohydrateG: Double?,
+    @ColumnInfo(name = "fibre_g") val fibreG: Double?,
+    @ColumnInfo(name = "sugars_g") val sugarsG: Double?,
+    @ColumnInfo(name = "sodium_mg") val sodiumMg: Double?,
+    @ColumnInfo(name = "potassium_mg") val potassiumMg: Double?,
+    @ColumnInfo(name = "calcium_mg") val calciumMg: Double?,
+    @ColumnInfo(name = "iron_mg") val ironMg: Double?,
+    @ColumnInfo(name = "magnesium_mg") val magnesiumMg: Double?,
+    @ColumnInfo(name = "zinc_mg") val zincMg: Double?,
+    @ColumnInfo(name = "vitamin_a_mcg") val vitaminAMcg: Double?,
+    @ColumnInfo(name = "vitamin_c_mg") val vitaminCMg: Double?,
+    @ColumnInfo(name = "vitamin_d_mcg") val vitaminDMcg: Double?,
+    @ColumnInfo(name = "vitamin_b12_mcg") val vitaminB12Mcg: Double?,
+    @ColumnInfo(name = "folate_mcg") val folateMcg: Double?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(tableName = "custom_foods")
+data class CustomFoodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "serving_grams") val servingGrams: Double,
+    @ColumnInfo(name = "serving_label") val servingLabel: String,
+    @ColumnInfo(name = "energy_kcal") val energyKcal: Double?,
+    @ColumnInfo(name = "protein_g") val proteinG: Double?,
+    @ColumnInfo(name = "fat_g") val fatG: Double?,
+    @ColumnInfo(name = "saturated_fat_g") val saturatedFatG: Double?,
+    @ColumnInfo(name = "carbohydrate_g") val carbohydrateG: Double?,
+    @ColumnInfo(name = "fibre_g") val fibreG: Double?,
+    @ColumnInfo(name = "sugars_g") val sugarsG: Double?,
+    @ColumnInfo(name = "sodium_mg") val sodiumMg: Double?,
+    @ColumnInfo(name = "potassium_mg") val potassiumMg: Double?,
+    @ColumnInfo(name = "calcium_mg") val calciumMg: Double?,
+    @ColumnInfo(name = "iron_mg") val ironMg: Double?,
+    @ColumnInfo(name = "magnesium_mg") val magnesiumMg: Double?,
+    @ColumnInfo(name = "zinc_mg") val zincMg: Double?,
+    @ColumnInfo(name = "vitamin_a_mcg") val vitaminAMcg: Double?,
+    @ColumnInfo(name = "vitamin_c_mg") val vitaminCMg: Double?,
+    @ColumnInfo(name = "vitamin_d_mcg") val vitaminDMcg: Double?,
+    @ColumnInfo(name = "vitamin_b12_mcg") val vitaminB12Mcg: Double?,
+    @ColumnInfo(name = "folate_mcg") val folateMcg: Double?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(tableName = "barcodes")
+data class BarcodeEntity(
+    @PrimaryKey @ColumnInfo(name = "barcode") val barcode: String,
+    @ColumnInfo(name = "food_id") val foodId: Long,
+    @ColumnInfo(name = "food_name") val foodName: String,
+)
+
+@Entity(tableName = "water")
+data class WaterEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "millilitres") val millilitres: Double,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(tableName = "fasts")
+data class FastEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "start_millis") val startMillis: Long,
+    @ColumnInfo(name = "end_millis") val endMillis: Long?,
+    @ColumnInfo(name = "preset_hours") val presetHours: Int,
+)
+
+@Entity(tableName = "settings")
+data class SettingsEntity(
+    @PrimaryKey val id: Int = 1,
+    @ColumnInfo(name = "unit_system") val unitSystem: String,
+    @ColumnInfo(name = "height_cm") val heightCm: Double,
+    @ColumnInfo(name = "weight_kg") val weightKg: Double,
+    @ColumnInfo(name = "age") val age: Int,
+    @ColumnInfo(name = "sex") val sex: String,
+    @ColumnInfo(name = "activity") val activity: String,
+    @ColumnInfo(name = "goal_weight_kg") val goalWeightKg: Double,
+    @ColumnInfo(name = "goal_rate_kg_per_week") val goalRateKgPerWeek: Double,
+    @ColumnInfo(name = "diet_preset") val dietPreset: String,
+    @ColumnInfo(name = "water_goal_ml") val waterGoalMl: Double,
+    @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+@Entity(tableName = "targets")
+data class TargetEntity(
+    @PrimaryKey val id: Int = 1,
+    @ColumnInfo(name = "kcal") val kcal: Double,
+    @ColumnInfo(name = "protein_g") val proteinG: Double,
+    @ColumnInfo(name = "carbohydrate_g") val carbohydrateG: Double,
+    @ColumnInfo(name = "fat_g") val fatG: Double,
+    @ColumnInfo(name = "net_carb_ceiling_g") val netCarbCeilingG: Double?,
+    @ColumnInfo(name = "computed_at") val computedAt: Long,
+)

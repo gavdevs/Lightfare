@@ -1,0 +1,183 @@
+package dev.loosewire.lightfare.data
+
+import dev.loosewire.lightfare.domain.ActivityLevel
+import dev.loosewire.lightfare.domain.BodyStats
+import dev.loosewire.lightfare.domain.DailyTargets
+import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.DayTotals
+import dev.loosewire.lightfare.domain.DietPreset
+import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.Sex
+import dev.loosewire.lightfare.domain.Targets
+import dev.loosewire.lightfare.domain.Units
+
+object SettingsDefaults {
+    val settings = SettingsEntity(
+        unitSystem = "METRIC",
+        heightCm = 178.0,
+        weightKg = 75.0,
+        age = 30,
+        sex = "MALE",
+        activity = "MODERATE",
+        goalWeightKg = 70.0,
+        goalRateKgPerWeek = -0.25,
+        dietPreset = "BALANCED",
+        waterGoalMl = 2500.0,
+        fastingPresetHours = 16,
+        updatedAt = 0,
+    )
+}
+
+fun SettingsEntity.unitSystem(): Units.UnitSystem =
+    if (unitSystem.equals("IMPERIAL", ignoreCase = true)) Units.UnitSystem.IMPERIAL else Units.UnitSystem.METRIC
+
+fun SettingsEntity.bodyStats(): BodyStats = BodyStats(
+    heightCm = heightCm,
+    weightKg = weightKg,
+    age = age,
+    sex = if (sex.equals("FEMALE", ignoreCase = true)) Sex.FEMALE else Sex.MALE,
+    activity = ActivityLevel.entries.firstOrNull { it.name.equals(activity, ignoreCase = true) }
+        ?: ActivityLevel.MODERATE,
+)
+
+fun SettingsEntity.dietPreset(): DietPreset =
+    DietPreset.entries.firstOrNull { it.name.equals(dietPreset, ignoreCase = true) }
+        ?: DietPreset.BALANCED
+
+class DiaryRepository(
+    private val database: LightfareDatabase,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val entries = database.entryDao()
+    private val days = database.dayDao()
+    private val water = database.waterDao()
+    private val fasts = database.fastDao()
+    private val settingsDao = database.settingsDao()
+    private val targetDao = database.targetDao()
+
+    suspend fun settings(): SettingsEntity {
+        val stored = settingsDao.get()
+        if (stored != null) {
+            ensureTarget(stored)
+            return stored
+        }
+        val created = SettingsDefaults.settings.copy(updatedAt = clock())
+        settingsDao.upsert(created)
+        ensureTarget(created)
+        return created
+    }
+
+    suspend fun saveSettings(settings: SettingsEntity) {
+        val updated = settings.copy(id = 1, updatedAt = clock())
+        settingsDao.upsert(updated)
+        targetDao.upsert(targetsFor(updated))
+    }
+
+    suspend fun targets(): DailyTargets {
+        settings()
+        val stored = targetDao.get() ?: targetsFor(settingsDao.get() ?: SettingsDefaults.settings).also {
+            targetDao.upsert(it)
+        }
+        return DailyTargets(
+            kcal = stored.kcal,
+            proteinG = stored.proteinG,
+            carbohydrateG = stored.carbohydrateG,
+            fatG = stored.fatG,
+            netCarbCeilingG = stored.netCarbCeilingG,
+        )
+    }
+
+    suspend fun entries(date: String): List<EntryEntity> = entries.forDate(date)
+
+    suspend fun entries(date: String, meal: String): List<EntryEntity> = entries.forMeal(date, meal)
+
+    suspend fun entry(id: Long): EntryEntity? = entries.byId(id)
+
+    suspend fun totals(date: String): NutrientAmounts =
+        DayTotals.sum(entries(date).map { it.amounts() })
+
+    suspend fun waterMillilitres(date: String): Double = water.totalForDate(date)
+
+    suspend fun addWater(date: String, millilitres: Double) {
+        water.insert(WaterEntity(date = date, millilitres = millilitres, createdAt = clock()))
+    }
+
+    suspend fun activeFastEntity(): FastEntity? = fasts.active()
+
+    suspend fun startFast(presetHours: Int): FastEntity {
+        val active = fasts.active()
+        if (active != null) return active
+        val created = FastEntity(startMillis = clock(), endMillis = null, presetHours = presetHours)
+        created.copy(id = fasts.insert(created))
+        return created
+    }
+
+    suspend fun stopFast() {
+        val active = fasts.active() ?: return
+        fasts.update(active.copy(endMillis = clock()))
+    }
+
+    suspend fun log(
+        choice: FoodChoice,
+        date: String,
+        meal: String,
+        quantity: Double,
+        unit: Units.ServingUnit,
+    ): Long {
+        val grams = unit.gramsFor(quantity, choice.servingGrams)
+        val amounts = choice.per100g.forGrams(grams)
+        val entry = EntryEntity(
+            date = date,
+            meal = meal,
+            foodId = choice.foodId,
+            name = choice.name,
+            grams = grams,
+            quantity = quantity,
+            unit = unit.label,
+            energyKcal = amounts.energyKcal,
+            proteinG = amounts.proteinG,
+            fatG = amounts.fatG,
+            saturatedFatG = amounts.saturatedFatG,
+            carbohydrateG = amounts.carbohydrateG,
+            fibreG = amounts.fibreG,
+            sugarsG = amounts.sugarsG,
+            sodiumMg = amounts.sodiumMg,
+            potassiumMg = amounts.potassiumMg,
+            calciumMg = amounts.calciumMg,
+            ironMg = amounts.ironMg,
+            magnesiumMg = amounts.magnesiumMg,
+            zincMg = amounts.zincMg,
+            vitaminAMcg = amounts.vitaminAMcg,
+            vitaminCMg = amounts.vitaminCMg,
+            vitaminDMcg = amounts.vitaminDMcg,
+            vitaminB12Mcg = amounts.vitaminB12Mcg,
+            folateMcg = amounts.folateMcg,
+            createdAt = clock(),
+        )
+        val id = entries.insert(entry)
+        days.insert(DayEntity(date = date, createdAt = clock()))
+        return id
+    }
+
+    fun today(): String = DayKey.today()
+
+    private suspend fun ensureTarget(settings: SettingsEntity) {
+        if (targetDao.get() == null) targetDao.upsert(targetsFor(settings))
+    }
+
+    private fun targetsFor(settings: SettingsEntity): TargetEntity {
+        val daily = Targets.daily(
+            stats = settings.bodyStats(),
+            weeklyRateKg = settings.goalRateKgPerWeek,
+            preset = settings.dietPreset(),
+        )
+        return TargetEntity(
+            kcal = daily.kcal,
+            proteinG = daily.proteinG,
+            carbohydrateG = daily.carbohydrateG,
+            fatG = daily.fatG,
+            netCarbCeilingG = daily.netCarbCeilingG,
+            computedAt = clock(),
+        )
+    }
+}
