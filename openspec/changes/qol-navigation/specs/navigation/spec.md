@@ -88,6 +88,16 @@ The diary MUST allow marking a meal skipped for a given day, and clearing that m
 - **THEN** it reads `EMPTY`
 - **AND** it does not read `SKIPPED`
 
+### Requirement: Panel-only actions sit in the content, never pinned
+
+Destructive or occasional panel actions — `CLEAR DATA`, `EXPORT`, `SAVE` — MUST be the last rows of the panel's scroll content on the panel's own background, not pinned to the bottom of the screen. Only the footer chrome is sticky. A pinned destructive control MUST NOT consume fixed vertical space on a panel the user rarely visits for that action.
+
+#### Scenario: Settings clear data
+
+- **WHEN** the settings panel is opened
+- **THEN** `CLEAR DATA` scrolls with the rest of the rows as the last item
+- **AND** it is not pinned above the footer
+
 ### Requirement: Inputs span the content width
 
 A text input in a panel MUST span the panel's full content width, sharing its left and right edges with the panel's body text and dividers. It MUST NOT be rendered as a narrower inset box.
