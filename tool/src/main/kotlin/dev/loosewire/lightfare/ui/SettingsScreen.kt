@@ -693,7 +693,7 @@ private fun SettingsPanel(
             onWaterContainer,
         )
         SettingRow("CONTAINER SIZE", "TAP TO ENTER ML", onWaterContainerEdit)
-        SettingRow("FASTING", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
+        SettingRow("FAST ALARM", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
         if (settings.fastingEnabled) {
             SettingRow(
                 "WINDOW",

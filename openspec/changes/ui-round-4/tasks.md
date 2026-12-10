@@ -24,3 +24,14 @@
 - [x] G4 Decorative glyphs cleared from semantics; a glyph that labels a control keeps a content description.
 - [x] G5 Micronutrient rows: one unit between rows, 0.6 above the first, every ranked row drawn and the list scrolls.
 - [x] G6 Meal glyph mapping covered by JVM test; one meal row measured before and after.
+
+## Card E — the fasting page
+
+- [x] E1 Entry: the footer's left slot at root carries the alarm glyph and opens `FastScreen`; back returns home; home's content is otherwise untouched.
+- [x] E2 Type: no text below `Detail`; timer `Heading`, window word and alarm row `Detail`; rows 0.6 units, header to first row 0.4, section boundaries 2.
+- [x] E3 Controls: full-width start/end row; tappable window row expanding the window editor in place; alarm row toggles the window alert; all three above the fold.
+- [x] E4 Data: streak, average over the last seven completed fasts, longest in that window; `Detail` label with `Paragraph` value; unknown never zero.
+- [x] E5 Chart: seven columns, one bar per day, 1 dp dashed target hairline, met bars content white, short bars secondary, absent columns empty, day initials only.
+- [x] E6 Data source: `FastDao.recentlyCompleted(limit)` reads the existing `fasts` table; `FastHistory.bucket` is pure and unit-tested.
+- [x] E7 Screenshots: idle, active, three days of history.
+- [x] E8 Gates green; `openspec validate ui-round-4 --strict` passes.

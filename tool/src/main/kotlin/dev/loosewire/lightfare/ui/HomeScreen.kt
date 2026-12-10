@@ -241,8 +241,13 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
                 Footer(
                     history = PanelHistory.ROOT,
-                    // Home is the root: the left slot is the Home marker, with no panel behind it.
+                    // Home is the root: the left slot is the alarm into the fasting page.
                     onBack = null,
+                    onFast = {
+                        navigateTo(
+                            { FastScreen(it, PanelHistory.ROOT.push(Panel.FAST)) },
+                        ) { viewModel.refresh() }
+                    },
                     onAdd = {
                         navigateTo(
                             {

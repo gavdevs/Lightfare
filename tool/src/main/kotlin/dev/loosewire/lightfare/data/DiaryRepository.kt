@@ -6,6 +6,7 @@ import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.DietPreset
+import dev.loosewire.lightfare.domain.FastSpan
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.Presets
 import dev.loosewire.lightfare.domain.Sex
@@ -80,9 +81,10 @@ class DiaryRepository(
     }
 
     /**
-     * Saves the whole settings snapshot and keeps fasting consistent with it: disabling closes any
-     * open fast instead of leaving it running invisibly, and a new window retimes the open fast and
-     * its alert from the fast's real start.
+     * Saves the whole settings snapshot and keeps a running fast consistent with it. The alarm
+     * switch only governs the scheduled window alert: turning it off cancels the pending alert and
+     * leaves the fast running, and turning it on schedules the alert from the fast's real start.
+     * A new window retimes the open fast and reschedules its alert when the alarm is on.
      */
     suspend fun saveSettings(settings: SettingsEntity): SettingsEntity {
         val previous = settingsDao.get()
@@ -92,18 +94,17 @@ class DiaryRepository(
 
         val active = fasts.active()
         if (active != null && previous != null) {
-            when {
-                previous.fastingEnabled && !updated.fastingEnabled -> {
-                    fasts.update(active.copy(endMillis = clock()))
-                    alerts.cancel(active.id)
-                }
-
-                previous.fastingPresetHours != updated.fastingPresetHours -> {
-                    val retimed = active.copy(presetHours = updated.fastingPresetHours)
-                    fasts.update(retimed)
-                    alerts.cancel(retimed.id)
-                    alerts.schedule(retimed)
-                }
+            val alarmChanged = previous.fastingEnabled != updated.fastingEnabled
+            val windowChanged = previous.fastingPresetHours != updated.fastingPresetHours
+            val current = if (windowChanged) {
+                active.copy(presetHours = updated.fastingPresetHours)
+                    .also { fasts.update(it) }
+            } else {
+                active
+            }
+            if (alarmChanged || windowChanged) {
+                alerts.cancel(current.id)
+                if (updated.fastingEnabled) alerts.schedule(current)
             }
         }
         return updated
@@ -163,12 +164,18 @@ class DiaryRepository(
 
     suspend fun activeFastEntity(): FastEntity? = fasts.active()
 
+    /** Completed fasts, newest first; the page reads the last seven for its numbers and chart. */
+    suspend fun recentCompletedFasts(limit: Int = 7): List<FastSpan> =
+        fasts.recentlyCompleted(limit).mapNotNull { fast ->
+            fast.endMillis?.let { end -> FastSpan(startMillis = fast.startMillis, endMillis = end) }
+        }
+
     suspend fun startFast(presetHours: Int): FastEntity {
         val active = fasts.active()
         if (active != null) return active
         val created = FastEntity(startMillis = clock(), endMillis = null, presetHours = presetHours)
         val stored = created.copy(id = fasts.insert(created))
-        alerts.schedule(stored)
+        if (settings().fastingEnabled) alerts.schedule(stored)
         return stored
     }
 
@@ -282,6 +289,11 @@ class DiaryRepository(
 
     suspend fun saveFastPreset(hours: Int) {
         saveSettings(settings().copy(fastingPresetHours = hours))
+    }
+
+    /** The page's alarm row: whether the window completion alert is scheduled. */
+    suspend fun setFastAlarm(enabled: Boolean) {
+        saveSettings(settings().copy(fastingEnabled = enabled))
     }
 
     fun today(): String = DayKey.today()

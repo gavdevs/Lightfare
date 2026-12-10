@@ -26,6 +26,9 @@ object Fasting {
 
     fun alertText(hours: Int): String = "${hours}H · EATING WINDOW OPEN"
 
+    /** The window as a clock pair: 18 hours of fasting leaves a 6 hour eating window. */
+    fun windowLabel(hours: Int): String = "$hours:${(24 - hours).coerceAtLeast(0)}"
+
     /** Elapsed time is always derived from timestamps, never accumulated while a screen is open. */
     fun elapsedMillis(startMillis: Long, endMillis: Long?, nowMillis: Long): Long =
         ((endMillis ?: nowMillis) - startMillis).coerceAtLeast(0L)
