@@ -53,6 +53,7 @@ import dev.loosewire.lightfare.data.dietPreset
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.ActivityLevel
 import dev.loosewire.lightfare.domain.DailyTargets
+import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
 import dev.loosewire.lightfare.domain.Sex
@@ -372,8 +373,10 @@ class SettingsViewModel(
     }
 }
 
-class SettingsScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+class SettingsScreen(
+    sealedActivity: SealedLightActivity,
+    private val depth: Int,
+) : LightScreen<Unit, SettingsViewModel>(sealedActivity) {
 
     private val diary = DiaryRepository(
         Databases.user(lightContext),
@@ -514,6 +517,17 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                         ),
                     )
                 }
+
+                Footer(
+                    panel = Panel.SETTINGS,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, DayKey.today(), null, depth + 1) })
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, DayKey.today(), depth + 1) })
+                    },
+                )
             }
         }
     }
@@ -791,6 +805,7 @@ private fun ImportCounts.summary(): String = buildString {
     if (barcodes > 0) append(" · $barcodes CODES")
     if (water > 0) append(" · $water WATER")
     if (fasts > 0) append(" · $fasts FASTS")
+    if (skips > 0) append(" · $skips SKIPPED MEALS")
     if (settings) append(" · SETTINGS RESTORED")
     if (skipped > 0) append(" · $skipped KEPT")
 }

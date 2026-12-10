@@ -99,6 +99,17 @@ data class BarcodeEntity(
     @ColumnInfo(name = "food_name") val foodName: String,
 )
 
+/**
+ * A meal the user deliberately skipped. Additive: entries are never removed and day totals are
+ * read from entries alone, so a skip changes only how the meal is labelled.
+ */
+@Entity(tableName = "meal_skips", primaryKeys = ["date", "meal"])
+data class MealSkipEntity(
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "meal") val meal: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
 @Entity(tableName = "water")
 data class WaterEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

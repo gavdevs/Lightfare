@@ -155,6 +155,24 @@ interface FastDao {
 }
 
 @Dao
+interface MealSkipDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoring(skip: MealSkipEntity): Long
+
+    @Query("SELECT meal FROM meal_skips WHERE date = :date ORDER BY meal")
+    suspend fun mealsForDate(date: String): List<String>
+
+    @Query("SELECT * FROM meal_skips ORDER BY date, meal")
+    suspend fun all(): List<MealSkipEntity>
+
+    @Query("DELETE FROM meal_skips WHERE date = :date AND meal = :meal")
+    suspend fun delete(date: String, meal: String)
+
+    @Query("DELETE FROM meal_skips")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1")
     suspend fun get(): SettingsEntity?

@@ -17,6 +17,8 @@ data class BackupDocument(
     val barcodes: List<BarcodeBackup> = emptyList(),
     val water: List<WaterBackup> = emptyList(),
     val fasts: List<FastBackup> = emptyList(),
+    /** Absent in schema 1 and 2 backups; those import with no skipped meals. */
+    val skips: List<MealSkipBackup> = emptyList(),
     val settings: SettingsBackup? = null,
 )
 
@@ -75,6 +77,13 @@ data class FastBackup(
 )
 
 @Serializable
+data class MealSkipBackup(
+    val date: String,
+    val meal: String,
+    val createdAt: Long,
+)
+
+@Serializable
 data class SettingsBackup(
     val unitSystem: String,
     val heightCm: Double,
@@ -117,8 +126,8 @@ data class NutrientBackup(
 )
 
 object BackupCodec {
-    /** 2 adds the fasting switch and the custom net-carb ceiling to the settings payload. */
-    const val SCHEMA = 2
+    /** 3 adds skipped meals; 2 added the fasting switch and the custom net-carb ceiling. */
+    const val SCHEMA = 3
     private const val LEGACY_SCHEMA = 1
 
     private val json = Json {
@@ -151,12 +160,13 @@ data class ImportCounts(
     val barcodes: Int = 0,
     val water: Int = 0,
     val fasts: Int = 0,
+    val skips: Int = 0,
     val settings: Boolean = false,
     val skipped: Int = 0,
 ) {
     /** Data rows the import would insert; settings are a replaced snapshot, reported separately. */
     val added: Int
-        get() = entries + days + customFoods + barcodes + water + fasts
+        get() = entries + days + customFoods + barcodes + water + fasts + skips
 }
 
 data class ImportPreview(
@@ -291,6 +301,25 @@ fun CustomFoodBackup.toEntity(): CustomFoodEntity {
         createdAt = createdAt,
     )
 }
+
+fun FastBackup.toEntity(): FastEntity = FastEntity(
+    id = id,
+    startMillis = startMillis,
+    endMillis = endMillis,
+    presetHours = presetHours,
+)
+
+fun MealSkipEntity.toBackup(): MealSkipBackup = MealSkipBackup(
+    date = date,
+    meal = meal,
+    createdAt = createdAt,
+)
+
+fun MealSkipBackup.toEntity(): MealSkipEntity = MealSkipEntity(
+    date = date,
+    meal = meal,
+    createdAt = createdAt,
+)
 
 fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     unitSystem = unitSystem,

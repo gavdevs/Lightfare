@@ -110,6 +110,7 @@ class MealScreen(
     sealedActivity: SealedLightActivity,
     private val date: String,
     private val meal: String,
+    private val depth: Int,
 ) : LightScreen<Unit, MealViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -158,7 +159,7 @@ class MealScreen(
                                     unitSystem = state.unitSystem,
                                     selected = entry.id == state.selectedId,
                                     onClick = if (date == state.today) {
-                                        { navigateTo({ EntryEditScreen(it, entry.id) }) }
+                                        { navigateTo({ EntryEditScreen(it, entry.id, depth + 1) }) }
                                     } else {
                                         null
                                     },
@@ -185,15 +186,28 @@ class MealScreen(
                                 text = "ADD",
                                 onClick = {
                                     navigateTo(
-                                        { AddScreen(it, date, meal) },
+                                        { AddScreen(it, date, meal, depth + 1) },
                                     ) { entryId ->
                                         viewModel.onEntryAdded(entryId)
                                     }
                                 },
                             ),
-                        ),
+                        )
                     )
                 }
+
+                Footer(
+                    panel = Panel.MEAL,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, date, null, depth + 1) }) {
+                            viewModel.refresh()
+                        }
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, date, depth + 1) })
+                    },
+                )
             }
         }
     }

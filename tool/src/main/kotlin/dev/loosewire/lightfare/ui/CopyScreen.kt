@@ -151,6 +151,7 @@ class CopyScreen(
     sealedActivity: SealedLightActivity,
     private val targetDate: String,
     private val initialSource: String?,
+    private val depth: Int,
 ) : LightScreen<Int, CopyViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -261,6 +262,17 @@ class CopyScreen(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancel),
                             LightBarButton.Text(text = "CONFIRM COPY", onClick = viewModel::confirm),
                         )
+                    },
+                )
+
+                Footer(
+                    panel = Panel.COPY,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, targetDate, null, depth + 1) })
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, targetDate, depth + 1) })
                     },
                 )
             }

@@ -24,7 +24,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIcons
@@ -188,7 +187,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     rightButton = LightBarButton.Text(
                         text = "SETTINGS",
                         onClick = {
-                            navigateTo({ SettingsScreen(it) }) {
+                            navigateTo({ SettingsScreen(it, 1) }) {
                                 viewModel.refresh()
                             }
                         },
@@ -206,22 +205,16 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     )
                 }
 
-                LightBottomBar(
-                    items = buildList {
-                        // No fasting action while fasting is off: settings owns the switch.
-                        if (state.fastingEnabled) {
-                            add(
-                                LightBarButton.Text(
-                                    text = "FAST",
-                                    onClick = {
-                                        navigateTo({ FastScreen(it) }) {
-                                            viewModel.refresh()
-                                        }
-                                    },
-                                ),
-                            )
-                        }
-                        add(LightBarButton.Text(text = "DIARY", onClick = { navigateTo({ DiaryScreen(it) }) }))
+                Footer(
+                    panel = Panel.HOME,
+                    onLeft = {
+                        navigateTo({ FastScreen(it, 1) }) { viewModel.refresh() }
+                    },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, state.today, null, 1) }) { viewModel.refresh() }
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, state.today, 1) }) { viewModel.refresh() }
                     },
                 )
             }

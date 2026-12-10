@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class AddState(
+    val meal: String? = null,
+    val suggestedMeal: String = Meals.forClock(),
     val query: String = "",
     val results: List<FoodChoice> = emptyList(),
     val searching: Boolean = false,
@@ -71,9 +73,9 @@ class AddViewModel(
     private val diary: DiaryRepository,
     private val foods: FoodRepository,
     private val date: String,
-    private val meal: String,
+    initialMeal: String?,
 ) : LightViewModel<Long>() {
-    private val _state = MutableStateFlow(AddState())
+    private val _state = MutableStateFlow(AddState(meal = initialMeal))
     val state: StateFlow<AddState> = _state.asStateFlow()
     private var searchGeneration = 0
     private var defaultUnit = Units.ServingUnit.SERVING
@@ -82,6 +84,10 @@ class AddViewModel(
         viewModelScope.launch {
             defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
         }
+    }
+
+    fun selectMeal(meal: String) {
+        _state.update { it.copy(meal = meal) }
     }
 
     fun search(text: String) {
@@ -207,6 +213,7 @@ class AddViewModel(
     fun save() {
         val current = _state.value
         val choice = current.selected ?: return
+        val meal = current.meal ?: return
         val code = current.linkingBarcode
         if (code != null && choice.foodId == null) {
             _state.update { it.copy(error = "Custom foods cannot be linked to a barcode") }
@@ -239,7 +246,8 @@ class AddViewModel(
 class AddScreen(
     sealedActivity: SealedLightActivity,
     private val date: String,
-    private val meal: String,
+    private val meal: String?,
+    private val depth: Int,
 ) : LightScreen<Long, AddViewModel>(sealedActivity) {
 
     private val diary = DiaryRepository(Databases.user(lightContext))
@@ -256,6 +264,7 @@ class AddScreen(
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
+        val targetMeal = state.meal
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -264,12 +273,20 @@ class AddScreen(
                     .background(LightThemeTokens.colors.background),
             ) {
                 LightTopBar(
-                    center = LightTopBarCenter.Text("ADD · ${Meals.label(meal).uppercase()}"),
+                    center = LightTopBarCenter.Text(
+                        targetMeal?.let { "ADD · ${Meals.label(it).uppercase()}" } ?: "ADD TO",
+                    ),
                 )
 
                 val selected = state.selected
-                if (selected == null) {
-                    SearchPanel(
+                when {
+                    targetMeal == null -> MealPickerPanel(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onMeal = viewModel::selectMeal,
+                    )
+
+                    selected == null -> SearchPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
                         onSearch = viewModel::search,
@@ -278,8 +295,26 @@ class AddScreen(
                             editText(title = title, text = text, singleLine = true, submitLabel = "SEARCH", onResult = onResult)
                         },
                     )
-                    LightBottomBar(
+
+                    else -> ServingPanel(
+                        state = state,
+                        choice = selected,
+                        modifier = Modifier.weight(1f),
+                        onQuantity = viewModel::changeQuantity,
+                        onCycleUnit = viewModel::cycleUnit,
+                    )
+                }
+
+                when {
+                    targetMeal == null -> LightBottomBar(
                         items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
+                        ),
+                    )
+
+                    selected == null -> LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
                             LightBarButton.Text(
                                 text = "BARCODE",
                                 onClick = {
@@ -290,16 +325,10 @@ class AddScreen(
                             ),
                         ),
                     )
-                } else {
-                    ServingPanel(
-                        state = state,
-                        choice = selected,
-                        modifier = Modifier.weight(1f),
-                        onQuantity = viewModel::changeQuantity,
-                        onCycleUnit = viewModel::cycleUnit,
-                    )
-                    LightBottomBar(
+
+                    else -> LightBottomBar(
                         items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
                             LightBarButton.Text(text = "BACK", onClick = viewModel::clearSelection),
                             LightBarButton.Text(
                                 text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
@@ -308,12 +337,70 @@ class AddScreen(
                         ),
                     )
                 }
+
+                Footer(
+                    panel = Panel.ADD,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, date, null, depth + 1) })
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, date, depth + 1) })
+                    },
+                )
             }
 
             LaunchedEffect(state.savedId) {
                 state.savedId?.let { goBack(it) }
             }
         }
+    }
+}
+
+@Composable
+private fun MealPickerPanel(
+    state: AddState,
+    modifier: Modifier,
+    onMeal: (String) -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
+        Kicker("ADD TO")
+        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        Meals.ALL.forEach { meal ->
+            val suggested = meal == state.suggestedMeal
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lightClickable(onClick = { onMeal(meal) })
+                    .padding(vertical = 0.75f.gridUnitsAsDp()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LightText(
+                    text = if (suggested) "> ${Meals.label(meal).uppercase()}" else Meals.label(meal).uppercase(),
+                    variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
+                    modifier = Modifier.weight(1f),
+                )
+                if (suggested) {
+                    LightText(
+                        text = "SUGGESTED",
+                        variant = LightTextVariant.Detail,
+                        lighten = true,
+                    )
+                }
+            }
+            Hairline()
+        }
+        LightText(
+            text = "PRESELECTED FROM THE CLOCK",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+        )
     }
 }
 

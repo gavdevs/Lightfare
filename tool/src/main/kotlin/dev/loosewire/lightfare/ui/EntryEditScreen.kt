@@ -38,6 +38,7 @@ import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
+import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +178,7 @@ class EntryEditViewModel(
 class EntryEditScreen(
     sealedActivity: SealedLightActivity,
     private val entryId: Long,
+    private val depth: Int,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -244,6 +246,17 @@ class EntryEditScreen(
                         )
                     }
                 }
+
+                Footer(
+                    panel = Panel.ENTRY_EDIT,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, DayKey.today(), null, depth + 1) })
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, DayKey.today(), depth + 1) })
+                    },
+                )
             }
 
             LaunchedEffect(state.saved, state.deleted) {

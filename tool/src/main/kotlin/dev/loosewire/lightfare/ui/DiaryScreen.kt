@@ -54,6 +54,7 @@ data class DiaryState(
     val date: String,
     val today: String,
     val entries: List<EntryEntity> = emptyList(),
+    val skipped: Set<String> = emptySet(),
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
@@ -63,6 +64,7 @@ private data class LoadedDay(
     val today: String,
     val date: String,
     val entries: List<EntryEntity>,
+    val skipped: Set<String>,
     val unitSystem: Units.UnitSystem,
 )
 
@@ -98,6 +100,21 @@ class DiaryViewModel(
         show(_state.value.today)
     }
 
+    /** Skipping is a label on the meal; entries and day totals are never touched. */
+    fun toggleSkip(meal: String) {
+        val current = _state.value
+        val date = current.date
+        val skipping = meal !in current.skipped
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (skipping) repository.skipMeal(date, meal) else repository.unskipMeal(date, meal)
+                }
+            }
+            refresh()
+        }
+    }
+
     fun refresh() {
         val request = ++generation
         val requested = _state.value.date
@@ -110,6 +127,7 @@ class DiaryViewModel(
                         today = today,
                         date = target,
                         entries = repository.entries(target),
+                        skipped = repository.skippedMeals(target),
                         unitSystem = repository.settings().unitSystem(),
                     )
                 }
@@ -122,6 +140,7 @@ class DiaryViewModel(
                         date = loaded.date,
                         today = loaded.today,
                         entries = loaded.entries,
+                        skipped = loaded.skipped,
                         unitSystem = loaded.unitSystem,
                         loaded = true,
                         error = null,
@@ -137,6 +156,7 @@ class DiaryViewModel(
 class DiaryScreen(
     sealedActivity: SealedLightActivity,
     private val initialDate: String = DayKey.today(),
+    private val depth: Int,
 ) : LightScreen<Unit, DiaryViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(Databases.user(lightContext))
@@ -183,9 +203,11 @@ class DiaryScreen(
                                 entries = state.entries.filter { it.meal == meal },
                                 unitSystem = state.unitSystem,
                                 editable = state.date == state.today,
+                                skipped = meal in state.skipped,
                                 onOpen = {
-                                    navigateTo({ MealScreen(it, state.date, meal) })
+                                    navigateTo({ MealScreen(it, state.date, meal, depth + 1) })
                                 },
+                                onSkip = { viewModel.toggleSkip(meal) },
                             )
                         }
                         state.error?.let {
@@ -206,13 +228,24 @@ class DiaryScreen(
                             text = "COPY",
                             onClick = {
                                 navigateTo(
-                                    { CopyScreen(it, state.today, state.date) },
+                                    { CopyScreen(it, state.today, state.date, depth + 1) },
                                 ) { count ->
                                     if (count > 0) viewModel.refresh()
                                 }
                             },
                         ),
                     ),
+                )
+
+                Footer(
+                    panel = Panel.DIARY,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, state.date, null, depth + 1) }) {
+                            viewModel.refresh()
+                        }
+                    },
+                    onDiary = {},
                 )
             }
         }
@@ -263,7 +296,9 @@ private fun MealSection(
     entries: List<EntryEntity>,
     unitSystem: Units.UnitSystem,
     editable: Boolean,
+    skipped: Boolean,
     onOpen: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     val kcal = entries.sumOf { it.energyKcal ?: 0.0 }
     val totals = DayTotals.sum(entries.map { it.amounts() })
@@ -287,6 +322,11 @@ private fun MealSection(
                 variant = LightTextVariant.Detail,
                 lighten = true,
             )
+            LightText(
+                text = if (skipped) "  UNSKIP" else "  SKIP",
+                variant = LightTextVariant.Detail,
+                modifier = Modifier.lightClickable(onClick = onSkip),
+            )
             if (editable) {
                 LightText(
                     text = "  ADD",
@@ -296,23 +336,36 @@ private fun MealSection(
             }
         }
 
-        MacroEnergyBar(
-            proteinG = totals.proteinG,
-            carbohydrateG = totals.carbohydrateG,
-            fatG = totals.fatG,
-        )
-
-        if (entries.isEmpty()) {
+        if (skipped) {
             LightText(
-                text = "EMPTY",
+                text = "SKIPPED",
                 variant = LightTextVariant.Detail,
-                lighten = true,
                 modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
             )
+        } else {
+            MacroEnergyBar(
+                proteinG = totals.proteinG,
+                carbohydrateG = totals.carbohydrateG,
+                fatG = totals.fatG,
+            )
+        }
+
+        if (entries.isEmpty()) {
+            if (!skipped) {
+                LightText(
+                    text = "EMPTY",
+                    variant = LightTextVariant.Detail,
+                    lighten = true,
+                    modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
+                )
+            }
         } else {
             Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
             entries.forEach { entry ->
                 EntryRow(entry, unitSystem)
+            }
+            if (skipped) {
+                Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
             }
         }
     }

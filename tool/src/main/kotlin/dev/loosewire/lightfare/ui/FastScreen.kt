@@ -38,6 +38,7 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.FastAlerts
 import dev.loosewire.lightfare.data.LightFastAlertSink
+import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.Fasting
 import dev.loosewire.lightfare.domain.FastingPreset
 import kotlinx.coroutines.Dispatchers
@@ -143,8 +144,10 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
     }
 }
 
-class FastScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, FastScreenViewModel>(sealedActivity) {
+class FastScreen(
+    sealedActivity: SealedLightActivity,
+    private val depth: Int,
+) : LightScreen<Unit, FastScreenViewModel>(sealedActivity) {
 
     private val repository = DiaryRepository(
         Databases.user(lightContext),
@@ -214,6 +217,17 @@ class FastScreen(sealedActivity: SealedLightActivity) :
                                 onClick = viewModel::start,
                             ),
                         )
+                    },
+                )
+
+                Footer(
+                    panel = Panel.FAST,
+                    onLeft = { goHome(depth) },
+                    onAdd = {
+                        navigateTo({ AddScreen(it, DayKey.today(), null, depth + 1) })
+                    },
+                    onDiary = {
+                        navigateTo({ DiaryScreen(it, DayKey.today(), depth + 1) })
                     },
                 )
             }

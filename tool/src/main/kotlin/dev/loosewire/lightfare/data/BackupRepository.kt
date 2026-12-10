@@ -18,6 +18,7 @@ class BackupRepository(
     private val barcodes = database.barcodeDao()
     private val water = database.waterDao()
     private val fasts = database.fastDao()
+    private val skips = database.mealSkipDao()
     private val settings = database.settingsDao()
     private val targets = database.targetDao()
 
@@ -37,6 +38,7 @@ class BackupRepository(
             fasts = fasts.all().map {
                 FastBackup(it.id, it.startMillis, it.endMillis, it.presetHours)
             },
+            skips = skips.all().map { it.toBackup() },
             settings = storedSettings.toBackup(),
         )
     }
@@ -50,6 +52,7 @@ class BackupRepository(
             barcodes = barcodes.all().mapTo(HashSet()) { it.barcode },
             waterIds = water.all().mapTo(HashSet()) { it.id },
             fastIds = fasts.all().mapTo(HashSet()) { it.id },
+            skipKeys = skips.all().mapTo(HashSet()) { it.date to it.meal },
         )
         val counts = ImportCounts(
             entries = document.entries.count { it.id !in existing.entryIds },
@@ -58,6 +61,7 @@ class BackupRepository(
             barcodes = document.barcodes.count { it.barcode !in existing.barcodes },
             water = document.water.count { it.id !in existing.waterIds },
             fasts = document.fasts.count { it.id !in existing.fastIds },
+            skips = document.skips.count { (it.date to it.meal) !in existing.skipKeys },
             settings = document.settings != null,
         )
         return ImportPreview(
@@ -97,6 +101,10 @@ class BackupRepository(
                 addedFasts++
             }
         }
+        var addedSkips = 0
+        document.skips.forEach { skip ->
+            if (skips.insertIgnoring(skip.toEntity()) != -1L) addedSkips++
+        }
 
         var settingsRestored = false
         document.settings?.let { stored ->
@@ -117,10 +125,12 @@ class BackupRepository(
             barcodes = addedBarcodes,
             water = addedWater,
             fasts = addedFasts,
+            skips = addedSkips,
             settings = settingsRestored,
         )
         val total = document.entries.size + document.days.size + document.customFoods.size +
-            document.barcodes.size + document.water.size + document.fasts.size
+            document.barcodes.size + document.water.size + document.fasts.size +
+            document.skips.size
         counts.copy(skipped = total - counts.added)
     }
 
@@ -131,6 +141,7 @@ class BackupRepository(
         barcodes.deleteAll()
         water.deleteAll()
         fasts.deleteAll()
+        skips.deleteAll()
         settings.deleteAll()
         targets.deleteAll()
     }
@@ -142,6 +153,7 @@ class BackupRepository(
         val barcodes: Set<String>,
         val waterIds: Set<Long>,
         val fastIds: Set<Long>,
+        val skipKeys: Set<Pair<String, String>>,
     )
 
     private fun ImportCounts.skippedRows(document: BackupDocument, existing: Existing): Int =
@@ -150,5 +162,6 @@ class BackupRepository(
             (document.customFoods.size - customFoods) +
             (document.barcodes.size - barcodes) +
             (document.water.size - water) +
-            (document.fasts.size - fasts)
+            (document.fasts.size - fasts) +
+            (document.skips.size - skips)
 }

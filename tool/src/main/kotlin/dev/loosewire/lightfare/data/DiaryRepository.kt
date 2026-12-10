@@ -60,6 +60,7 @@ class DiaryRepository(
     private val days = database.dayDao()
     private val water = database.waterDao()
     private val fasts = database.fastDao()
+    private val mealSkips = database.mealSkipDao()
     private val barcodes = database.barcodeDao()
     private val settingsDao = database.settingsDao()
     private val targetDao = database.targetDao()
@@ -125,6 +126,17 @@ class DiaryRepository(
     suspend fun entries(date: String, meal: String): List<EntryEntity> = entries.forMeal(date, meal)
 
     suspend fun entry(id: Long): EntryEntity? = entries.byId(id)
+
+    /** Meals deliberately skipped on [date]; an absent meal is not skipped, it is unlogged. */
+    suspend fun skippedMeals(date: String): Set<String> = mealSkips.mealsForDate(date).toSet()
+
+    suspend fun skipMeal(date: String, meal: String) {
+        mealSkips.insertIgnoring(MealSkipEntity(date = date, meal = meal, createdAt = clock()))
+    }
+
+    suspend fun unskipMeal(date: String, meal: String) {
+        mealSkips.delete(date, meal)
+    }
 
     suspend fun totals(date: String): NutrientAmounts =
         DayTotals.sum(entries(date).map { it.amounts() })

@@ -27,6 +27,8 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.domain.Macros
 import dev.loosewire.lightfare.domain.Water
 import kotlinx.coroutines.delay
+import java.time.Clock
+import java.time.LocalTime
 
 /** The only panel inset. Both sides use it, so the content is symmetric and full width. */
 const val PANEL_INSET_UNITS = 1f
@@ -217,7 +219,26 @@ fun WaterBlocks(
 }
 
 object Meals {
-    val ALL = listOf("BREAKFAST", "LUNCH", "DINNER", "SNACKS")
+    const val BREAKFAST = "BREAKFAST"
+    const val LUNCH = "LUNCH"
+    const val DINNER = "DINNER"
+    const val SNACKS = "SNACKS"
+
+    val ALL = listOf(BREAKFAST, LUNCH, DINNER, SNACKS)
 
     fun label(meal: String): String = meal.lowercase().replaceFirstChar { it.uppercase() }
+
+    /**
+     * The meal a quick add should suggest: breakfast 04–10, lunch 10–15, dinner 15–21,
+     * snacks for the late and overnight hours.
+     */
+    fun forHour(hour: Int): String = when (Math.floorMod(hour, 24)) {
+        in 4..9 -> BREAKFAST
+        in 10..14 -> LUNCH
+        in 15..20 -> DINNER
+        else -> SNACKS
+    }
+
+    fun forClock(clock: Clock = Clock.systemDefaultZone()): String =
+        forHour(LocalTime.now(clock).hour)
 }

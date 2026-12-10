@@ -46,6 +46,7 @@ class BackupCodecTest {
         barcodes = listOf(BarcodeBackup("0123456789012", 12_345, "Banana")),
         water = listOf(WaterBackup(1, "2026-12-09", 500.0, 11L)),
         fasts = listOf(FastBackup(1, 1_000L, 2_000L, 16), FastBackup(2, 3_000L, null, 18)),
+        skips = listOf(MealSkipBackup("2026-12-09", "LUNCH", 13L)),
         settings = SettingsBackup(
             unitSystem = "IMPERIAL",
             heightCm = 178.0,
@@ -91,13 +92,17 @@ class BackupCodecTest {
         assertTrue(settings.fastingEnabled)
         assertEquals(45.0, settings.netCarbCeilingG)
         assertEquals(document.settings, settings.toBackup())
+
+        val skip = document.skips.single().toEntity()
+        assertEquals("LUNCH", skip.meal)
+        assertEquals(document.skips.single(), skip.toBackup())
     }
 
     @Test
     fun rejectsAnUnknownSchema() {
-        val text = BackupCodec.encode(document).replace("\"schema\":2", "\"schema\":3")
+        val text = BackupCodec.encode(document).replace("\"schema\":3", "\"schema\":4")
         val error = assertFailsWith<IllegalArgumentException> { BackupCodec.decode(text) }
-        assertEquals("Unsupported backup schema 3", error.message)
+        assertEquals("Unsupported backup schema 4", error.message)
     }
 
     @Test
@@ -113,6 +118,7 @@ class BackupCodecTest {
         val settings = decoded.settings!!.toEntity()
         assertFalse(settings.fastingEnabled)
         assertNull(settings.netCarbCeilingG)
+        assertTrue(decoded.skips.isEmpty())
         assertEquals(30.0, Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()))
     }
 

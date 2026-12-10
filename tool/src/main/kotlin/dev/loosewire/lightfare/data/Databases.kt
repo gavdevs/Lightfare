@@ -28,10 +28,11 @@ abstract class FoodDatabase : RoomDatabase() {
         BarcodeEntity::class,
         WaterEntity::class,
         FastEntity::class,
+        MealSkipEntity::class,
         SettingsEntity::class,
         TargetEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -41,6 +42,7 @@ abstract class LightfareDatabase : RoomDatabase() {
     abstract fun barcodeDao(): BarcodeDao
     abstract fun waterDao(): WaterDao
     abstract fun fastDao(): FastDao
+    abstract fun mealSkipDao(): MealSkipDao
     abstract fun settingsDao(): SettingsDao
     abstract fun targetDao(): TargetDao
 }
@@ -112,8 +114,27 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(database: SupportSQLiteDatabase) = SettingsMigrationV4.apply(database)
 }
 
+/**
+ * v5 adds a meal-level skip flag. The table is independent of entries, so migrating cannot alter
+ * a logged meal, its totals or a running fast.
+ */
+internal object MealSkipMigrationV5 {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS meal_skips (" +
+            "date TEXT NOT NULL, meal TEXT NOT NULL, created_at INTEGER NOT NULL, " +
+            "PRIMARY KEY(date, meal))"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(CREATE_TABLE)
+    }
+}
+
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(database: SupportSQLiteDatabase) = MealSkipMigrationV5.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {
