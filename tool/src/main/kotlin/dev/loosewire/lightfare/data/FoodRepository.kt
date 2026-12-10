@@ -14,7 +14,11 @@ data class FoodServing(
     val grams: Double,
 )
 
-/** One searchable food: shipped USDA data, a local custom food, or a cached Fat Secret food. */
+/**
+ * One searchable food: shipped USDA data, a local custom food, or a cached Fat Secret food.
+ * [category] is the USDA browse category or the brand; it is empty when the source has neither,
+ * never the provider's own name.
+ */
 data class FoodChoice(
     val foodId: Long?,
     val name: String,
@@ -40,7 +44,7 @@ fun RemoteFood.toChoice(): FoodChoice {
     return FoodChoice(
         foodId = null,
         name = name,
-        category = brand?.takeIf { it.isNotBlank() } ?: FoodSource.FAT_SECRET,
+        category = brand?.takeIf { it.isNotBlank() }.orEmpty(),
         servingGrams = serving.grams,
         servingLabel = serving.label,
         per100g = per100g,
@@ -82,7 +86,7 @@ class FoodRepository(
             FoodChoice(
                 foodId = null,
                 name = food.name,
-                category = "custom",
+                category = "",
                 servingGrams = food.servingGrams,
                 servingLabel = food.servingLabel,
                 per100g = food.amountsPer100g(),

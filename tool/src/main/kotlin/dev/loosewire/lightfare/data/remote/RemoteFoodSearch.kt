@@ -6,7 +6,11 @@ import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.toChoice
 import dev.loosewire.lightfare.domain.RemoteFailure
 
-/** The bundled fallback plus, when it produced data, the Fat Secret rows ahead of it. */
+/**
+ * The bundled matches, then, when the call produced data, the Fat Secret rows. Bundled search is
+ * an exact-token prefix match over local text, so its rows are the more precise answers and — the
+ * only ones with household portions — they belong above the provider's fuzzy hits.
+ */
 data class FoodSearch(
     val results: List<FoodChoice>,
     val failure: RemoteFailure? = null,
@@ -27,7 +31,7 @@ class RemoteFoodSearch(
         val local = bundled.search(text, limit)
         if (!client.configured) return FoodSearch(local)
         return when (val remote = client.search(text)) {
-            is RemoteResult.Ok -> FoodSearch(remote.value.map { it.toChoice() } + local)
+            is RemoteResult.Ok -> FoodSearch(local + remote.value.map { it.toChoice() })
             is RemoteResult.Failed -> FoodSearch(local, remote.failure)
         }
     }
