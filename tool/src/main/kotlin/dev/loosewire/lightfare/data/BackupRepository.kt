@@ -103,6 +103,10 @@ class BackupRepository(
             settings.upsert(stored.toEntity())
             // Targets are derived from settings; drop the cached row so the next read recomputes.
             targets.deleteAll()
+            // Fasting off means absent: an imported backup must not leave an invisible open fast.
+            if (!stored.fastingEnabled) {
+                fasts.active()?.let { active -> fasts.update(active.copy(endMillis = clock())) }
+            }
             settingsRestored = true
         }
 

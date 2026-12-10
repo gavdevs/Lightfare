@@ -41,6 +41,8 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.FastAlerts
+import dev.loosewire.lightfare.data.LightFastAlertSink
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DailyTargets
@@ -71,6 +73,7 @@ data class HomeState(
     val waterGoalMl: Double = 2500.0,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val activeFastStart: Long? = null,
+    val fastingEnabled: Boolean = false,
     val fastPresetHours: Int = 16,
     val weekKcal: Map<String, Double?> = emptyMap(),
     val hasEntries: Boolean = false,
@@ -119,6 +122,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
 
     fun toggleFast() {
         val current = _state.value
+        if (!current.fastingEnabled) return
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -147,6 +151,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             waterGoalMl = settings.waterGoalMl,
             unitSystem = settings.unitSystem(),
             activeFastStart = active?.takeIf { it.endMillis == null }?.startMillis,
+            fastingEnabled = settings.fastingEnabled,
             fastPresetHours = active?.presetHours ?: settings.fastingPresetHours,
             weekKcal = repository.kcalByDay(Sparkline.datesEnding(today)),
             hasEntries = dayEntries.isNotEmpty(),
@@ -158,7 +163,10 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
 class HomeScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, HomeViewModel>(sealedActivity) {
 
-    private val repository = DiaryRepository(Databases.user(lightContext))
+    private val repository = DiaryRepository(
+        Databases.user(lightContext),
+        alerts = FastAlerts(LightFastAlertSink(lightContext.notifications)),
+    )
 
     override val viewModelClass: Class<HomeViewModel>
         get() = HomeViewModel::class.java
@@ -199,22 +207,22 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                 }
 
                 LightBottomBar(
-                    items = listOf(
-                        LightBarButton.Text(
-                            text = "FAST",
-                            onClick = {
-                                navigateTo({ FastScreen(it) }) {
-                                    viewModel.refresh()
-                                }
-                            },
-                        ),
-                        LightBarButton.Text(
-                            text = "DIARY",
-                            onClick = {
-                                navigateTo({ DiaryScreen(it) })
-                            },
-                        ),
-                    ),
+                    items = buildList {
+                        // No fasting action while fasting is off: settings owns the switch.
+                        if (state.fastingEnabled) {
+                            add(
+                                LightBarButton.Text(
+                                    text = "FAST",
+                                    onClick = {
+                                        navigateTo({ FastScreen(it) }) {
+                                            viewModel.refresh()
+                                        }
+                                    },
+                                ),
+                            )
+                        }
+                        add(LightBarButton.Text(text = "DIARY", onClick = { navigateTo({ DiaryScreen(it) }) }))
+                    },
                 )
             }
         }
@@ -255,7 +263,7 @@ private fun HomePanel(
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
 
-        HomeSection.ORDER.forEachIndexed { index, section ->
+        HomeSection.order(state.fastingEnabled).forEachIndexed { index, section ->
             if (index > 0) SectionDivider()
             when (section) {
                 HomeSection.REMAINING -> RemainingSection(
@@ -367,20 +375,18 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
         )
 
         val ceiling = targets?.netCarbCeilingG
-        if (ceiling != null) {
-            val under = DayTotals.underNetCarbCeiling(totals.netCarbsG, ceiling)
-            val comparison = when (under) {
-                true -> "UNDER"
-                false -> "OVER"
-                null -> "UNKNOWN"
-            }
-            LightText(
-                text = "NET CARBS ${Format.grams(totals.netCarbsG)} G · $comparison ${Format.grams(ceiling)} G",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp()),
-            )
+        val netCarbs = totals.netCarbsG
+        val comparison = when (DayTotals.underNetCarbCeiling(netCarbs, ceiling)) {
+            true -> " · UNDER ${Format.grams(ceiling)} G"
+            false -> " · OVER ${Format.grams(ceiling)} G"
+            null -> ""
         }
+        LightText(
+            text = "NET CARBS ${Format.grams(netCarbs)} G$comparison",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp()),
+        )
     }
 }
 

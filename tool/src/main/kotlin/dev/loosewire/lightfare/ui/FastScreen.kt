@@ -36,6 +36,8 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.FastAlerts
+import dev.loosewire.lightfare.data.LightFastAlertSink
 import dev.loosewire.lightfare.domain.Fasting
 import dev.loosewire.lightfare.domain.FastingPreset
 import kotlinx.coroutines.Dispatchers
@@ -110,18 +112,19 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
     }
 
     fun setCustomHours(hours: Int) {
-        if (hours !in 1..72) return
+        if (hours !in 1..23) return
         _state.update { it.copy(selected = FastingPreset.CUSTOM, customHours = hours) }
     }
 
     fun start() {
         val hours = _state.value.selectedHours
-        if (hours !in 1..72) return
+        if (hours !in 1..23) return
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    repository.startFast(hours)
+                    // Persist the chosen window first, then start; the start schedules its alert.
                     repository.saveFastPreset(hours)
+                    repository.startFast(hours)
                 }
             }
             result.onFailure { error ->
@@ -143,7 +146,10 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
 class FastScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, FastScreenViewModel>(sealedActivity) {
 
-    private val repository = DiaryRepository(Databases.user(lightContext))
+    private val repository = DiaryRepository(
+        Databases.user(lightContext),
+        alerts = FastAlerts(LightFastAlertSink(lightContext.notifications)),
+    )
 
     override val viewModelClass: Class<FastScreenViewModel>
         get() = FastScreenViewModel::class.java

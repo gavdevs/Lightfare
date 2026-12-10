@@ -31,7 +31,7 @@ abstract class FoodDatabase : RoomDatabase() {
         SettingsEntity::class,
         TargetEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -91,7 +91,29 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-val LIGHTFARE_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/**
+ * v4 makes fasting opt-in and lets the user carry a custom net-carb ceiling. Both columns are
+ * additive with defaults, so an install that holds entries, fasts or a running fast keeps them;
+ * an existing row reads back as fasting off with no custom ceiling.
+ */
+internal object SettingsMigrationV4 {
+    const val ADD_FASTING_ENABLED =
+        "ALTER TABLE settings ADD COLUMN fasting_enabled INTEGER NOT NULL DEFAULT 0"
+    const val ADD_NET_CARB_CEILING =
+        "ALTER TABLE settings ADD COLUMN net_carb_ceiling_g REAL"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(ADD_FASTING_ENABLED)
+        database.execSQL(ADD_NET_CARB_CEILING)
+    }
+}
+
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(database: SupportSQLiteDatabase) = SettingsMigrationV4.apply(database)
+}
+
+val LIGHTFARE_MIGRATIONS: Array<Migration> =
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
 object Databases {

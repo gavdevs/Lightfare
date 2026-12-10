@@ -48,7 +48,7 @@ object Targets {
             proteinG = macros.proteinG,
             carbohydrateG = macros.carbohydrateG,
             fatG = macros.fatG,
-            netCarbCeilingG = Presets.netCarbCeilingG(preset),
+            netCarbCeilingG = Presets.defaultCeiling(preset),
         )
     }
 }

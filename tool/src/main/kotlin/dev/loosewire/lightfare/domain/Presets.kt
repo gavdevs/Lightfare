@@ -35,10 +35,15 @@ object Presets {
         DietPreset.MEDITERRANEAN -> MacroSplit(20, 45, 35)
     }
 
-    fun netCarbCeilingG(preset: DietPreset): Double? = when (preset) {
+    /** The ceiling a preset implies on its own; keto carries one, the rest do not. */
+    fun defaultCeiling(preset: DietPreset): Double? = when (preset) {
         DietPreset.KETO -> KETO_NET_CARB_CEILING_G
         else -> null
     }
+
+    /** A user's custom ceiling wins outright; unset falls back to the preset's default. */
+    fun effectiveCeiling(customG: Double?, preset: DietPreset): Double? =
+        customG ?: defaultCeiling(preset)
 
     fun macroGrams(calorieGoal: Double, preset: DietPreset): MacroGrams {
         val split = split(preset)

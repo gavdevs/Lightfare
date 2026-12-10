@@ -131,6 +131,8 @@ data class SettingsEntity(
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
     @ColumnInfo(name = "default_unit", defaultValue = "SERVING") val defaultUnit: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "fasting_enabled", defaultValue = "0") val fastingEnabled: Boolean = false,
+    @ColumnInfo(name = "net_carb_ceiling_g") val netCarbCeilingG: Double? = null,
 )
 
 @Entity(tableName = "targets")

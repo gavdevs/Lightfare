@@ -7,6 +7,7 @@ import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.Presets
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.Targets
 import dev.loosewire.lightfare.domain.Units
@@ -53,6 +54,7 @@ data class CopyDay(val date: String, val items: Int, val kcal: Double)
 class DiaryRepository(
     private val database: LightfareDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val alerts: FastAlerts = FastAlerts(null),
 ) {
     private val entries = database.entryDao()
     private val days = database.dayDao()
@@ -74,10 +76,33 @@ class DiaryRepository(
         return created
     }
 
+    /**
+     * Saves the whole settings snapshot and keeps fasting consistent with it: disabling closes any
+     * open fast instead of leaving it running invisibly, and a new window retimes the open fast and
+     * its alert from the fast's real start.
+     */
     suspend fun saveSettings(settings: SettingsEntity): SettingsEntity {
+        val previous = settingsDao.get()
         val updated = settings.copy(id = 1, updatedAt = clock())
         settingsDao.upsert(updated)
         targetDao.upsert(targetsFor(updated))
+
+        val active = fasts.active()
+        if (active != null && previous != null) {
+            when {
+                previous.fastingEnabled && !updated.fastingEnabled -> {
+                    fasts.update(active.copy(endMillis = clock()))
+                    alerts.cancel(active.id)
+                }
+
+                previous.fastingPresetHours != updated.fastingPresetHours -> {
+                    val retimed = active.copy(presetHours = updated.fastingPresetHours)
+                    fasts.update(retimed)
+                    alerts.cancel(retimed.id)
+                    alerts.schedule(retimed)
+                }
+            }
+        }
         return updated
     }
 
@@ -126,14 +151,19 @@ class DiaryRepository(
         val active = fasts.active()
         if (active != null) return active
         val created = FastEntity(startMillis = clock(), endMillis = null, presetHours = presetHours)
-        created.copy(id = fasts.insert(created))
-        return created
+        val stored = created.copy(id = fasts.insert(created))
+        alerts.schedule(stored)
+        return stored
     }
 
     suspend fun stopFast() {
         val active = fasts.active() ?: return
         fasts.update(active.copy(endMillis = clock()))
+        alerts.cancel(active.id)
     }
+
+    /** Whether a completion alert can actually reach the user; fasting works either way. */
+    fun alertsAvailable(): Boolean = alerts.canAlert()
 
     suspend fun log(
         choice: FoodChoice,
@@ -234,8 +264,7 @@ class DiaryRepository(
     }
 
     suspend fun saveFastPreset(hours: Int) {
-        val stored = settings()
-        settingsDao.upsert(stored.copy(fastingPresetHours = hours, updatedAt = clock()))
+        saveSettings(settings().copy(fastingPresetHours = hours))
     }
 
     fun today(): String = DayKey.today()
@@ -255,7 +284,7 @@ class DiaryRepository(
             proteinG = daily.proteinG,
             carbohydrateG = daily.carbohydrateG,
             fatG = daily.fatG,
-            netCarbCeilingG = daily.netCarbCeilingG,
+            netCarbCeilingG = Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()),
             computedAt = clock(),
         )
     }

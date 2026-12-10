@@ -2,6 +2,7 @@ package dev.loosewire.lightfare.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -152,5 +153,12 @@ class HomeSectionOrderTest {
             HomeSection.ORDER.indexOf(HomeSection.MICRONUTRIENTS) >
                 HomeSection.ORDER.indexOf(HomeSection.FASTING),
         )
+    }
+
+    @Test
+    fun fastingSectionOnlyExistsWhenEnabled() {
+        assertFalse(HomeSection.order(fastingEnabled = false).contains(HomeSection.FASTING))
+        assertTrue(HomeSection.order(fastingEnabled = true).contains(HomeSection.FASTING))
+        assertEquals(HomeSection.ORDER, HomeSection.order(fastingEnabled = true))
     }
 }

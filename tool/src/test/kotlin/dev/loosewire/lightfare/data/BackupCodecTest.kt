@@ -1,9 +1,12 @@
 package dev.loosewire.lightfare.data
 
+import dev.loosewire.lightfare.domain.Presets
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BackupCodecTest {
     private val document = BackupDocument(
@@ -54,9 +57,11 @@ class BackupCodecTest {
             goalRateKgPerWeek = -0.25,
             dietPreset = "KETO",
             waterGoalMl = 2500.0,
-            fastingPresetHours = 16,
+            fastingPresetHours = 18,
             defaultUnit = "GRAM",
             updatedAt = 12L,
+            fastingEnabled = true,
+            netCarbCeilingG = 45.0,
         ),
     )
 
@@ -83,14 +88,39 @@ class BackupCodecTest {
 
         val settings = document.settings!!.toEntity()
         assertEquals("GRAM", settings.defaultUnit)
+        assertTrue(settings.fastingEnabled)
+        assertEquals(45.0, settings.netCarbCeilingG)
         assertEquals(document.settings, settings.toBackup())
     }
 
     @Test
-    fun rejectsAnotherSchema() {
-        val text = BackupCodec.encode(document).replace("\"schema\":1", "\"schema\":2")
+    fun rejectsAnUnknownSchema() {
+        val text = BackupCodec.encode(document).replace("\"schema\":2", "\"schema\":3")
         val error = assertFailsWith<IllegalArgumentException> { BackupCodec.decode(text) }
-        assertEquals("Unsupported backup schema 2", error.message)
+        assertEquals("Unsupported backup schema 3", error.message)
+    }
+
+    @Test
+    fun aSchemaOneBackupStillImportsWithFastingOff() {
+        val legacy = """
+            {"schema":1,"exportedAt":1,"settings":{
+              "unitSystem":"METRIC","heightCm":178.0,"weightKg":75.0,"age":30,
+              "sex":"MALE","activity":"MODERATE","goalWeightKg":70.0,
+              "goalRateKgPerWeek":-0.25,"dietPreset":"KETO","waterGoalMl":2500.0,
+              "fastingPresetHours":16,"defaultUnit":"SERVING","updatedAt":1}}
+        """.trimIndent()
+        val decoded = BackupCodec.decode(legacy)
+        val settings = decoded.settings!!.toEntity()
+        assertFalse(settings.fastingEnabled)
+        assertNull(settings.netCarbCeilingG)
+        assertEquals(30.0, Presets.effectiveCeiling(settings.netCarbCeilingG, settings.dietPreset()))
+    }
+
+    @Test
+    fun freshSettingsDefaultFastingToOff() {
+        val settings = SettingsDefaults.settings
+        assertFalse(settings.fastingEnabled)
+        assertNull(settings.netCarbCeilingG)
     }
 
     @Test

@@ -89,6 +89,9 @@ data class SettingsBackup(
     val fastingPresetHours: Int,
     val defaultUnit: String,
     val updatedAt: Long,
+    /** Absent in schema 1 backups; a fast from that era imports as off with no custom ceiling. */
+    val fastingEnabled: Boolean = false,
+    val netCarbCeilingG: Double? = null,
 )
 
 @Serializable
@@ -114,7 +117,9 @@ data class NutrientBackup(
 )
 
 object BackupCodec {
-    const val SCHEMA = 1
+    /** 2 adds the fasting switch and the custom net-carb ceiling to the settings payload. */
+    const val SCHEMA = 2
+    private const val LEGACY_SCHEMA = 1
 
     private val json = Json {
         encodeDefaults = true
@@ -131,7 +136,7 @@ object BackupCodec {
         } catch (exception: IllegalArgumentException) {
             throw IllegalArgumentException("Not a Lightfare backup", exception)
         }
-        require(document.schema == SCHEMA) {
+        require(document.schema in LEGACY_SCHEMA..SCHEMA) {
             "Unsupported backup schema ${document.schema}"
         }
         return document
@@ -301,6 +306,8 @@ fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,
+    fastingEnabled = fastingEnabled,
+    netCarbCeilingG = netCarbCeilingG,
 )
 
 fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
@@ -318,4 +325,6 @@ fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
     fastingPresetHours = fastingPresetHours,
     defaultUnit = defaultUnit,
     updatedAt = updatedAt,
+    fastingEnabled = fastingEnabled,
+    netCarbCeilingG = netCarbCeilingG,
 )

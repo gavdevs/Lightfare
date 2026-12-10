@@ -1,5 +1,6 @@
 package dev.loosewire.lightfare.ui
 
+import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
@@ -39,6 +41,8 @@ import dev.loosewire.lightfare.data.BackupFiles
 import dev.loosewire.lightfare.data.BackupRepository
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
+import dev.loosewire.lightfare.data.FastAlerts
+import dev.loosewire.lightfare.data.LightFastAlertSink
 import dev.loosewire.lightfare.data.ImportCounts
 import dev.loosewire.lightfare.data.ImportPreview
 import dev.loosewire.lightfare.data.SettingsDefaults
@@ -62,10 +66,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+private data class LoadedSettings(
+    val settings: SettingsEntity,
+    val targets: DailyTargets,
+    val files: List<String>,
+    val alertsAllowed: Boolean,
+)
+
 data class SettingsState(
     val loaded: Boolean = false,
     val settings: SettingsEntity = SettingsDefaults.settings,
     val targets: DailyTargets? = null,
+    val alertsAllowed: Boolean = false,
     val files: List<String> = emptyList(),
     val confirmClear: Boolean = false,
     val importFile: String? = null,
@@ -94,17 +106,22 @@ class SettingsViewModel(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val settings = diary.settings()
-                    Triple(settings, diary.targets(), files.list())
+                    LoadedSettings(
+                        settings = diary.settings(),
+                        targets = diary.targets(),
+                        files = files.list(),
+                        alertsAllowed = diary.alertsAvailable(),
+                    )
                 }
             }
-            result.onSuccess { (settings, targets, listed) ->
+            result.onSuccess { loaded ->
                 _state.update {
                     it.copy(
                         loaded = true,
-                        settings = settings,
-                        targets = targets,
-                        files = listed,
+                        settings = loaded.settings,
+                        targets = loaded.targets,
+                        alertsAllowed = loaded.alertsAllowed,
+                        files = loaded.files,
                         error = null,
                     )
                 }
@@ -154,12 +171,33 @@ class SettingsViewModel(
         }
     }
 
+    fun toggleFasting() {
+        update { it.copy(fastingEnabled = !it.fastingEnabled) }
+    }
+
+    /** 12 · 14 · 16 · 18 · 20, then wraps; a custom hour value moves to the next preset above it. */
     fun cycleFastingPreset() {
+        val presets = listOf(12, 14, 16, 18, 20)
         update {
-            val presets = listOf(16, 18, 20)
-            val current = presets.indexOf(it.fastingPresetHours).takeIf { index -> index >= 0 } ?: 0
-            it.copy(fastingPresetHours = presets[(current + 1) % presets.size])
+            it.copy(
+                fastingPresetHours = presets.firstOrNull { hours -> hours > it.fastingPresetHours }
+                    ?: presets.first(),
+            )
         }
+    }
+
+    fun setFastingHours(hours: Int) {
+        if (hours !in 1..23) return reportError("FASTING WINDOW MUST BE 1-23 HOURS")
+        update { it.copy(fastingPresetHours = hours) }
+    }
+
+    fun setNetCarbCeilingG(grams: Double) {
+        if (grams !in 1.0..200.0) return reportError("NET CARB CEILING MUST BE 1-200 G")
+        update { it.copy(netCarbCeilingG = grams) }
+    }
+
+    fun clearNetCarbCeiling() {
+        update { it.copy(netCarbCeilingG = null) }
     }
 
     fun cycleGoalRate() {
@@ -337,7 +375,10 @@ class SettingsViewModel(
 class SettingsScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, SettingsViewModel>(sealedActivity) {
 
-    private val diary = DiaryRepository(Databases.user(lightContext))
+    private val diary = DiaryRepository(
+        Databases.user(lightContext),
+        alerts = FastAlerts(LightFastAlertSink(lightContext.notifications)),
+    )
     private val backup = BackupRepository(Databases.user(lightContext))
     private val files = BackupFiles(lightContext.fileShare)
 
@@ -349,6 +390,7 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
+        val notificationPermission = rememberPermissionRequestLauncher(Manifest.permission.POST_NOTIFICATIONS)
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -375,7 +417,28 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                         onActivity = viewModel::cycleActivity,
                         onDietPreset = viewModel::cycleDietPreset,
                         onGoalRate = viewModel::cycleGoalRate,
+                        onFastingToggle = {
+                            val enabling = !state.settings.fastingEnabled
+                            viewModel.toggleFasting()
+                            // Asking again after a refusal would block nothing; the fast still runs.
+                            if (enabling) notificationPermission?.launch()
+                        },
                         onFastingPreset = viewModel::cycleFastingPreset,
+                        onFastingHours = {
+                            editNumber(
+                                "Fasting window (hours)",
+                                state.settings.fastingPresetHours.toDouble(),
+                            ) { value -> viewModel.setFastingHours(value.toInt()) }
+                        },
+                        onNetCarbCeiling = {
+                            editNumber(
+                                "Net carb ceiling (g)",
+                                state.settings.netCarbCeilingG
+                                    ?: state.targets?.netCarbCeilingG
+                                    ?: 30.0,
+                            ) { value -> viewModel.setNetCarbCeilingG(value) }
+                        },
+                        onNetCarbClear = viewModel::clearNetCarbCeiling,
                         onHeight = {
                             editNumber(
                                 "Height (${state.heightUnit()})",
@@ -480,7 +543,11 @@ private fun SettingsPanel(
     onActivity: () -> Unit,
     onDietPreset: () -> Unit,
     onGoalRate: () -> Unit,
+    onFastingToggle: () -> Unit,
     onFastingPreset: () -> Unit,
+    onFastingHours: () -> Unit,
+    onNetCarbCeiling: () -> Unit,
+    onNetCarbClear: () -> Unit,
     onHeight: () -> Unit,
     onWeight: () -> Unit,
     onGoalWeight: () -> Unit,
@@ -548,20 +615,39 @@ private fun SettingsPanel(
                 "P ${Format.grams(targets.proteinG)} G · C ${Format.grams(targets.carbohydrateG)} G · " +
                     "F ${Format.grams(targets.fatG)} G PER DAY",
             )
-            targets.netCarbCeilingG?.let { ceiling ->
-                SettingRow("NET CARB CEILING", "${Format.grams(ceiling)} G", null)
+            val ceiling = targets.netCarbCeilingG
+            SettingRow(
+                "NET CARB CEILING",
+                when {
+                    settings.netCarbCeilingG != null ->
+                        "${Format.grams(settings.netCarbCeilingG)} G · CUSTOM"
+
+                    ceiling != null -> "${Format.grams(ceiling)} G · PRESET"
+                    else -> "NONE"
+                },
+                onNetCarbCeiling,
+            )
+            if (settings.netCarbCeilingG != null) {
+                SettingRow("CEILING", "USE PRESET", onNetCarbClear)
             }
         }
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Kicker("WATER & FASTING")
         SettingRow("WATER GOAL", Units.formatVolume(settings.waterGoalMl, system), onWaterGoal)
-        SettingRow(
-            "FASTING PRESET",
-            FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
-                ?: "${settings.fastingPresetHours}H",
-            onFastingPreset,
-        )
+        SettingRow("FASTING", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
+        if (settings.fastingEnabled) {
+            SettingRow(
+                "WINDOW",
+                FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
+                    ?: "${settings.fastingPresetHours}H",
+                onFastingPreset,
+            )
+            SettingRow("SET WINDOW", "TAP TO ENTER", onFastingHours)
+            if (!state.alertsAllowed) {
+                Note("NOTIFICATIONS OFF · NO ALERT")
+            }
+        }
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Kicker("DATA")

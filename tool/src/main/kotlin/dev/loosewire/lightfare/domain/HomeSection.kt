@@ -19,5 +19,9 @@ enum class HomeSection {
             MICRONUTRIENTS,
             WEEK,
         )
+
+        /** Fasting off means absent: no placeholder row, no dead tap target. */
+        fun order(fastingEnabled: Boolean): List<HomeSection> =
+            if (fastingEnabled) ORDER else ORDER.filterNot { it == FASTING }
     }
 }
