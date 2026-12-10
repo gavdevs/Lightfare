@@ -62,6 +62,9 @@ import kotlin.math.roundToLong
 private const val ROW_GAP_UNITS = 0.6f
 private const val HEADER_GAP_UNITS = 0.4f
 private const val ROW_MIN_HEIGHT_UNITS = 1.5f
+
+/** The window control is a full-width row, two units tall so the whole strip is a target. */
+private const val WINDOW_ROW_HEIGHT_UNITS = 2f
 private const val ACTION_HEIGHT_UNITS = 2.5f
 private val PRESET_HOURS = listOf(12, 14, 16, 18, 20)
 
@@ -254,6 +257,7 @@ class FastScreen(
                 }
 
                 Footer(
+                    panel = Panel.FAST,
                     history = history,
                     onBack = { goBack() },
                     onAdd = {
@@ -326,6 +330,7 @@ private fun FastPanel(
         Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
         WindowRow(
             hours = state.windowHours,
+            startMillis = state.activeStart,
             expanded = state.windowEditorOpen,
             onClick = onWindow,
         )
@@ -390,13 +395,27 @@ private fun StartEndRow(active: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The chosen window is a row of its own; tapping it opens the editor directly beneath. */
+/**
+ * The window is a full-width two-unit row, not an inline chip: the whole strip opens the editor,
+ * so a press near the label works as well as one on the value.
+ */
 @Composable
-private fun WindowRow(hours: Int, expanded: Boolean, onClick: () -> Unit) {
+private fun WindowRow(
+    hours: Int,
+    startMillis: Long?,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    // The row names the eating time the window implies; while a fast runs, it counts from the
+    // fast's start, otherwise from now, so the row still says something before the first fast.
+    val now = rememberNow(intervalMillis = 60_000L)
+    val eatsAt = Fasting.targetEndMillis(startMillis ?: now, hours)
+        ?.let { " · EATS ${Format.clockTime(it)}" }
+        .orEmpty()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = ROW_MIN_HEIGHT_UNITS.gridUnitsAsDp())
+            .heightIn(min = WINDOW_ROW_HEIGHT_UNITS.gridUnitsAsDp())
             .lightClickable(onClick = onClick)
             .semantics { contentDescription = "Change the fasting window" },
         verticalAlignment = Alignment.CenterVertically,
@@ -409,7 +428,7 @@ private fun WindowRow(hours: Int, expanded: Boolean, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         LightText(
-            text = Fasting.windowLabel(hours),
+            text = Fasting.windowLabel(hours) + eatsAt,
             variant = LightTextVariant.Detail,
             maxLines = 1,
         )
