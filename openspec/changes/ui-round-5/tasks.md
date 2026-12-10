@@ -5,7 +5,7 @@
 - [ ] L1 `footerSlots` returns the same five slots on every panel, left to right: home, diary, quick
       add, fasting, settings; `Panel.LIBRARY` stays for the add flow; `FooterSlot` carries
       `HOME`, `DIARY`, `QUICK_ADD`, `FASTING`, `SETTINGS`, plus the item view's `TRASH` and `CHECK`.
-- [ ] L2 Glyphs: home (`LIGHT_LOGO`), diary (`LIST`), quick add (`ADD`), fasting (`ALARM`), settings
+- [ ] L2 Glyphs: home (`ACCEPT`), diary (`LIST`), quick add (`ADD`), fasting (`ALARM`), settings
       (`SETTINGS`); no locally drawn navigation mark. `CONTROL_GLYPH_UNITS` stays 1.5 and
       `FOOTER_HEIGHT_UNITS` stays 3.
 - [ ] L3 Slot taps open the destination at root level: history cleared, panel swapped, no stacking.
