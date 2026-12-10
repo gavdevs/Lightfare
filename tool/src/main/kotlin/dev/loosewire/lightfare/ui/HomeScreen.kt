@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -61,7 +62,11 @@ import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.Fasting
+import dev.loosewire.lightfare.domain.Gauge
+import dev.loosewire.lightfare.domain.GaugeReading
 import dev.loosewire.lightfare.domain.HomeSection
+import dev.loosewire.lightfare.domain.MacroShade
+import dev.loosewire.lightfare.domain.Macros
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.NutrientStatus
 import dev.loosewire.lightfare.domain.Nutrients
@@ -320,11 +325,7 @@ private fun HomePanel(
     val goalKcal = targets?.kcal ?: 0.0
     val consumed = state.totals.energyKcal ?: if (state.hasEntries) null else 0.0
     val remaining = consumed?.let { goalKcal - it }
-    val consumedFraction = if (consumed != null && goalKcal > 0.0) {
-        (consumed / goalKcal).coerceIn(0.0, 1.0).toFloat()
-    } else {
-        null
-    }
+    val rail = Gauge.of(consumed, goalKcal)
     val micros = Nutrients.rankedMicros(state.totals)
     val week = Sparkline.week(state.today, state.weekKcal)
 
@@ -344,7 +345,7 @@ private fun HomePanel(
                     remainingKcal = remaining,
                     consumedKcal = consumed,
                     goalKcal = goalKcal,
-                    fraction = consumedFraction,
+                    rail = rail,
                 )
 
                 HomeSection.MACROS -> MacrosSection(state.totals, targets)
@@ -394,7 +395,7 @@ private fun RemainingSection(
     remainingKcal: Double?,
     consumedKcal: Double?,
     goalKcal: Double,
-    fraction: Float?,
+    rail: GaugeReading?,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(glyph = Glyph.FLAME, label = "TODAY · ${DayKey.shortLabel(today)}")
@@ -413,9 +414,14 @@ private fun RemainingSection(
                 modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
             )
         }
-        Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
-        TrackBar(fraction)
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+        // Two grid units above and below: the rail is data, never a rule between sections.
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
+        Rail(
+            heightUnits = 1f,
+            fill = rail?.fill,
+            goalTick = rail?.ceiling,
+        )
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         Row(modifier = Modifier.fillMaxWidth()) {
             LightText(
                 text = consumedKcal?.let { "${Format.integer(it)} IN" } ?: "INTAKE UNKNOWN",
@@ -434,43 +440,58 @@ private fun RemainingSection(
 
 @Composable
 private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
+    val shares = Macros.energyShares(totals.proteinG, totals.carbohydrateG, totals.fatG)
+    val ceiling = targets?.netCarbCeilingG
+    val netCarbs = totals.netCarbsG
+    val gauge = Gauge.of(netCarbs, ceiling)
+    val netCarbAmount = netCarbs?.let { "${Format.grams(it)} G" } ?: "UNKNOWN"
+    val netCarbState = when (DayTotals.underNetCarbCeiling(netCarbs, ceiling)) {
+        true -> " · UNDER ${Format.grams(ceiling)} G"
+        false -> " · OVER ${Format.grams(ceiling)} G"
+        null -> ""
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(glyph = Glyph.LEAF, label = "MACROS")
         Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-        MacroRow("PROTEIN", totals.proteinG, targets?.proteinG)
+        MacroRow("PROTEIN", MacroShade.PROTEIN, totals.proteinG, targets?.proteinG)
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
-        MacroRow("CARBS", totals.carbohydrateG, targets?.carbohydrateG)
+        MacroRow("CARBS", MacroShade.CARBOHYDRATE, totals.carbohydrateG, targets?.carbohydrateG)
         Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
-        MacroRow("FAT", totals.fatG, targets?.fatG)
-        Spacer(modifier = Modifier.height(0.35f.gridUnitsAsDp()))
-        MacroEnergyBar(
-            proteinG = totals.proteinG,
-            carbohydrateG = totals.carbohydrateG,
-            fatG = totals.fatG,
-        )
-
-        val ceiling = targets?.netCarbCeilingG
-        val netCarbs = totals.netCarbsG
-        val comparison = when (DayTotals.underNetCarbCeiling(netCarbs, ceiling)) {
-            true -> " · UNDER ${Format.grams(ceiling)} G"
-            false -> " · OVER ${Format.grams(ceiling)} G"
-            null -> ""
-        }
+        MacroRow("FAT", MacroShade.FAT, totals.fatG, targets?.fatG)
+        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
+        MacroEnergyBar(shares)
+        // Two grid units keep the bar from reading as one block with the net-carb line.
+        Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         LightText(
-            text = "NET CARBS ${Format.grams(netCarbs)} G$comparison",
+            text = "NET CARBS $netCarbAmount$netCarbState",
             variant = LightTextVariant.Detail,
             lighten = true,
-            modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp()),
         )
+        if (gauge != null) {
+            Spacer(modifier = Modifier.height(0.3f.gridUnitsAsDp()))
+            Rail(
+                heightUnits = 1f,
+                fill = gauge.fill,
+                goalTick = gauge.ceiling,
+            )
+        }
     }
 }
 
 @Composable
-private fun MacroRow(label: String, amount: Double?, target: Double?) {
+private fun MacroRow(label: String, shade: MacroShade, amount: Double?, target: Double?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
     ) {
+        Box(
+            modifier = Modifier
+                .padding(bottom = 0.18f.gridUnitsAsDp())
+                .size(0.5f.gridUnitsAsDp())
+                .background(shade.contentColor()),
+        )
+        Spacer(modifier = Modifier.width(0.4f.gridUnitsAsDp()))
         LightText(
             text = label,
             variant = LightTextVariant.Detail,

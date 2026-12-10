@@ -3,12 +3,15 @@ package dev.loosewire.lightfare.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIconConfiguration
@@ -24,6 +29,8 @@ import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.loosewire.lightfare.domain.MacroShade
+import dev.loosewire.lightfare.domain.MacroShares
 import dev.loosewire.lightfare.domain.Macros
 import kotlinx.coroutines.delay
 import java.time.Clock
@@ -139,44 +146,121 @@ fun TrackBar(fraction: Float?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Three energy-share segments with hairline gaps. Unknown macros are omitted, not zeroed. */
+private const val RAIL_TRACK_ALPHA = 0.22f
+
+/**
+ * A measurement rather than a rule: a visible track [heightUnits] tall, filled to [fill], with a
+ * tick at [goalTick]. An unknown [fill] keeps the track empty instead of implying a zero. The tick
+ * is cut out of the fill in the field colour so it stays visible once the fill passes it.
+ */
 @Composable
-fun MacroEnergyBar(
-    proteinG: Double?,
-    carbohydrateG: Double?,
-    fatG: Double?,
+fun Rail(
+    heightUnits: Float,
+    fill: Float?,
+    goalTick: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val shares = Macros.energyShares(proteinG, carbohydrateG, fatG)
-    val content = LightThemeTokens.colors.content
-    val segments = listOfNotNull(
-        shares.protein?.takeIf { it > 0.0 }?.let { it to content },
-        shares.carbohydrate?.takeIf { it > 0.0 }?.let { it to content.copy(alpha = 0.55f) },
-        shares.fat?.takeIf { it > 0.0 }?.let { it to content.copy(alpha = 0.28f) },
-    )
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        if (segments.isEmpty()) {
+    val colors = LightThemeTokens.colors
+    val shownFill = fill?.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(heightUnits.gridUnitsAsDp()),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.contentSecondary.copy(alpha = RAIL_TRACK_ALPHA)),
+        )
+        if (shownFill != null) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(LightThemeTokens.colors.contentSecondary.copy(alpha = 0.25f)),
+                    .fillMaxWidth(shownFill)
+                    .fillMaxHeight()
+                    .background(colors.content),
             )
-        } else {
-            Row(
+        }
+        if (goalTick != null) {
+            val tick = goalTick.coerceIn(0f, 1f)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                    .fillMaxWidth(tick)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                segments.forEach { (share, color) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(share.toFloat())
-                            .fillMaxHeight()
-                            .background(color),
-                    )
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(
+                            if (shownFill != null && shownFill >= tick) {
+                                colors.background
+                            } else {
+                                colors.contentSecondary
+                            },
+                        ),
+                )
+            }
+        }
+    }
+}
+
+/** The one shade a macro uses for both a legend marker and its bar segment. */
+@Composable
+fun MacroShade.contentColor(): Color = lerp(
+    LightThemeTokens.colors.content,
+    LightThemeTokens.colors.background,
+    mix,
+)
+
+/**
+ * Three energy-share segments in the macro shade ladder, each labelled underneath with its whole
+ * percentage of the day's macro energy. Unknown or zero macros are omitted; a day with no macro
+ * energy draws nothing at all.
+ */
+@Composable
+fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
+    val segments = MacroShade.entries.mapNotNull { shade ->
+        shares.shareOf(shade)?.takeIf { it > 0.0 }?.let { shade to it }
+    }
+    if (segments.isEmpty()) return
+    val percentages = Macros.percentages(shares)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1f.gridUnitsAsDp()),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            segments.forEach { (shade, share) ->
+                Box(
+                    modifier = Modifier
+                        .weight(share.toFloat())
+                        .fillMaxHeight()
+                        .background(shade.contentColor()),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            segments.forEach { (shade, share) ->
+                Box(
+                    modifier = Modifier
+                        .weight(share.toFloat())
+                        .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    percentages.percentOf(shade)?.let { percent ->
+                        LightText(
+                            text = "$percent%",
+                            variant = LightTextVariant.Superfine,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
