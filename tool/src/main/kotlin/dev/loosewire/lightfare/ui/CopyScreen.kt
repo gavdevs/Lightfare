@@ -22,6 +22,7 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -183,10 +184,11 @@ class CopyScreen(
                     }
                 } else {
                     LightScrollView(
+                        scrollBarPosition = LightScrollBarPosition.None,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 1f.gridUnitsAsDp()),
+                            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
                     ) {
                         if (state.days.isEmpty()) {
                             LightText(

@@ -30,6 +30,20 @@ object Fasting {
         return (end - nowMillis).coerceAtLeast(0L)
     }
 
+    /** 0..1 of the target window; null when the preset has no target. Over-target stays at 1. */
+    fun targetFraction(startMillis: Long, hours: Int, nowMillis: Long): Float? {
+        val end = targetEndMillis(startMillis, hours) ?: return null
+        val targetMillis = end - startMillis
+        if (targetMillis <= 0L) return null
+        val elapsed = elapsedMillis(startMillis, null, nowMillis)
+        return (elapsed.toDouble() / targetMillis).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    fun isTargetMet(startMillis: Long, hours: Int, nowMillis: Long): Boolean? {
+        val end = targetEndMillis(startMillis, hours) ?: return null
+        return nowMillis >= end
+    }
+
     /** "12H 40M"; minutes only under an hour. */
     fun formatElapsed(millis: Long): String {
         val totalMinutes = millis / MILLIS_PER_MINUTE

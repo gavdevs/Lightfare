@@ -104,6 +104,16 @@ class DiaryRepository(
     suspend fun totals(date: String): NutrientAmounts =
         DayTotals.sum(entries(date).map { it.amounts() })
 
+    /**
+     * Daily kcal for the requested days. A day with no entries is absent (null), so a sparkline
+     * can draw a gap instead of a zero.
+     */
+    suspend fun kcalByDay(dates: List<String>): Map<String, Double?> =
+        dates.associateWith { date ->
+            val dayEntries = entries(date)
+            if (dayEntries.isEmpty()) null else DayTotals.sum(dayEntries.map { it.amounts() }).energyKcal
+        }
+
     suspend fun waterMillilitres(date: String): Double = water.totalForDate(date)
 
     suspend fun addWater(date: String, millilitres: Double) {

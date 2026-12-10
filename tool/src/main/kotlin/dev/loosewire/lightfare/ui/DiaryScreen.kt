@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -35,8 +37,10 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
+import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,7 +174,8 @@ class DiaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 1f.gridUnitsAsDp()),
+                            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+                        scrollBarPosition = LightScrollBarPosition.None,
                     ) {
                         Meals.ALL.forEach { meal ->
                             MealSection(
@@ -224,7 +229,7 @@ private fun DayNav(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LightText(
@@ -232,7 +237,7 @@ private fun DayNav(
             variant = LightTextVariant.Heading,
             modifier = Modifier
                 .lightClickable(onClick = onPrevious)
-                .padding(horizontal = 1f.gridUnitsAsDp()),
+                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         )
         Column(
             modifier = Modifier
@@ -247,7 +252,7 @@ private fun DayNav(
             variant = LightTextVariant.Heading,
             modifier = Modifier
                 .lightClickable(onClick = onNext)
-                .padding(horizontal = 1f.gridUnitsAsDp()),
+                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         )
     }
 }
@@ -261,42 +266,54 @@ private fun MealSection(
     onOpen: () -> Unit,
 ) {
     val kcal = entries.sumOf { it.energyKcal ?: 0.0 }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .lightClickable(onClick = onOpen)
-            .padding(vertical = 0.75f.gridUnitsAsDp()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LightText(
-            text = Meals.label(meal).uppercase(),
-            variant = LightTextVariant.Fine,
-            modifier = Modifier.weight(1f),
-        )
-        LightText(
-            text = "${entries.size} · ${Format.integer(kcal)} KCAL",
-            variant = LightTextVariant.Detail,
-            lighten = true,
-        )
-        if (editable) {
+    val totals = DayTotals.sum(entries.map { it.amounts() })
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lightClickable(onClick = onOpen)
+                .padding(vertical = 0.5f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphIcon(glyph = Glyph.BOWL)
+            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
             LightText(
-                text = "  ADD",
-                variant = LightTextVariant.Detail,
-                modifier = Modifier.lightClickable(onClick = onOpen),
+                text = Meals.label(meal).uppercase(),
+                variant = LightTextVariant.Fine,
+                modifier = Modifier.weight(1f),
             )
+            LightText(
+                text = "${entries.size} · ${Format.integer(kcal)} KCAL",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+            )
+            if (editable) {
+                LightText(
+                    text = "  ADD",
+                    variant = LightTextVariant.Detail,
+                    modifier = Modifier.lightClickable(onClick = onOpen),
+                )
+            }
         }
-    }
 
-    if (entries.isEmpty()) {
-        LightText(
-            text = "NOTHING LOGGED",
-            variant = LightTextVariant.Detail,
-            lighten = true,
-            modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
+        MacroEnergyBar(
+            proteinG = totals.proteinG,
+            carbohydrateG = totals.carbohydrateG,
+            fatG = totals.fatG,
         )
-    } else {
-        entries.forEach { entry ->
-            EntryRow(entry, unitSystem)
+
+        if (entries.isEmpty()) {
+            LightText(
+                text = "EMPTY",
+                variant = LightTextVariant.Detail,
+                lighten = true,
+                modifier = Modifier.padding(top = 0.3f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
+            )
+        } else {
+            Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
+            entries.forEach { entry ->
+                EntryRow(entry, unitSystem)
+            }
         }
     }
     Hairline()

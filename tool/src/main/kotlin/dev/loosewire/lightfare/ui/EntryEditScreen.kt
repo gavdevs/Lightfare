@@ -22,6 +22,7 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -264,9 +265,10 @@ private fun EditPanel(
     val amounts = entry.amounts().scaledBy(ratio)
 
     LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         LightText(entry.name, variant = LightTextVariant.Heading, maxLines = 3)
@@ -291,7 +293,7 @@ private fun EditPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(-ServingEdit.STEP) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
                 text = Format.quantity(state.quantity),
@@ -303,7 +305,7 @@ private fun EditPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(ServingEdit.STEP) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
         }
 
@@ -326,7 +328,7 @@ private fun EditPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onUnit(false) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
                 text = state.unit.label.uppercase(),
@@ -337,7 +339,7 @@ private fun EditPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onUnit(true) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
         }
 

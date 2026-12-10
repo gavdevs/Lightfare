@@ -23,6 +23,7 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightScrollBarPosition
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextField
@@ -327,7 +328,7 @@ private fun SearchPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         state.linkingBarcode?.let { code ->
             LightText(
@@ -387,7 +388,10 @@ private fun SearchPanel(
                 LightText("NO MATCHES", variant = LightTextVariant.Detail, lighten = true)
             }
 
-            else -> LightScrollView(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            else -> LightScrollView(
+                scrollBarPosition = LightScrollBarPosition.None,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
                 state.results.forEach { choice ->
                     SearchRow(choice = choice, onClick = { onSelect(choice) })
                     Hairline()
@@ -433,9 +437,10 @@ private fun ServingPanel(
 ) {
     val amounts = choice.per100g.forGrams(state.grams)
     LightScrollView(
+        scrollBarPosition = LightScrollBarPosition.None,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 1f.gridUnitsAsDp()),
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         LightText(choice.name, variant = LightTextVariant.Heading, maxLines = 3)
@@ -472,7 +477,7 @@ private fun ServingPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(-0.25) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
             LightText(
                 text = Format.quantity(state.quantity),
@@ -484,7 +489,7 @@ private fun ServingPanel(
                 variant = LightTextVariant.Heading,
                 modifier = Modifier
                     .lightClickable { onQuantity(0.25) }
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
         }
 

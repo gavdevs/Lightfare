@@ -52,6 +52,9 @@ enum class LightScrollBarPosition {
     Outside,
 
     Inside,
+
+    /** Scrolls without drawing a bar or reserving a gutter. */
+    None,
 }
 
 private data class LightScrollBarGeometry(
@@ -87,7 +90,9 @@ private data class LightScrollBarGeometry(
 
 fun scrollBarGutterUnits(position: LightScrollBarPosition): Float = when (position) {
     LightScrollBarPosition.Outside -> SCROLLBAR_WIDTH_UNITS
-    LightScrollBarPosition.Inside -> 0f
+    LightScrollBarPosition.Inside,
+    LightScrollBarPosition.None,
+    -> 0f
 }
 
 fun scrollViewContentWidthUnits(totalWidthUnits: Float, position: LightScrollBarPosition): Float =
@@ -122,7 +127,7 @@ fun LightScrollView(
                 .verticalScroll(scrollState),
             content = content,
         )
-        if (showScrollBar) {
+        if (showScrollBar && scrollBarPosition != LightScrollBarPosition.None) {
             val verticalPadding = if (scrollBarPosition == LightScrollBarPosition.Inside) {
                 SCROLLBAR_INSIDE_VERTICAL_PADDING_UNITS.gridUnitsAsDp()
             } else {
@@ -188,14 +193,17 @@ fun LightLazyScrollView(
         scope.launch { listState.scrollToItem(index, offset) }
     }
 
-    if (scrollBarPosition == LightScrollBarPosition.Inside) {
+    if (
+        scrollBarPosition == LightScrollBarPosition.Inside ||
+        scrollBarPosition == LightScrollBarPosition.None
+    ) {
         Box(modifier = modifier) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 content = content,
             )
-            if (showScrollBar) {
+            if (showScrollBar && scrollBarPosition != LightScrollBarPosition.None) {
                 LightScrollBar(
                     contentScrollOffsetPx = scrollPx,
                     maxContentScrollOffsetPx = maxScrollPx,
