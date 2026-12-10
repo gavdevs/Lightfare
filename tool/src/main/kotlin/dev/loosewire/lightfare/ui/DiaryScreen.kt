@@ -215,6 +215,7 @@ class DiaryScreen(
             ) {
                 DayNav(
                     state = state,
+                    onBack = { goBack() },
                     onPrevious = { viewModel.shift(-1) },
                     onNext = { viewModel.shift(1) },
                     onToday = viewModel::showToday,
@@ -279,15 +280,7 @@ class DiaryScreen(
                                 },
                                 onChooserCancel = viewModel::closeChooser,
                                 onEntry = { entryId ->
-                                    navigateTo(
-                                        {
-                                            EntryEditScreen(
-                                                it,
-                                                entryId,
-                                                state.history.push(Panel.ENTRY_EDIT),
-                                            )
-                                        },
-                                    )
+                                    navigateTo({ EntryEditScreen(it, entryId) })
                                 },
                                 onSkip = { viewModel.toggleSkip(meal) },
                             )
@@ -306,25 +299,7 @@ class DiaryScreen(
 
                 Footer(
                     panel = Panel.DIARY,
-                    history = state.history,
-                    // Back pops exactly one panel: the food detail returns to this diary.
-                    onBack = { goBack() },
-                    onAdd = if (DiaryAccordion.addAllowed(state.date, state.today)) {
-                        {
-                            navigateTo(
-                                { AddScreen(it, state.date, null, state.history.push(Panel.ADD)) },
-                            ) {
-                                viewModel.refresh()
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    onFast = {
-                        navigateTo(
-                            { FastScreen(it, state.history.push(Panel.FAST)) },
-                        ) { viewModel.refresh() }
-                    },
+                    onOpen = { openPanel(it, Panel.DIARY, state.history) },
                 )
             }
         }
@@ -334,6 +309,7 @@ class DiaryScreen(
 @Composable
 private fun DayNav(
     state: DiaryState,
+    onBack: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
@@ -344,6 +320,8 @@ private fun DayNav(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The diary draws no title band: back sits on the day bar, level with the chevrons.
+        BackControl(onBack = onBack, modifier = Modifier.padding(end = 1f.gridUnitsAsDp()))
         LightText(
             text = "‹",
             variant = LightTextVariant.Heading,

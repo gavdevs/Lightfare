@@ -2,60 +2,48 @@ package dev.loosewire.lightfare.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * The footer's per-panel contract. A control for the panel already open would be a dead target,
- * so the map is pinned here rather than only visible on a screenshot.
+ * The footer's fixed contract. Every panel carries the same five doors, so navigation is not a
+ * per-screen decision; the logged item alone swaps in its two controls.
  */
 class FooterSlotsTest {
-    @Test
-    fun homeCarriesFastingQuickAddAndDiary() {
-        assertEquals(
-            listOf(FooterSlot.FASTING, FooterSlot.QUICK_ADD, FooterSlot.DIARY),
-            footerSlots(Panel.HOME),
-        )
-        assertNotNull(footerSlots(Panel.HOME).first(), "the root left slot is never empty")
-    }
+    private val doors = listOf(
+        FooterSlot.HOME,
+        FooterSlot.FASTING,
+        FooterSlot.QUICK_ADD,
+        FooterSlot.LIBRARY,
+        FooterSlot.SETTINGS,
+    )
 
     @Test
-    fun diaryReplacesTheDiaryControlWithFasting() {
-        assertEquals(
-            listOf(FooterSlot.BACK, FooterSlot.QUICK_ADD, FooterSlot.FASTING),
-            footerSlots(Panel.DIARY),
-        )
-        // A past day accepts no new food; the slot stays empty rather than opening a dead add.
-        assertEquals(
-            listOf(FooterSlot.BACK, null, FooterSlot.FASTING),
-            footerSlots(Panel.DIARY, quickAddAllowed = false),
-        )
-    }
-
-    @Test
-    fun foodDetailCarriesOnlyDeleteAndSave() {
-        val slots = footerSlots(Panel.ENTRY_EDIT)
-        assertEquals(listOf(FooterSlot.DELETE, null, FooterSlot.SAVE), slots)
-        assertEquals(
-            listOf(FooterSlot.CANCEL_DELETE, null, FooterSlot.CONFIRM_DELETE),
-            footerSlots(Panel.ENTRY_EDIT, confirmingDelete = true),
-        )
-    }
-
-    @Test
-    fun everyOtherPanelKeepsBackQuickAddAndDiary() {
-        val others = Panel.entries - Panel.HOME - Panel.DIARY - Panel.ENTRY_EDIT
-        others.forEach { panel ->
-            assertEquals(
-                listOf(FooterSlot.BACK, FooterSlot.QUICK_ADD, FooterSlot.DIARY),
-                footerSlots(panel),
-                "wrong footer slots for $panel",
-            )
+    fun everyPanelCarriesTheSameFiveDoorsInTheSameOrder() {
+        Panel.entries.filterNot { it == Panel.ENTRY_EDIT }.forEach { panel ->
+            assertEquals(doors, footerSlots(panel), "wrong footer slots for $panel")
         }
     }
 
     @Test
-    fun homeDoesNotRepeatTheDiaryControlOnTheDiaryPanel() {
-        assertNull(footerSlots(Panel.DIARY)[2].takeIf { it == FooterSlot.DIARY })
+    fun onlyTheLoggedItemChangesItsSlots() {
+        assertEquals(
+            listOf(FooterSlot.TRASH, null, FooterSlot.CHECK),
+            footerSlots(Panel.ENTRY_EDIT),
+        )
+    }
+
+    @Test
+    fun everyDoorOpensItsOwnPanel() {
+        assertEquals(Panel.HOME, footerTarget(FooterSlot.HOME))
+        assertEquals(Panel.FAST, footerTarget(FooterSlot.FASTING))
+        assertEquals(Panel.ADD, footerTarget(FooterSlot.QUICK_ADD))
+        assertEquals(Panel.LIBRARY, footerTarget(FooterSlot.LIBRARY))
+        assertEquals(Panel.SETTINGS, footerTarget(FooterSlot.SETTINGS))
+    }
+
+    @Test
+    fun theItemControlsOpenNoPanel() {
+        assertNull(footerTarget(FooterSlot.TRASH))
+        assertNull(footerTarget(FooterSlot.CHECK))
     }
 }

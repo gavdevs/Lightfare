@@ -32,8 +32,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.BackupCodec
@@ -53,7 +51,6 @@ import dev.loosewire.lightfare.data.dietPreset
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.ActivityLevel
 import dev.loosewire.lightfare.domain.DailyTargets
-import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
 import dev.loosewire.lightfare.domain.GoalDirection
@@ -426,7 +423,7 @@ class SettingsScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("SETTINGS"))
+                PanelTopBar(title = "SETTINGS", onBack = { goBack() })
 
                 if (!state.loaded) {
                     Box(
@@ -475,6 +472,7 @@ class SettingsScreen(
                                         it,
                                         state.settings.heightCm,
                                         state.settings.unitSystem(),
+                                        history.push(Panel.HEIGHT),
                                     )
                                 },
                             ) { centimetres -> viewModel.setHeightCm(centimetres) }
@@ -534,18 +532,7 @@ class SettingsScreen(
 
                 Footer(
                     panel = Panel.SETTINGS,
-                    history = history,
-                    onBack = { goBack() },
-                    onAdd = {
-                        navigateTo(
-                            { AddScreen(it, DayKey.today(), null, history.push(Panel.ADD)) },
-                        )
-                    },
-                    onDiary = {
-                        navigateTo(
-                            { DiaryScreen(it, DayKey.today(), history.push(Panel.DIARY)) },
-                        )
-                    },
+                    onOpen = { openPanel(it, Panel.SETTINGS, history) },
                 )
             }
         }

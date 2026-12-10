@@ -28,8 +28,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -56,6 +54,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+/** The logged item's three controls: two footer slots and the top-left back that cancels. */
+enum class ItemControl { TRASH, CHECK, BACK }
+
+/** What a press asks the view to do. [BACK] has no write, so cancel can never commit an edit. */
+enum class ItemWrite { ARM, DELETE, SAVE }
+
+/** Trash arms on the first press and deletes on the second; the check saves; back cancels. */
+fun itemWrite(control: ItemControl, armed: Boolean): ItemWrite? = when (control) {
+    ItemControl.TRASH -> if (armed) ItemWrite.DELETE else ItemWrite.ARM
+    ItemControl.CHECK -> ItemWrite.SAVE
+    ItemControl.BACK -> null
+}
 
 data class EntryEditState(
     val entry: EntryEntity? = null,
@@ -249,10 +260,6 @@ class EntryEditViewModel(
         _state.update { it.copy(confirmDelete = true) }
     }
 
-    fun cancelDelete() {
-        _state.update { it.copy(confirmDelete = false) }
-    }
-
     fun delete() {
         val entry = _state.value.entry ?: return
         viewModelScope.launch {
@@ -272,7 +279,6 @@ class EntryEditViewModel(
 class EntryEditScreen(
     sealedActivity: SealedLightActivity,
     private val entryId: Long,
-    private val history: PanelHistory,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -299,7 +305,7 @@ class EntryEditScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("FOOD"))
+                PanelTopBar(title = "FOOD", onBack = { goBack() })
 
                 val entry = state.entry
                 when {
@@ -333,11 +339,14 @@ class EntryEditScreen(
 
                 Footer(
                     panel = Panel.ENTRY_EDIT,
-                    history = history,
-                    onDelete = viewModel::requestDelete,
-                    onSave = viewModel::save,
-                    onCancelDelete = viewModel::cancelDelete,
-                    onConfirmDelete = viewModel::delete,
+                    onTrash = {
+                        when (itemWrite(ItemControl.TRASH, state.confirmDelete)) {
+                            ItemWrite.DELETE -> viewModel.delete()
+                            ItemWrite.ARM -> viewModel.requestDelete()
+                            ItemWrite.SAVE, null -> Unit
+                        }
+                    },
+                    onCheck = viewModel::save,
                     confirmingDelete = state.confirmDelete,
                 )
             }
@@ -380,6 +389,13 @@ private fun DetailPanel(
             "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
                 amountText(state.quantity, state.unit),
         )
+        if (state.confirmDelete) {
+            LightText(
+                text = "CONFIRM DELETE · PRESS TRASH AGAIN",
+                variant = LightTextVariant.Copy,
+                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+            )
+        }
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
 
@@ -507,14 +523,6 @@ private fun DetailPanel(
         }
         if (state.servingGrams > 0.0) {
             Kicker("1 SVC = ${Format.grams(state.servingGrams)} G")
-        }
-
-        if (state.confirmDelete) {
-            LightText(
-                text = "DELETE THIS ENTRY?",
-                variant = LightTextVariant.Copy,
-                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-            )
         }
 
         state.error?.let {

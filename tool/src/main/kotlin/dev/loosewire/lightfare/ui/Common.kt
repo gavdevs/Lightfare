@@ -22,10 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightIcon
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.domain.MacroShade
 import dev.loosewire.lightfare.domain.MacroShares
 import dev.loosewire.lightfare.domain.Macros
@@ -35,6 +41,31 @@ import java.time.LocalTime
 
 /** The only panel inset. Both sides use it, so the content is symmetric and full width. */
 const val PANEL_INSET_UNITS = 1f
+
+/** The shared panel chrome: back at the left, the panel's title centred, nothing at the right. */
+@Composable
+fun PanelTopBar(title: String, onBack: () -> Unit) {
+    LightTopBar(
+        leftButton = LightBarButton.LightIcon(
+            icon = LightIcons.BACK,
+            onClick = onBack,
+            contentDescription = "Back",
+            sizeUnits = CONTROL_GLYPH_UNITS,
+        ),
+        center = LightTopBarCenter.Text(title),
+    )
+}
+
+/** The same back control where a panel draws its own title row, as the diary's day bar does. */
+@Composable
+fun BackControl(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    LightIcon(
+        icon = LightIcons.BACK,
+        contentDescription = "Back",
+        size = CONTROL_GLYPH_UNITS,
+        modifier = modifier.lightClickable(onClick = onBack),
+    )
+}
 
 /**
  * Wall-clock time that advances while composed, so durations derived from stored timestamps keep

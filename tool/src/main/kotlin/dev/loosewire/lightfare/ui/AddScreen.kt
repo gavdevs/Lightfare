@@ -33,8 +33,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.BuildConfig
@@ -434,10 +432,12 @@ class AddScreen(
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(
-                    center = LightTopBarCenter.Text(
-                        targetMeal?.let { "ADD · ${Meals.label(it).uppercase()}" } ?: "ADD TO",
-                    ),
+                PanelTopBar(
+                    title = targetMeal?.let { "ADD · ${Meals.label(it).uppercase()}" } ?: "ADD TO",
+                    onBack = {
+                        viewModel.discardDraft()
+                        goBack()
+                    },
                 )
 
                 val selected = state.selected
@@ -500,16 +500,13 @@ class AddScreen(
 
                 Footer(
                     panel = Panel.ADD,
-                    history = history,
-                    onBack = {
-                        viewModel.discardDraft()
-                        goBack()
-                    },
-                    onAdd = {
-                        navigateTo({ AddScreen(it, date, null, history.push(Panel.ADD)) })
-                    },
-                    onDiary = {
-                        navigateTo({ DiaryScreen(it, date, history.push(Panel.DIARY)) })
+                    onOpen = { target ->
+                        // A door is a destination: leaving the add flow drops the draft, while
+                        // tapping quick add on itself does nothing.
+                        if (target != Panel.ADD) {
+                            viewModel.discardDraft()
+                            openPanel(target, Panel.ADD, history)
+                        }
                     },
                 )
             }

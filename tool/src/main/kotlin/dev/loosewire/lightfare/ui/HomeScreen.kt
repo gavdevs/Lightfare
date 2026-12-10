@@ -239,35 +239,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
                 Footer(
                     panel = Panel.HOME,
-                    history = PanelHistory.ROOT,
-                    onFast = {
-                        navigateTo(
-                            { FastScreen(it, PanelHistory.ROOT.push(Panel.FAST)) },
-                        ) { viewModel.refresh() }
-                    },
-                    onAdd = {
-                        navigateTo(
-                            {
-                                AddScreen(
-                                    it,
-                                    state.today,
-                                    null,
-                                    PanelHistory.ROOT.push(Panel.ADD),
-                                )
-                            },
-                        ) { viewModel.refresh() }
-                    },
-                    onDiary = {
-                        navigateTo(
-                            {
-                                DiaryScreen(
-                                    it,
-                                    state.today,
-                                    PanelHistory.ROOT.push(Panel.DIARY),
-                                )
-                            },
-                        ) { viewModel.refresh() }
-                    },
+                    onOpen = { openPanel(it, Panel.HOME, PanelHistory.ROOT) },
                 )
             }
         }
