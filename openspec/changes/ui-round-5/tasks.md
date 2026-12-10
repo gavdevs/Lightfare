@@ -2,10 +2,11 @@
 
 ## Card L — the fixed five-slot footer
 
-- [ ] L1 `footerSlots` returns the same five slots for every panel; `Panel.LIBRARY` added; `FooterSlot`
-      gains `HOME` and `LIBRARY`; `BACK`, `DIARY` and `FASTING`-as-left-slot are removed from the map.
-- [ ] L2 Glyphs: home (a house drawn at 1.5 units, matching the local glyph family), fasting (`ALARM`),
-      quick add (`ADD`), library (`LARGE_LIST`), settings (`SETTINGS`). `CONTROL_GLYPH_UNITS` stays 1.5 and
+- [ ] L1 `footerSlots` returns the same five slots on every panel, left to right: home, diary, quick
+      add, fasting, settings; `Panel.LIBRARY` stays for the add flow; `FooterSlot` carries
+      `HOME`, `DIARY`, `QUICK_ADD`, `FASTING`, `SETTINGS`, plus the item view's `TRASH` and `CHECK`.
+- [ ] L2 Glyphs: home (`LIGHT_LOGO`), diary (`LIST`), quick add (`ADD`), fasting (`ALARM`), settings
+      (`SETTINGS`); no locally drawn navigation mark. `CONTROL_GLYPH_UNITS` stays 1.5 and
       `FOOTER_HEIGHT_UNITS` stays 3.
 - [ ] L3 Slot taps open the destination at root level: history cleared, panel swapped, no stacking.
 - [ ] L4 Unit tests for the five-slot map on every panel, and for home clearing history.

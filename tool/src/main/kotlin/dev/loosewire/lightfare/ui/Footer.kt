@@ -62,14 +62,14 @@ fun diaryDoor(today: String = DayKey.today()): PanelDoor =
     PanelDoor(today, PanelHistory.ROOT.rooted(Panel.DIARY))
 
 /** The control a footer slot carries. */
-enum class FooterSlot { HOME, FASTING, QUICK_ADD, LIBRARY, SETTINGS, TRASH, CHECK }
+enum class FooterSlot { HOME, DIARY, QUICK_ADD, FASTING, SETTINGS, TRASH, CHECK }
 
-/** The fixed navigation row, left to right: five controls on every panel. */
+/** The fixed navigation row, left to right: home, diary, quick add, fasting, settings. */
 private val NAVIGATION_SLOTS = listOf(
     FooterSlot.HOME,
-    FooterSlot.FASTING,
+    FooterSlot.DIARY,
     FooterSlot.QUICK_ADD,
-    FooterSlot.LIBRARY,
+    FooterSlot.FASTING,
     FooterSlot.SETTINGS,
 )
 
@@ -88,37 +88,26 @@ fun footerSlots(panel: Panel): List<FooterSlot?> = when (panel) {
 /** The panel a navigation slot opens; the item view's two controls open none. */
 fun footerTarget(slot: FooterSlot): Panel? = when (slot) {
     FooterSlot.HOME -> Panel.HOME
-    FooterSlot.FASTING -> Panel.FAST
+    FooterSlot.DIARY -> Panel.DIARY
     FooterSlot.QUICK_ADD -> Panel.ADD
-    FooterSlot.LIBRARY -> Panel.LIBRARY
+    FooterSlot.FASTING -> Panel.FAST
     FooterSlot.SETTINGS -> Panel.SETTINGS
     FooterSlot.TRASH, FooterSlot.CHECK -> null
 }
 
 /**
- * The drawing a footer slot carries. The SDK's own set is the default, so the five controls share
- * one stroke mass; a local drawing is used only where the set has no glyph at all.
+ * The SDK drawable a navigation slot carries. The five navigation doors use the SDK's own set so
+ * the bar has one family and no locally drawn mark; the logged item's check has no SDK drawable
+ * and is drawn by [checkInCircleBarButton] instead, so it maps to null.
  */
-sealed interface FooterGlyph {
-    /** A drawable from the SDK's icon set. */
-    data class Sdk(val icon: LightIconConfiguration) : FooterGlyph
-
-    /** A local drawing. The SDK ships no house, so home is drawn at the SDK's weight. */
-    data class Local(val glyph: Glyph) : FooterGlyph
-}
-
-/**
- * The slot → glyph map. Library is a magnifier because the panel is a search page; the SDK's list
- * glyph reads as the diary, which is a different destination.
- */
-fun footerGlyph(slot: FooterSlot): FooterGlyph = when (slot) {
-    FooterSlot.HOME -> FooterGlyph.Local(Glyph.HOUSE)
-    FooterSlot.FASTING -> FooterGlyph.Sdk(LightIcons.ALARM)
-    FooterSlot.QUICK_ADD -> FooterGlyph.Sdk(LightIcons.ADD)
-    FooterSlot.LIBRARY -> FooterGlyph.Sdk(LightIcons.SEARCH)
-    FooterSlot.SETTINGS -> FooterGlyph.Sdk(LightIcons.SETTINGS)
-    FooterSlot.TRASH -> FooterGlyph.Sdk(LightIcons.TRASH)
-    FooterSlot.CHECK -> FooterGlyph.Local(Glyph.CHECK_CIRCLE)
+fun footerIcon(slot: FooterSlot): LightIconConfiguration? = when (slot) {
+    FooterSlot.HOME -> LightIcons.LIGHT_LOGO
+    FooterSlot.DIARY -> LightIcons.LIST
+    FooterSlot.QUICK_ADD -> LightIcons.ADD
+    FooterSlot.FASTING -> LightIcons.ALARM
+    FooterSlot.SETTINGS -> LightIcons.SETTINGS
+    FooterSlot.TRASH -> LightIcons.TRASH
+    FooterSlot.CHECK -> null
 }
 
 /**
@@ -157,60 +146,44 @@ private fun footerItem(
     onCheck: (() -> Unit)?,
     confirmingDelete: Boolean,
 ): LightBottomBarItem? {
-    return when (val glyph = footerGlyph(slot)) {
-        is FooterGlyph.Sdk -> when (slot) {
-            FooterSlot.TRASH -> onTrash?.let {
-                icon(glyph.icon, if (confirmingDelete) "Confirm delete" else "Delete", it)
-            }
-            else -> icon(
-                icon = glyph.icon,
-                description = footerDescription(slot),
-                onClick = { onOpen?.invoke(footerTarget(slot)!!) },
-                scale = footerIconScale(slot),
+    return when (slot) {
+        FooterSlot.TRASH -> onTrash?.let {
+            icon(
+                icon = footerIcon(slot)!!,
+                description = if (confirmingDelete) "Confirm delete" else "Delete",
+                onClick = it,
             )
         }
-
-        is FooterGlyph.Local -> when (slot) {
-            FooterSlot.CHECK -> onCheck?.let { glyphBarButton(glyph.glyph, "Save", it) }
-            else -> glyphBarButton(glyph.glyph, footerDescription(slot)) {
-                onOpen?.invoke(footerTarget(slot)!!)
-            }
-        }
+        FooterSlot.CHECK -> onCheck?.let { checkInCircleBarButton("Save", it) }
+        else -> icon(
+            icon = footerIcon(slot)!!,
+            description = footerDescription(slot),
+            onClick = { onOpen?.invoke(footerTarget(slot)!!) },
+        )
     }
 }
 
 private fun footerDescription(slot: FooterSlot): String = when (slot) {
     FooterSlot.HOME -> "Home"
-    FooterSlot.FASTING -> "Fasting"
+    FooterSlot.DIARY -> "Diary"
     FooterSlot.QUICK_ADD -> "Add food"
-    FooterSlot.LIBRARY -> "Library"
+    FooterSlot.FASTING -> "Fasting"
     FooterSlot.SETTINGS -> "Settings"
     FooterSlot.TRASH -> "Delete"
     FooterSlot.CHECK -> "Save"
 }
-
-/**
- * The SDK drawables do not share one viewport margin. `ADD` carries 2.3% more empty height than
- * the rest, so its ink is lifted by the same fraction to sit on the others' line.
- */
-private fun footerIconScale(slot: FooterSlot): Float =
-    if (slot == FooterSlot.QUICK_ADD) 1.022f else 1f
 
 @Composable
 private fun icon(
     icon: LightIconConfiguration,
     description: String,
     onClick: () -> Unit,
-    scale: Float = 1f,
-): LightBarButton {
-    if (scale != 1f) return scaledIconBarButton(icon, description, onClick, scale)
-    return LightBarButton.LightIcon(
-        icon = icon,
-        onClick = onClick,
-        contentDescription = description,
-        sizeUnits = CONTROL_GLYPH_UNITS,
-    )
-}
+): LightBarButton = LightBarButton.LightIcon(
+    icon = icon,
+    onClick = onClick,
+    contentDescription = description,
+    sizeUnits = CONTROL_GLYPH_UNITS,
+)
 
 /**
  * The footer's door from [current]. A door is a destination, not a layer: the panels stacked above
@@ -230,6 +203,7 @@ fun <T> SimpleLightScreen<T>.openPanel(
     // user happened to be reading.
     val today = DayKey.today()
     when (target) {
+        Panel.DIARY -> navigateTo({ DiaryScreen(it, today, history.rooted(Panel.DIARY)) })
         Panel.FAST -> navigateTo({ FastScreen(it, history.rooted(Panel.FAST)) })
         Panel.ADD -> navigateTo({ AddScreen(it, today, null, history.rooted(Panel.ADD)) })
         Panel.LIBRARY -> {
