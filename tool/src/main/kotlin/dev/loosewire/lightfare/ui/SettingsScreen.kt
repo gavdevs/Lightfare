@@ -48,6 +48,8 @@ import dev.loosewire.lightfare.data.defaultEntryUnit
 import dev.loosewire.lightfare.data.dietPreset
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.ActivityLevel
+import dev.loosewire.lightfare.domain.ChoiceSet
+import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
@@ -64,7 +66,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.abs
 
 private data class LoadedSettings(
     val settings: SettingsEntity,
@@ -135,42 +136,24 @@ class SettingsViewModel(
         }
     }
 
-    fun cycleUnitSystem() {
-        update {
-            it.copy(
-                unitSystem = if (it.unitSystem() == Units.UnitSystem.METRIC) "IMPERIAL" else "METRIC",
-            )
-        }
+    fun chooseUnitSystem(value: Units.UnitSystem) {
+        update { it.copy(unitSystem = value.name) }
     }
 
-    fun cycleDefaultUnit() {
-        update {
-            it.copy(
-                defaultUnit = if (it.defaultEntryUnit() == Units.ServingUnit.GRAM) "SERVING" else "GRAM",
-            )
-        }
+    fun chooseDefaultUnit(value: Units.ServingUnit) {
+        update { it.copy(defaultUnit = value.name) }
     }
 
-    fun cycleSex() {
-        update {
-            it.copy(sex = if (it.bodyStats().sex == Sex.MALE) "FEMALE" else "MALE")
-        }
+    fun chooseSex(value: Sex) {
+        update { it.copy(sex = value.name) }
     }
 
-    fun cycleActivity() {
-        update {
-            val levels = ActivityLevel.entries
-            val current = it.bodyStats().activity
-            it.copy(activity = levels[(current.ordinal + 1) % levels.size].name)
-        }
+    fun chooseActivity(value: ActivityLevel) {
+        update { it.copy(activity = value.name) }
     }
 
-    fun cycleDietPreset() {
-        update {
-            val presets = DietPreset.entries
-            val current = it.dietPreset()
-            it.copy(dietPreset = presets[(current.ordinal + 1) % presets.size].name)
-        }
+    fun chooseDietPreset(value: DietPreset) {
+        update { it.copy(dietPreset = value.name) }
     }
 
     fun toggleFasting() {
@@ -199,15 +182,8 @@ class SettingsViewModel(
         update { it.copy(fatSecretEnabled = true) }
     }
 
-    /** 12 · 14 · 16 · 18 · 20, then wraps; a custom hour value moves to the next preset above it. */
-    fun cycleFastingPreset() {
-        val presets = listOf(12, 14, 16, 18, 20)
-        update {
-            it.copy(
-                fastingPresetHours = presets.firstOrNull { hours -> hours > it.fastingPresetHours }
-                    ?: presets.first(),
-            )
-        }
+    fun chooseFastingWindow(hours: Int) {
+        update { it.copy(fastingPresetHours = hours) }
     }
 
     fun setFastingHours(hours: Int) {
@@ -229,15 +205,10 @@ class SettingsViewModel(
     }
 
     /** Only a losing or gaining goal has a rate; MAINTAIN hides the row entirely. */
-    fun cycleGoalRate() {
+    fun chooseGoalRateMagnitude(magnitudeKgPerWeek: Double) {
         update {
             val direction = GoalDirection.of(it.goalRateKgPerWeek)
-            if (direction == GoalDirection.MAINTAIN) {
-                it
-            } else {
-                val next = GoalRate.nextMagnitudeKg(it.goalRateKgPerWeek)
-                it.copy(goalRateKgPerWeek = GoalRate.directed(next, direction))
-            }
+            it.copy(goalRateKgPerWeek = GoalRate.directed(magnitudeKgPerWeek, direction))
         }
     }
 
@@ -266,16 +237,8 @@ class SettingsViewModel(
         update { it.copy(waterGoalMl = ml) }
     }
 
-    /** GLASS, BOTTLE, GLASS…; a custom size returns to the glass rather than inventing a value. */
-    fun cycleWaterContainer() {
-        update {
-            val next = when {
-                abs(it.waterContainerMl - Water.DEFAULT_CONTAINER_ML) <= 0.5 -> Water.BOTTLE_ML
-                abs(it.waterContainerMl - Water.BOTTLE_ML) <= 0.5 -> Water.DEFAULT_CONTAINER_ML
-                else -> Water.DEFAULT_CONTAINER_ML
-            }
-            it.copy(waterContainerMl = next)
-        }
+    fun chooseWaterContainer(containerMl: Double) {
+        update { it.copy(waterContainerMl = containerMl) }
     }
 
     fun setWaterContainerMl(ml: Double) {
@@ -468,21 +431,53 @@ class SettingsScreen(
                     SettingsPanel(
                         state = state,
                         modifier = Modifier.weight(1f),
-                        onUnitSystem = viewModel::cycleUnitSystem,
-                        onDefaultUnit = viewModel::cycleDefaultUnit,
+                        onUnitSystem = {
+                            pick("UNIT SYSTEM", Choices.unitSystems(state.settings.unitSystem())) {
+                                viewModel.chooseUnitSystem(it)
+                            }
+                        },
+                        onDefaultUnit = {
+                            pick("FOOD OPENS IN", Choices.foodUnits(state.settings.defaultEntryUnit())) {
+                                viewModel.chooseDefaultUnit(it)
+                            }
+                        },
                         onFatSecretRow = viewModel::pressFatSecretRow,
-                        onSex = viewModel::cycleSex,
-                        onActivity = viewModel::cycleActivity,
-                        onDietPreset = viewModel::cycleDietPreset,
+                        onSex = {
+                            pick("SEX", Choices.sexes(state.settings.bodyStats().sex)) {
+                                viewModel.chooseSex(it)
+                            }
+                        },
+                        onActivity = {
+                            pick("ACTIVITY", Choices.activities(state.settings.bodyStats().activity)) {
+                                viewModel.chooseActivity(it)
+                            }
+                        },
+                        onDietPreset = {
+                            pick("PRESET", Choices.dietPresets(state.settings.dietPreset())) {
+                                viewModel.chooseDietPreset(it)
+                            }
+                        },
                         onGoalDirection = viewModel::chooseGoalDirection,
-                        onGoalRate = viewModel::cycleGoalRate,
+                        onGoalRate = {
+                            pick(
+                                "GOAL RATE",
+                                Choices.goalRates(
+                                    state.settings.goalRateKgPerWeek,
+                                    state.settings.unitSystem(),
+                                ),
+                            ) { viewModel.chooseGoalRateMagnitude(it) }
+                        },
                         onFastingToggle = {
                             val enabling = !state.settings.fastingEnabled
                             viewModel.toggleFasting()
                             // Asking again after a refusal would block nothing; the fast still runs.
                             if (enabling) notificationPermission?.launch()
                         },
-                        onFastingPreset = viewModel::cycleFastingPreset,
+                        onFastingPreset = {
+                            pick("WINDOW", Choices.fastingWindows(state.settings.fastingPresetHours)) {
+                                viewModel.chooseFastingWindow(it)
+                            }
+                        },
                         onFastingHours = {
                             editNumber(
                                 "Fasting window (hours)",
@@ -539,7 +534,12 @@ class SettingsScreen(
                                 viewModel.setWaterGoalMl(Units.waterMl(value, state.settings.unitSystem()))
                             }
                         },
-                        onWaterContainer = viewModel::cycleWaterContainer,
+                        onWaterContainer = {
+                            pick(
+                                "WATER CONTAINER",
+                                Choices.waterContainers(state.settings.waterContainerMl),
+                            ) { viewModel.chooseWaterContainer(it) }
+                        },
                         onWaterContainerEdit = {
                             editNumber(
                                 "Water container (ml)",
@@ -568,6 +568,13 @@ class SettingsScreen(
                     onOpen = { openPanel(it, Panel.SETTINGS, history) },
                 )
             }
+        }
+    }
+
+    /** Opens the shared picker and routes the chosen index back to the owning set's value. */
+    private fun <T> pick(title: String, set: ChoiceSet<T>, apply: (T) -> Unit) {
+        navigateTo({ PickerScreen(it, title, set.labels, set.selectedIndex) }) { index ->
+            set.values.getOrNull(index)?.let(apply)
         }
     }
 
