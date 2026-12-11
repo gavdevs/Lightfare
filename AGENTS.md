@@ -118,6 +118,13 @@ The release check is their command, with their four flags — run it before ever
 
 - Their dashboard reads the **default branch** (`main`) to register the package name, so `main` must
   always contain the tool and not only the specs.
+- **The fork carries Light's own tags, in the same namespace as ours** (`v0.0.3` … `v0.4.2`,
+  `v0.3.0` = their SDK release). Before tagging a Lightfare release, run `git tag -l 'v<ver>'`: if the
+  name already points outside our history, move it first with
+  `git tag upstream-sdk-<ver> <old> && git tag -d <ver>`, then tag ours. A plain `git tag` fails with
+  "already exists" *and* a following `git push origin <tag>` publishes the wrong commit — that happened
+  once with `v0.3.0` and needed a force push to correct. Verify with
+  `git merge-base --is-ancestor <tag> main`.
 - The build is produced from the **git ref you submit** — use an immutable tag, not a branch. Their
   server stages `tool/src/main/{kotlin,java,res,assets}`, `tool/build.gradle.kts` and
   `tool/lighttool.toml`, builds and signs it in an isolated container, and hands back a signed APK.
