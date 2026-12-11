@@ -68,11 +68,14 @@ fun menuRows(opening: Panel, fastingFeatureOn: Boolean = FastingFeature.on()): L
 /**
  * The menu: the full-page list of destinations behind the ellipsis. It holds no state, so it is a
  * plain [SimpleLightScreen] with back on the top bar and no second menu control.
+ *
+ * [opening] is the panel the menu was pressed on — the one row that reads light and does nothing.
+ * A row opens its panel with [PanelHistory.ROOT] so nothing is popped: the menu stays underneath
+ * and one back step lands on it.
  */
 class MenuScreen(
     sealedActivity: SealedLightActivity,
     private val opening: Panel,
-    private val history: PanelHistory,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable

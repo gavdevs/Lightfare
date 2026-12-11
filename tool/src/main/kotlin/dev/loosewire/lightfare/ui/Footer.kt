@@ -97,7 +97,7 @@ fun <T> SimpleLightScreen<T>.openPanel(
     if (!routeAllowed(target, FastingFeature.on())) return
     // The menu is not a door: it opens above the panel it was pressed on, so back leaves it there.
     if (target == Panel.MENU) {
-        navigateTo({ MenuScreen(it, current, history.rooted(Panel.MENU)) })
+        navigateTo({ MenuScreen(it, current) })
         return
     }
     repeat(history.panels.size) { goBack() }
