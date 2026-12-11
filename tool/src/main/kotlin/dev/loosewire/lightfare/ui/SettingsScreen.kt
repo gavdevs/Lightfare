@@ -1103,7 +1103,7 @@ private fun SyncDisclosure(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-        LightText(text = "BEFORE YOU TURN THIS ON", variant = LightTextVariant.Copy)
+        RoleText(text = "BEFORE YOU TURN THIS ON", role = Role.BODY)
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         DisclosureLine(
