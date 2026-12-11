@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -762,19 +764,25 @@ private fun QuickAddActionRow(
     variant: LightTextVariant,
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
+    /** Quick add grows its own rows; the barcode and every other surface keep today's geometry. */
+    minHeightUnits: Float = 2f,
+    glyphUnits: Float = CONTROL_GLYPH_UNITS,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .lightClickable(onClick = onClick)
+            .heightIn(min = minHeightUnits.gridUnitsAsDp())
             .padding(vertical = 0.75f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlyphIcon(glyph, sizeUnits = CONTROL_GLYPH_UNITS)
+        GlyphIcon(glyph, sizeUnits = glyphUnits)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
         LightText(
             text = label,
             variant = variant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
@@ -791,8 +799,10 @@ private fun MealRow(
     QuickAddActionRow(
         glyph = glyph,
         label = Meals.label(meal).uppercase(Locale.US),
-        variant = if (suggested) LightTextVariant.Fine else LightTextVariant.Detail,
+        variant = if (suggested) LightTextVariant.Detail else LightTextVariant.Paragraph,
         onClick = onClick,
+        minHeightUnits = 3f,
+        glyphUnits = 2f,
     )
 }
 
@@ -806,8 +816,10 @@ private fun WeightRow(
     QuickAddActionRow(
         glyph = glyph,
         label = "WEIGHT",
-        variant = LightTextVariant.Detail,
+        variant = LightTextVariant.Paragraph,
         onClick = onClick,
+        minHeightUnits = 3f,
+        glyphUnits = 2f,
         trailing = {
             LightText(
                 text = todayKg
