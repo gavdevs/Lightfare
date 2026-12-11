@@ -22,8 +22,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -184,7 +182,7 @@ class CopyScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING PREVIOUS DAYS", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING PREVIOUS DAYS", role = Role.BODY, lighten = true)
                     }
                 } else {
                     FareScroll(
@@ -194,9 +192,9 @@ class CopyScreen(
                             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
                     ) {
                         if (state.days.isEmpty()) {
-                            LightText(
+                            RoleText(
                                 text = "NO PREVIOUS DAYS WITH ENTRIES",
-                                variant = LightTextVariant.Detail,
+                                role = Role.BODY,
                                 lighten = true,
                                 modifier = Modifier.padding(vertical = 1f.gridUnitsAsDp()),
                             )
@@ -234,18 +232,19 @@ class CopyScreen(
                             val count = state.sourceEntries.count {
                                 scope.meal == null || it.meal == scope.meal
                             }
-                            LightText(
+                            RoleText(
                                 text = "COPY $count ITEMS FROM ${DayKey.shortLabel(source.orEmpty())} " +
                                     "${scope.label} TO TODAY?",
-                                variant = LightTextVariant.Copy,
+                                role = Role.BODY,
+                                figures = true,
                                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
                             )
                         }
 
                         state.error?.let {
-                            LightText(
+                            RoleText(
                                 text = it.uppercase(),
-                                variant = LightTextVariant.Detail,
+                                role = Role.BODY,
                                 lighten = true,
                                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
                             )
@@ -285,15 +284,18 @@ private fun DayRow(day: CopyDay, selected: Boolean, onClick: () -> Unit) {
             .padding(vertical = 0.6f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = if (selected) "> ${DayKey.shortLabel(day.date)}" else DayKey.shortLabel(day.date),
-            variant = if (selected) LightTextVariant.Fine else LightTextVariant.Detail,
+            role = Role.ITEM,
+            lighten = !selected,
+            figures = true,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = "${day.items} ITEMS · ${Format.integer(day.kcal)} KCAL",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
             align = TextAlign.End,
         )
     }
@@ -309,16 +311,17 @@ private fun CopyOption(label: String, items: Int, onClick: () -> Unit) {
             .padding(vertical = 0.6f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = label,
-            variant = LightTextVariant.Copy,
+            role = Role.ITEM,
             lighten = !enabled,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = "$items ITEMS",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
             align = TextAlign.End,
         )
     }

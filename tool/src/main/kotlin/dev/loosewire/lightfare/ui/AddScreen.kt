@@ -26,10 +26,8 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -757,7 +755,7 @@ private fun MealPickerPanel(
 private fun QuickAddActionRow(
     glyph: Glyph,
     label: String,
-    variant: LightTextVariant,
+    lighten: Boolean = false,
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
     /** Quick add grows its own rows; the barcode and every other surface keep today's geometry. */
@@ -774,9 +772,10 @@ private fun QuickAddActionRow(
     ) {
         GlyphIcon(glyph, sizeUnits = glyphUnits)
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        LightText(
+        RoleText(
             text = label,
-            variant = variant,
+            role = Role.ITEM,
+            lighten = lighten,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -795,7 +794,7 @@ private fun MealRow(
     QuickAddActionRow(
         glyph = glyph,
         label = Meals.label(meal).uppercase(Locale.US),
-        variant = if (suggested) LightTextVariant.Detail else LightTextVariant.Paragraph,
+        lighten = !suggested,
         onClick = onClick,
         minHeightUnits = 3f,
         glyphUnits = 2f,
@@ -812,17 +811,17 @@ private fun WeightRow(
     QuickAddActionRow(
         glyph = glyph,
         label = "WEIGHT",
-        variant = LightTextVariant.Paragraph,
         onClick = onClick,
         minHeightUnits = 3f,
         glyphUnits = 2f,
         trailing = {
-            LightText(
+            RoleText(
                 text = todayKg
                     ?.let { Units.formatWeight(it, system).uppercase(Locale.US) }
                     ?: "LOG TODAY",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = todayKg == null,
+                figures = true,
             )
         },
     )
@@ -847,9 +846,11 @@ private fun SearchPanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         state.linkingBarcode?.let { code ->
-            LightText(
+            RoleText(
                 text = "CODE $code NOT LINKED · SEARCH A FOOD TO LINK",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
+                lighten = true,
+                figures = true,
                 modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
             )
         }
@@ -881,13 +882,13 @@ private fun SearchPanel(
             QuickAddActionRow(
                 glyph = Glyph.WEEK,
                 label = "COPY FROM YESTERDAY",
-                variant = LightTextVariant.Detail,
                 onClick = copyAction,
                 trailing = {
-                    LightText(
+                    RoleText(
                         text = copyLabel,
-                        variant = LightTextVariant.Detail,
+                        role = Role.BODY,
                         lighten = true,
+                        figures = true,
                     )
                 },
             )
@@ -901,7 +902,6 @@ private fun SearchPanel(
                 QuickAddActionRow(
                     glyph = Glyph.BARCODE,
                     label = "BARCODE",
-                    variant = LightTextVariant.Detail,
                     onClick = scan,
                 )
                 Hairline()
@@ -909,18 +909,18 @@ private fun SearchPanel(
         }
 
         state.error?.let { error ->
-            LightText(
+            RoleText(
                 text = error.uppercase(),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
 
         state.remoteNotice?.let { notice ->
-            LightText(
+            RoleText(
                 text = notice,
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
@@ -931,14 +931,14 @@ private fun SearchPanel(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                LightText("SEARCHING", variant = LightTextVariant.Detail, lighten = true)
+                RoleText("SEARCHING", role = Role.BODY, lighten = true)
             }
 
             state.query.isEmpty() -> Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                LightText(
+                RoleText(
                     text = if (state.linkingBarcode != null) {
                         "SEARCH FOR THE FOOD THIS CODE BELONGS TO"
                     } else if (state.remoteConfigured) {
@@ -946,7 +946,7 @@ private fun SearchPanel(
                     } else {
                         "SEARCH THE BUNDLED FOOD DATABASE"
                     },
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
                     align = TextAlign.Center,
                 )
@@ -956,7 +956,7 @@ private fun SearchPanel(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                LightText("NO MATCHES", variant = LightTextVariant.Detail, lighten = true)
+                RoleText("NO MATCHES", role = Role.BODY, lighten = true)
             }
 
             else -> FareScroll(
@@ -970,9 +970,9 @@ private fun SearchPanel(
         }
 
         if (state.results.any { it.remoteId != null }) {
-            LightText(
+            RoleText(
                 text = FoodSource.FAT_SECRET_CREDIT,
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
@@ -1001,17 +1001,19 @@ private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            LightText(choice.name, variant = LightTextVariant.Detail, maxLines = 2)
-            LightText(
+            RoleText(choice.name, role = Role.ITEM, maxLines = 2)
+            RoleText(
                 text = rowDetail(choice),
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
+                figures = true,
                 maxLines = 1,
             )
         }
-        LightText(
+        RoleText(
             text = choice.per100g.energyKcal?.let { "${Format.integer(it)} KCAL" } ?: "UNKNOWN",
-            variant = LightTextVariant.Detail,
+            role = Role.ITEM,
+            figures = true,
             align = TextAlign.End,
         )
     }
@@ -1035,7 +1037,7 @@ private fun ServingPanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        LightText(choice.name, variant = LightTextVariant.Heading, maxLines = 3)
+        RoleText(choice.name, role = Role.TITLE, maxLines = 3)
         Kicker(
             listOf(
                 choice.category,
@@ -1044,27 +1046,28 @@ private fun ServingPanel(
             ).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
         )
         state.knownBarcode?.let { code ->
-            LightText(
+            RoleText(
                 text = "BARCODE $code · LINKED",
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
+                figures = true,
                 modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
             )
         }
         state.linkingBarcode?.let { code ->
-            LightText(
+            RoleText(
                 text = "BARCODE $code · LINK TO THIS FOOD ON SAVE",
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
+                figures = true,
                 modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
             )
         }
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
 
-        LightText(
+        RoleText(
             text = "AMOUNT",
-            variant = LightTextVariant.Detail,
-            lighten = true,
+            role = Role.KICKER,
             modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
         )
         AmountBand(
@@ -1084,15 +1087,16 @@ private fun ServingPanel(
                     .padding(vertical = 0.75f.gridUnitsAsDp()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LightText(
+                RoleText(
                     text = "SERVING",
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
                     modifier = Modifier.weight(1f),
                 )
-                LightText(
+                RoleText(
                     text = serving.label.uppercase(Locale.US),
-                    variant = LightTextVariant.Copy,
+                    role = Role.BODY,
+                    figures = true,
                     modifier = Modifier.lightClickable(onClick = onChooseServing),
                 )
             }
@@ -1106,10 +1110,10 @@ private fun ServingPanel(
                 .padding(vertical = 0.75f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText("UNIT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
-            LightText(
+            RoleText("UNIT", role = Role.BODY, lighten = true, modifier = Modifier.weight(1f))
+            RoleText(
                 text = Choices.entryLabel(state.unit),
-                variant = LightTextVariant.Copy,
+                role = Role.BODY,
                 modifier = Modifier.lightClickable(onClick = onChooseUnit),
             )
         }
@@ -1117,35 +1121,38 @@ private fun ServingPanel(
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
-        LightText(
+        RoleText(
             text = "${Format.grams(state.grams)} G · ${state.kcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
-            variant = LightTextVariant.Fine,
+            role = Role.BODY,
+            figures = true,
         )
-        LightText(
+        RoleText(
             text = "P ${Format.grams(amounts.proteinG)} G · C ${Format.grams(amounts.carbohydrateG)} G · F ${Format.grams(amounts.fatG)} G",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
         )
         if (state.unit == EntryUnit.Serving) {
-            LightText(
+            RoleText(
                 text = "1 SERVING = ${Format.grams(serving.grams)} G (${serving.label})",
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
+                figures = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
         if (choice.remoteId != null) {
-            LightText(
+            RoleText(
                 text = FoodSource.FAT_SECRET_CREDIT,
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )

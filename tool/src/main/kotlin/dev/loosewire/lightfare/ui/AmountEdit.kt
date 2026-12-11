@@ -23,8 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
@@ -93,7 +91,7 @@ fun AmountBand(
             contentAlignment = Alignment.Center,
         ) {
             // The number has no clickable of its own: pressing it presses the band.
-            LightText(text = value, variant = LightTextVariant.Fine, align = TextAlign.Center)
+            RoleText(text = value, role = Role.ITEM, align = TextAlign.Center, figures = true)
         }
         AmountMark(Mark.PLUS, "More", color, bar, onPlus)
     }

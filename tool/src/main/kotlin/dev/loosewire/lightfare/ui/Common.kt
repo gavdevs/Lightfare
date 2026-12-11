@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIcons
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
@@ -96,18 +94,7 @@ fun Hairline(modifier: Modifier = Modifier) {
 /** Section label: caps, one line, in the secondary ink. */
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier) {
-    LightText(
-        text = text,
-        variant = LightTextVariant.Detail,
-        lighten = true,
-        maxLines = 1,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun ActionWord(text: String, variant: LightTextVariant = LightTextVariant.Button) {
-    LightText(text = text, variant = variant)
+    RoleText(text = text, role = Role.KICKER, maxLines = 1, modifier = modifier)
 }
 
 /** A hairline with two grid units either side: sections breathe, and the panel scrolls. */
@@ -271,10 +258,11 @@ fun MacroEnergyBar(shares: MacroShares, modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center,
                 ) {
                     percentages.percentOf(shade)?.let { percent ->
-                        LightText(
+                        RoleText(
                             text = "$percent%",
-                            variant = LightTextVariant.Detail,
+                            role = Role.BODY,
                             lighten = true,
+                            figures = true,
                             maxLines = 1,
                         )
                     }
