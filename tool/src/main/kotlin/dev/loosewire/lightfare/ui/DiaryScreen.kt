@@ -265,6 +265,9 @@ private fun DayNav(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            // The SDK top bar's height, so back and the menu sit in the same slots as every other
+            // panel instead of floating a few dp above them.
+            .height(3f.gridUnitsAsDp())
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         BackControl(
