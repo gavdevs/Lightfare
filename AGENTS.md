@@ -11,13 +11,18 @@ stays free of Android imports.
 
 ## Non-negotiables
 
-- **Network only for food lookup (owner decision 2026-12-10).** The single permitted network path is
-  Fat Secret: search, food detail and barcode, over `INTERNET`, using credentials injected at build
-  time from a file outside the repo. Every fetched food is cached locally before it can be logged, so
-  the app never needs the network to *read* a diary. No accounts, no analytics, no telemetry, no other
-  host. Every failure (offline, rejected key, unauthorised network) degrades to the bundled catalogue
-  with a visible, specific notice — never a dead screen, never a silent empty result. A build without
-  credentials ships bundled-only. This rule supersedes the earlier "no network in v1".
+- **Network only for food lookup, and only when the owner turns it on (owner decision 2026-12-10).**
+  The single permitted network path is Fat Secret: search, food detail and barcode, over `INTERNET`.
+  A fresh install makes **no** request: `FAT SECRET SEARCH` in Settings is off by default, and turning
+  it on requires passing a disclosure panel that names exactly what leaves the phone (search words, a
+  barcode, a food id) and what never does (meals, weight, fasts, water, history). Fat Secret's token
+  is minted server-side, so the app calls the open-source proxy in `api/`
+  (`https://lightfare.loosewire.dev`) and the APK carries **no** client id or secret — never put one
+  back in the build. Every fetched food is cached locally before it can be logged, so the app never
+  needs the network to *read* a diary. No accounts, no analytics, no telemetry, no other host. Every
+  failure (offline, rate limit, rejected key, unauthorised network) degrades to the bundled catalogue
+  with a visible, specific notice — never a dead screen, never a silent empty result. This rule
+  supersedes the earlier "no network in v1".
 - **Canonical units in storage.** Grams and millilitres only. Every display unit (oz, lb, fl oz,
   cup, serving) is a conversion at render time through `domain/Units.kt`. No stored value is ever
   imperial.
@@ -44,17 +49,29 @@ stays free of Android imports.
 - Permitted dependencies are a closed list. Use what is there: `androidx.room` (+ KSP),
   `kotlinx-serialization`, `kotlinx-datetime`, `androidx.datastore`, `com.google.zxing:core`,
   `org.jetbrains.kotlinx:kotlinx-coroutines`. Declare nothing else. Exact versions only.
-- Database: `SealedLightContext.buildDatabase(Db::class.java, "lightfare.db") { … }` — the `configure`
-  hook takes `createFromAsset("foods.db")` for the read-only seed and `addMigrations` later.
+- Database: `SealedLightContext.buildDatabase(Db::class.java, "lightfare.db") { … }` for user data. The
+  shipped catalogue is a second, read-only-in-practice Room database opened from an assembled file:
+  `CatalogueAssets.ensureInstalled(context)` writes the parts into `filesDir/foods/foods.db` once,
+  hash-checked against `parts.json`, and `Databases.foods` passes it to `createFromFile(…)`. Do not
+  reintroduce `createFromAsset` — see the asset policy below.
 - `LightActivity.onPause` does not dispose composition: gate refresh work on `onScreenShow` /
   `onAppPause` and never start background work from a composable.
 - Do not bump `versionCode` in `tool/lighttool.toml` without the owner; do not add capabilities.
 
 ## Data
 
-- Seed: USDA FoodData Central **SR Legacy** (public domain, CC0), converted by
-  `tools/build-foods-db/` into `tool/src/main/assets/foods.db`. The converter is a dev tool (Python 3
-  stdlib only), never shipped. The built DB and the script are both committed.
+- Seed: USDA FoodData Central **SR Legacy** (public domain, CC0), downloaded and converted by
+  `tools/build-foods-db/` (Python 3 stdlib only, never shipped). The script emits
+  `tool/src/main/assets/foods/foods.part01.dat`, `part02.dat` … plus `parts.json` (whole-file byte
+  count and SHA-256). The parts and the script are both committed; the intermediate `.db` is not.
+- **Light's build server sets the asset policy, so treat `builder/lightbuilder/` as the contract.**
+  Assets may only use the extensions in `allowlist.py` (images, audio, fonts, `json txt md csv html css
+  bin dat`) — **no `.db`** — and `extract.py` refuses any file over 5 MiB (100 MiB total). That is why
+  the catalogue ships split: 9,039,872 bytes failed both rules. Before any submission, prove the tree
+  passes by running their own extractor over it, not by a host `assembleDebug`.
+- Assembly at runtime: `CatalogueAssets.ensureInstalled` reuses an existing file only when its length
+  and SHA-256 match `parts.json`, otherwise it rebuilds into `foods.db.partial` and renames on success —
+  a partial file must never reach Room.
 - 18 nutrients: energy, protein, fat, saturated fat, carbohydrate, fibre, sugars, net carbs
   (derived), sodium, potassium, calcium, iron, magnesium, zinc, vitamin A, vitamin C, vitamin D,
   vitamin B12, folate.
@@ -70,8 +87,23 @@ export JAVA_HOME=$HOME/.local/opt/temurin21
 ./gradlew :tool:testDebugUnitTest      # JVM domain tests
 ./gradlew :tool:assembleDebug          # APK
 ./gradlew :tool:lightSdkValidateDependencies
-npx -y @fission-ai/openspec@latest validate add-lightfare-mvp --strict
+npx -y @fission-ai/openspec@latest validate --all --strict
 ```
 
 The SDK is in-tree and included by `settings.gradle.kts` directly — there is no `lightSdk.path`
 property to pass (that pattern belongs to the separate-checkout repos). See `docs/BUILD.md`.
+
+## Tool Library submissions
+
+- Their dashboard reads the **default branch** (`main`) to register the package name, so `main` must
+  always contain the tool and not only the specs.
+- The build is produced from the **git ref you submit** — use an immutable tag, not a branch. Their
+  server stages `tool/src/main/{kotlin,java,res,assets}`, `tool/build.gradle.kts` and
+  `tool/lighttool.toml`, builds and signs it in an isolated container, and hands back a signed APK.
+  Anything outside those trees is invisible to their build, so nothing the app needs at runtime may
+  live elsewhere.
+- `versionCode` in `tool/lighttool.toml` must exceed the last version listed. `0.2.0 / 2` was rejected
+  before gradle by the asset policy; `0.2.1 / 3` is the first buildable candidate.
+- The listing text lives in `docs/listing-description.md` (1,000-character limit, markdown accepted)
+  and `docs/version-0.2.1.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
+  table true — it maps each listing claim to the file that proves it.

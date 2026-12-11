@@ -1,6 +1,6 @@
-# Lightfare 0.2.0
+# Lightfare 0.2.1
 
-Version code 2, built against Light SDK 0.4.2. A food diary for the Light Phone III: open it, log, close it.
+Version code 3, built against Light SDK 0.4.2. A food diary for the Light Phone III: open it, log, close it.
 
 ## What it does
 - calories remaining, macros, each one's share
