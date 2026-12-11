@@ -86,6 +86,9 @@ fun EntryActions(
  * home are popped first, then the target opens with [PanelHistory.rooted]. Tapping the panel
  * already open does nothing, and home is reached by popping alone. [history]'s length is the
  * number of screens above home, one pop each.
+ *
+ * The menu is a door too, so it always stands on home: its `TODAY` row is one back, and so is its
+ * own back control. [current] is the row the menu marks.
  */
 fun <T> SimpleLightScreen<T>.openPanel(
     target: Panel,
@@ -95,17 +98,13 @@ fun <T> SimpleLightScreen<T>.openPanel(
     if (target == current) return
     // One predicate guards every route, so no screen can reach a feature its owner turned off.
     if (!routeAllowed(target, FastingFeature.on())) return
-    // The menu is not a door: it opens above the panel it was pressed on, so back leaves it there.
-    if (target == Panel.MENU) {
-        navigateTo({ MenuScreen(it, current) })
-        return
-    }
     repeat(history.panels.size) { goBack() }
     if (target == Panel.HOME) return
     // A door is a root-level destination, so quick add opens on today, never on a past day the
     // user happened to be reading.
     val today = DayKey.today()
     when (target) {
+        Panel.MENU -> navigateTo({ MenuScreen(it, current) })
         Panel.DIARY -> navigateTo({ DiaryScreen(it, today, history.rooted(Panel.DIARY)) })
         Panel.FAST -> navigateTo({ FastScreen(it, history.rooted(Panel.FAST)) })
         Panel.ADD -> navigateTo({ AddScreen(it, today, null, history.rooted(Panel.ADD)) })
