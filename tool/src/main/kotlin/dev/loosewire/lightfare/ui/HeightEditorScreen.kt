@@ -159,6 +159,7 @@ class HeightEditorScreen(
                             text = "3-7 FEET · 0-11 INCHES · SAVED IN CENTIMETRES",
                             role = Role.CAPTION,
                             lighten = true,
+                            figures = true,
                             modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
                         )
                     }

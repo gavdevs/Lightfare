@@ -93,8 +93,8 @@ fun Hairline(modifier: Modifier = Modifier) {
 
 /** Section label: caps, one line, in the secondary ink. */
 @Composable
-fun Kicker(text: String, modifier: Modifier = Modifier) {
-    RoleText(text = text, role = Role.KICKER, maxLines = 1, modifier = modifier)
+fun Kicker(text: String, modifier: Modifier = Modifier, figures: Boolean = false) {
+    RoleText(text = text, role = Role.KICKER, figures = figures, maxLines = 1, modifier = modifier)
 }
 
 /** A hairline with two grid units either side: sections breathe, and the panel scrolls. */

@@ -290,6 +290,7 @@ private fun DayNav(
                     showingToday = state.date == state.today,
                     currentMeal = Meals.forClock(),
                 ),
+                figures = true,
                 modifier = Modifier
                     .lightClickable(onClick = onToday)
                     .padding(horizontal = 0.5f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),

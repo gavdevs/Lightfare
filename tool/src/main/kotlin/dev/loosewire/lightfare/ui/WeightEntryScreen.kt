@@ -268,7 +268,7 @@ private fun WeightEntryPanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        Kicker("${DayKey.shortLabel(date)} · TODAY")
+        Kicker("${DayKey.shortLabel(date)} · TODAY", figures = true)
         RoleText(
             text = Units.formatWeight(
                 WeightEntry.kilograms(state.displayed, state.system),

@@ -415,6 +415,7 @@ private fun DetailPanel(
         Kicker(
             "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
                 amountText(state.quantity, state.unit),
+            figures = true,
         )
         if (state.confirmDelete) {
             RoleText(
@@ -489,7 +490,7 @@ private fun DetailPanel(
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
-        Kicker("NUTRITION · PER 100 G")
+        Kicker("NUTRITION · PER 100 G", figures = true)
         Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
         EntryDetail.table(state.per100g).forEachIndexed { index, status ->
             if (index > 0) Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))

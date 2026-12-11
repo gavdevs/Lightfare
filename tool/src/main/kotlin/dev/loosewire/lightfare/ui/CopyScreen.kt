@@ -211,7 +211,7 @@ class CopyScreen(
 
                             if (source != null) {
                                 Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-                                Kicker("WHAT TO COPY FROM ${DayKey.shortLabel(source)}")
+                                Kicker("WHAT TO COPY FROM ${DayKey.shortLabel(source)}", figures = true)
                                 val wholeDay = state.sourceEntries.size
                                 CopyOption(
                                     label = "WHOLE DAY",

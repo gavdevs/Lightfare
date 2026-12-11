@@ -1044,6 +1044,7 @@ private fun ServingPanel(
                 choice.per100g.energyKcal
                     ?.let { "${Format.integer(it)} KCAL / 100 G" } ?: "UNKNOWN KCAL / 100 G",
             ).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
+            figures = true,
         )
         state.knownBarcode?.let { code ->
             RoleText(

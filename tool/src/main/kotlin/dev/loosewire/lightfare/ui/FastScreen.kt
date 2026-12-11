@@ -281,6 +281,7 @@ private fun FastPanel(
             } else {
                 "FASTING · NOT STARTED"
             },
+            figures = true,
         )
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
 
