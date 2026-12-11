@@ -1,0 +1,136 @@
+package dev.loosewire.lightfare.domain
+
+import dev.loosewire.lightfare.data.remote.SyncClient
+
+sealed interface SyncFailureKind {
+    data object Unreachable : SyncFailureKind
+    data object TokenRefused : SyncFailureKind
+    data class Protocol(val reported: Int) : SyncFailureKind
+    data class Rejected(val ref: String, val reason: String) : SyncFailureKind
+}
+
+sealed interface SyncAnswer<out T> {
+    data class Ok<T>(val value: T) : SyncAnswer<T>
+    data class Failed(val failure: SyncFailureKind, val detail: String) : SyncAnswer<Nothing>
+}
+
+/** The network seam. Production is [SyncClient]; the JVM tests bind it to a loopback stub. */
+interface SyncRemote {
+    suspend fun handshake(): SyncAnswer<Handshake>
+    suspend fun push(batch: PushBatch): SyncAnswer<PushResult>
+    suspend fun days(from: String, to: String): SyncAnswer<List<ServerDay>>
+    suspend fun state(): SyncAnswer<ServerState>
+}
+
+/** The storage seam. Room is only one binding; the engine's rules stay on the JVM. */
+interface SyncStore {
+    suspend fun config(): SyncConfig
+    suspend fun pendingBatch(limit: Int): PendingBatch
+    suspend fun pendingCount(): Int
+    suspend fun status(now: Long): String
+    suspend fun applyPush(batch: PendingBatch, result: PushResult, now: Long)
+    suspend fun applyDays(days: List<ServerDay>, now: Long)
+    suspend fun applyState(state: ServerState, now: Long)
+    suspend fun pruneTombstones(now: Long)
+    suspend fun recordAttempt(outcome: SyncFailureKind?, today: String, protocol: Int?, now: Long)
+}
+
+data class SyncReport(val status: String)
+
+/**
+ * One attempt, in the contract's order: handshake, push the queue once, pull a bounded window,
+ * read the plan, record the outcome. There is no loop, no delay and no retry: a failure ends the
+ * attempt and the unchanged marks are what the next foreground sends.
+ */
+class SyncEngine(
+    private val store: SyncStore,
+    private val remote: SyncRemote,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    suspend fun run(): SyncReport {
+        val now = clock()
+        val config = store.config()
+        if (!config.enabled || config.origin.isNullOrBlank()) return SyncReport("OFF")
+
+        val handshake = when (val answer = remote.handshake()) {
+            is SyncAnswer.Ok -> answer.value
+            is SyncAnswer.Failed -> return failed(answer.failure, DayKey.today(), now)
+        }
+        if (handshake.protocol != 1) {
+            return failed(SyncFailureKind.Protocol(handshake.protocol), DayKey.today(), now)
+        }
+
+        val today = handshake.today ?: DayKey.today()
+        val pending = store.pendingBatch(MAX_PUSH_MARKS)
+        if (!pending.isEmpty) {
+            val batch = PushBatch(pending.entries, pending.water, pending.weights)
+            when (val answer = remote.push(batch)) {
+                is SyncAnswer.Ok -> store.applyPush(pending, answer.value, now)
+                is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+            }
+        }
+
+        val days = when (val answer = remote.days(DayKey.shift(today, -6), today)) {
+            is SyncAnswer.Ok -> answer.value
+            is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+        }
+        store.applyDays(days, now)
+
+        val state = when (val answer = remote.state()) {
+            is SyncAnswer.Ok -> answer.value
+            is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+        }
+        store.applyState(state, now)
+
+        store.pruneTombstones(now)
+        store.recordAttempt(null, today, handshake.protocol, now)
+        return SyncReport(store.status(clock()))
+    }
+
+    private suspend fun failed(
+        failure: SyncFailureKind,
+        today: String,
+        now: Long,
+    ): SyncReport {
+        val protocol = (failure as? SyncFailureKind.Protocol)?.reported
+        store.recordAttempt(failure, today, protocol, now)
+        return SyncReport(store.status(clock()))
+    }
+
+    companion object {
+        const val MAX_PUSH_MARKS = 250
+
+        /**
+         * The production engine. The remote is late-bound to the stored config, so turning sync
+         * off or changing the origin takes effect on the next attempt without rebuilding anything.
+         */
+        fun forStore(
+            store: SyncStore,
+            clock: () -> Long = System::currentTimeMillis,
+        ): SyncEngine = SyncEngine(store, ConfigRemote(store), clock)
+    }
+
+    /** Reads the config at call time; the engine never reaches the network while sync is off. */
+    private class ConfigRemote(private val store: SyncStore) : SyncRemote {
+        private suspend fun client(): SyncRemote? {
+            val config = store.config()
+            val origin = config.origin?.takeIf { it.isNotBlank() } ?: return null
+            return SyncClient(origin, config.token)
+        }
+
+        private fun noOrigin() =
+            SyncAnswer.Failed(SyncFailureKind.Unreachable, "no server origin")
+
+        override suspend fun handshake(): SyncAnswer<Handshake> =
+            client()?.handshake() ?: noOrigin()
+
+        override suspend fun push(batch: PushBatch): SyncAnswer<PushResult> =
+            client()?.push(batch) ?: noOrigin()
+
+        override suspend fun days(from: String, to: String): SyncAnswer<List<ServerDay>> =
+            client()?.days(from, to) ?: noOrigin()
+
+        override suspend fun state(): SyncAnswer<ServerState> =
+            client()?.state() ?: noOrigin()
+    }
+}

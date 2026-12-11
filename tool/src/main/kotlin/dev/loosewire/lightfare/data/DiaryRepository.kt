@@ -1,5 +1,6 @@
 package dev.loosewire.lightfare.data
 
+import androidx.room.withTransaction
 import dev.loosewire.lightfare.domain.ActivityLevel
 import dev.loosewire.lightfare.domain.BodyStats
 import dev.loosewire.lightfare.domain.DailyTargets
@@ -7,12 +8,32 @@ import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayTotals
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastSpan
+import dev.loosewire.lightfare.domain.LocalEntry
 import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.PendingBatch
 import dev.loosewire.lightfare.domain.Presets
+import dev.loosewire.lightfare.domain.PushEntry
+import dev.loosewire.lightfare.domain.PushResult
+import dev.loosewire.lightfare.domain.ServerDay
+import dev.loosewire.lightfare.domain.ServerState
 import dev.loosewire.lightfare.domain.Sex
+import dev.loosewire.lightfare.domain.SyncConfig
+import dev.loosewire.lightfare.domain.SyncEngine
+import dev.loosewire.lightfare.domain.SyncFailureKind
+import dev.loosewire.lightfare.domain.SyncKind
+import dev.loosewire.lightfare.domain.SyncMark
+import dev.loosewire.lightfare.domain.SyncQueue
+import dev.loosewire.lightfare.domain.SyncReconcile
+import dev.loosewire.lightfare.domain.SyncRefs
+import dev.loosewire.lightfare.domain.SyncState
+import dev.loosewire.lightfare.domain.SyncStatusLine
+import dev.loosewire.lightfare.domain.SyncStatusView
+import dev.loosewire.lightfare.domain.SyncStore
 import dev.loosewire.lightfare.domain.Targets
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
+import dev.loosewire.lightfare.domain.WeightWrite
+import dev.loosewire.lightfare.domain.WaterWrite
 
 object SettingsDefaults {
     val settings = SettingsEntity(
@@ -58,7 +79,7 @@ class DiaryRepository(
     private val database: LightfareDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
     private val alerts: FastAlerts = FastAlerts(null),
-) {
+) : SyncStore {
     private val entries = database.entryDao()
     private val days = database.dayDao()
     private val water = database.waterDao()
@@ -68,6 +89,7 @@ class DiaryRepository(
     private val barcodes = database.barcodeDao()
     private val settingsDao = database.settingsDao()
     private val targetDao = database.targetDao()
+    private val syncMarks = database.syncMarkDao()
 
     suspend fun settings(): SettingsEntity {
         val stored = settingsDao.get()
@@ -96,6 +118,8 @@ class DiaryRepository(
         settingsDao.upsert(updated)
         FastingFeature.set(updated.fastingFeatureOn)
         targetDao.upsert(targetsFor(updated))
+        // A settings change returns the app to locally computed targets, never a mixed set.
+        syncMarks.delete(SyncRefs.TARGETS)
 
         val active = fasts.active()
         if (active != null && previous != null) {
@@ -165,7 +189,14 @@ class DiaryRepository(
     /** Replaces the day's total. Idempotent, so a wheel that rewrites the same value adds nothing. */
     suspend fun setWaterTotal(date: String, millilitres: Double) {
         val total = if (millilitres.isFinite()) millilitres.coerceAtLeast(0.0) else 0.0
-        water.setTotal(WaterEntity(date = date, millilitres = total, updatedAt = clock()))
+        val now = clock()
+        database.withTransaction {
+            water.setTotal(WaterEntity(date = date, millilitres = total, updatedAt = now))
+            syncMarks.upsert(
+                SyncMark(SyncRefs.water(date), SyncKind.WATER, SyncState.QUEUED, now, null)
+                    .toEntity(),
+            )
+        }
     }
 
     /** Today's weigh-in, or null when the day has none. Missing is not zero. */
@@ -178,7 +209,14 @@ class DiaryRepository(
      */
     suspend fun logWeight(date: String, kilograms: Double) {
         if (!kilograms.isFinite()) return
-        weights.set(WeightEntity(date = date, kg = kilograms, createdAt = clock()))
+        val now = clock()
+        database.withTransaction {
+            weights.set(WeightEntity(date = date, kg = kilograms, createdAt = now))
+            syncMarks.upsert(
+                SyncMark(SyncRefs.weight(date), SyncKind.WEIGHT, SyncState.QUEUED, now, null)
+                    .toEntity(),
+            )
+        }
         val current = settings()
         if (current.weightKg != kilograms) saveSettings(current.copy(weightKg = kilograms))
     }
@@ -220,6 +258,7 @@ class DiaryRepository(
     ): Long {
         val grams = gramsOverride ?: unit.gramsFor(quantity, choice.servingGrams)
         val amounts = choice.per100g.forGrams(grams)
+        val createdAt = clock()
         val entry = EntryEntity(
             date = date,
             meal = meal,
@@ -248,11 +287,22 @@ class DiaryRepository(
             vitaminDMcg = amounts.vitaminDMcg,
             vitaminB12Mcg = amounts.vitaminB12Mcg,
             folateMcg = amounts.folateMcg,
-            createdAt = clock(),
+            createdAt = createdAt,
         )
-        val id = entries.insert(entry)
-        days.insert(DayEntity(date = date, createdAt = clock()))
-        return id
+        return database.withTransaction {
+            val id = entries.insert(entry)
+            days.insert(DayEntity(date = date, createdAt = createdAt))
+            syncMarks.upsert(
+                SyncMark(
+                    ref = SyncRefs.newEntryRef(),
+                    kind = SyncKind.ENTRY,
+                    state = SyncState.QUEUED,
+                    at = createdAt,
+                    rowId = id,
+                ).toEntity(),
+            )
+            id
+        }
     }
 
     /** Re-derives the nutrient snapshot from the entry's own mass, never from a display unit. */
@@ -262,33 +312,87 @@ class DiaryRepository(
         unit: Units.ServingUnit,
         grams: Double,
     ) {
-        val stored = entries.byId(id) ?: return
-        val amounts = if (stored.grams > 0.0) {
-            stored.amounts().scaledBy(grams / stored.grams)
-        } else {
-            stored.amounts()
+        database.withTransaction {
+            val stored = entries.byId(id) ?: return@withTransaction
+            val amounts = if (stored.grams > 0.0) {
+                stored.amounts().scaledBy(grams / stored.grams)
+            } else {
+                stored.amounts()
+            }
+            entries.update(
+                stored.withAmounts(amounts).copy(
+                    quantity = quantity,
+                    unit = unit.label,
+                    grams = grams,
+                ),
+            )
+            val existing = syncMarks.byRowId(id)?.toDomain()
+            val ref = existing?.ref ?: SyncRefs.derived(id, stored.createdAt)
+            val now = clock()
+            syncMarks.upsert(
+                SyncMark(
+                    ref = ref,
+                    kind = SyncKind.ENTRY,
+                    state = SyncQueue.edited(existing?.state ?: SyncState.QUEUED),
+                    at = now,
+                    rowId = id,
+                ).toEntity(),
+            )
+            // The edit is the retry: a rejected row's reason no longer applies.
+            syncMarks.delete(SyncRefs.rejection(ref))
         }
-        entries.update(
-            stored.withAmounts(amounts).copy(
-                quantity = quantity,
-                unit = unit.label,
-                grams = grams,
-            ),
-        )
     }
 
     suspend fun deleteEntry(id: Long) {
-        entries.deleteById(id)
+        database.withTransaction {
+            entries.byId(id) ?: return@withTransaction
+            val mark = syncMarks.byRowId(id)?.toDomain()
+            when (mark?.state) {
+                null -> Unit
+                SyncState.QUEUED, SyncState.REJECTED -> {
+                    syncMarks.delete(mark.ref)
+                    syncMarks.delete(SyncRefs.rejection(mark.ref))
+                }
+                else -> {
+                    // Reached the server once: it needs a tombstone or the row would linger there.
+                    syncMarks.delete(SyncRefs.rejection(mark.ref))
+                    syncMarks.upsert(
+                        SyncMark(
+                            ref = mark.ref,
+                            kind = SyncKind.ENTRY,
+                            state = SyncState.TOMBSTONE,
+                            at = clock(),
+                            rowId = null,
+                        ).toEntity(),
+                    )
+                }
+            }
+            entries.deleteById(id)
+        }
     }
 
     /** Copies fresh rows into [toDate]; a null [meal] copies the whole day. */
     suspend fun copyEntries(fromDate: String, toDate: String, meal: String?): Int {
         val source = if (meal == null) entries.forDate(fromDate) else entries.forMeal(fromDate, meal)
         if (source.isEmpty()) return 0
-        val copies = CopyForward.copies(source, toDate, clock())
-        entries.insertAll(copies)
-        days.insert(DayEntity(date = toDate, createdAt = clock()))
-        return copies.size
+        val now = clock()
+        return database.withTransaction {
+            val copies = CopyForward.copies(source, toDate, now)
+            val ids = entries.insertAll(copies)
+            days.insert(DayEntity(date = toDate, createdAt = now))
+            ids.forEachIndexed { index, id ->
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = SyncRefs.newEntryRef(),
+                        kind = SyncKind.ENTRY,
+                        state = SyncState.QUEUED,
+                        at = copies[index].createdAt,
+                        rowId = id,
+                    ).toEntity(),
+                )
+            }
+            copies.size
+        }
     }
 
     suspend fun copyableDays(before: String): List<CopyDay> =
@@ -321,6 +425,377 @@ class DiaryRepository(
     /** The Settings row's ON: the only path that lets a search leave the phone. */
     suspend fun setFatSecretEnabled(enabled: Boolean) {
         saveSettings(settings().copy(fatSecretEnabled = enabled))
+    }
+
+    // --- sync ---
+
+    suspend fun syncOrigin(): String? = config().origin
+
+    suspend fun saveSyncOrigin(origin: String) {
+        putMeta(SyncRefs.ORIGIN, origin)
+    }
+
+    suspend fun syncEnabled(): Boolean = config().enabled
+
+    suspend fun saveSyncEnabled(enabled: Boolean) {
+        putMeta(SyncRefs.ENABLED, if (enabled) "1" else "0")
+    }
+
+    suspend fun syncToken(): String? = config().token
+
+    suspend fun saveSyncToken(token: String?) {
+        if (token.isNullOrBlank()) {
+            syncMarks.delete(SyncRefs.TOKEN)
+        } else {
+            putMeta(SyncRefs.TOKEN, token.trim())
+        }
+    }
+
+    suspend fun syncTargetsFromServer(): Boolean =
+        syncMarks.get(SyncRefs.TARGETS)?.value == "server"
+
+    suspend fun syncLastAttemptAt(): Long? = syncMarks.get(SyncRefs.ATTEMPT)?.at
+
+    suspend fun syncStatusLine(now: Long): String = status(now)
+
+    suspend fun syncEngine(clock: () -> Long = System::currentTimeMillis): SyncEngine =
+        SyncEngine.forStore(this, clock)
+
+    override suspend fun config(): SyncConfig = configOf(syncMarks.all().map { it.toDomain() })
+
+    private fun configOf(marks: List<SyncMark>): SyncConfig {
+        val byRef = marks.associateBy { it.ref }
+        val enabled = byRef[SyncRefs.ENABLED]?.value
+        return SyncConfig(
+            origin = byRef[SyncRefs.ORIGIN]?.value?.trim()?.takeIf { it.isNotEmpty() },
+            enabled = enabled == "1" || enabled.equals("true", ignoreCase = true),
+            token = byRef[SyncRefs.TOKEN]?.value?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    override suspend fun pendingBatch(limit: Int): PendingBatch {
+        val pending = SyncQueue.pending(syncMarks.all().map { it.toDomain() })
+            .sortedWith(compareBy({ it.at }, { it.ref }))
+        val batchEntries = mutableListOf<PushEntry>()
+        val batchWater = mutableListOf<WaterWrite>()
+        val batchWeights = mutableListOf<WeightWrite>()
+        var used = 0
+        for (mark in pending) {
+            if (used >= limit) break
+            when (mark.kind) {
+                SyncKind.ENTRY -> {
+                    if (mark.state == SyncState.TOMBSTONE) {
+                        batchEntries += PushEntry(
+                            ref = mark.ref,
+                            delete = true,
+                            updatedAt = mark.at,
+                            date = "",
+                            meal = "",
+                            name = "",
+                            grams = 0.0,
+                            sourceRef = null,
+                            totals = null,
+                        )
+                    } else {
+                        val entry = mark.rowId?.let { entries.byId(it) } ?: continue
+                        batchEntries += entry.pushEntry(mark.ref, mark.at)
+                    }
+                    used++
+                }
+                SyncKind.WATER -> {
+                    val date = mark.ref.removePrefix("water:")
+                    val total = water.totalForDate(date) ?: continue
+                    batchWater += WaterWrite(date = date, ml = total, updatedAt = mark.at)
+                    used++
+                }
+                SyncKind.WEIGHT -> {
+                    val date = mark.ref.removePrefix("weight:")
+                    val kg = weights.kgForDate(date) ?: continue
+                    batchWeights += WeightWrite(date = date, kg = kg, updatedAt = mark.at)
+                    used++
+                }
+                SyncKind.META -> Unit
+            }
+        }
+        if (used < limit) {
+            // Rows that predate sync have no mark yet: their derived ref is written when pushed.
+            syncMarks.unmarkedEntries(limit - used).forEach { entry ->
+                batchEntries += entry.pushEntry(
+                    SyncRefs.derived(entry.id, entry.createdAt),
+                    entry.createdAt,
+                )
+            }
+        }
+        return PendingBatch(batchEntries, batchWater, batchWeights)
+    }
+
+    override suspend fun pendingCount(): Int =
+        SyncQueue.pending(syncMarks.all().map { it.toDomain() }).size +
+            syncMarks.unmarkedEntryCount()
+
+    override suspend fun status(now: Long): String {
+        val marks = syncMarks.all().map { it.toDomain() }
+        val config = configOf(marks)
+        val pending = SyncQueue.pending(marks).size + syncMarks.unmarkedEntryCount()
+        val success = marks.firstOrNull { it.ref == SyncRefs.SUCCESS }?.value
+        val failure = marks.firstOrNull { it.ref == SyncRefs.FAILURE }?.value
+        val rejected = marks.filter { it.state == SyncState.REJECTED }
+            .sortedWith(compareBy({ it.at }, { it.ref }))
+        val firstReason = rejected.firstOrNull()?.let { mark ->
+            marks.firstOrNull { it.ref == SyncRefs.rejection(mark.ref) }?.value
+        }
+        return SyncStatusLine.of(
+            SyncStatusView(
+                enabled = config.enabled,
+                origin = config.origin,
+                pending = pending,
+                lastSuccessDay = success,
+                failure = failure,
+                rejectedCount = rejected.size,
+                firstRejectionReason = firstReason,
+            ),
+        )
+    }
+
+    override suspend fun applyPush(batch: PendingBatch, result: PushResult, now: Long) {
+        database.withTransaction {
+            val carried = batch.entries.associateBy { it.ref }
+            (result.accepted + result.stale).distinct().forEach { ref ->
+                val pushed = carried[ref] ?: return@forEach
+                val existing = syncMarks.get(ref)?.toDomain()
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = ref,
+                        kind = SyncKind.ENTRY,
+                        state = SyncState.PUSHED,
+                        at = existing?.at ?: pushed.updatedAt,
+                        rowId = existing?.rowId ?: derivedRowId(ref),
+                    ).toEntity(),
+                )
+            }
+
+            val deleted = result.deleted.toSet()
+            carried.values.filter { it.delete && it.ref in deleted }.forEach { entry ->
+                val existing = syncMarks.get(entry.ref)?.toDomain()
+                val state = if (existing?.state == SyncState.TOMBSTONE) {
+                    SyncState.TOMBSTONE_PUSHED
+                } else {
+                    SyncState.PUSHED
+                }
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = entry.ref,
+                        kind = SyncKind.ENTRY,
+                        state = state,
+                        at = if (state == SyncState.TOMBSTONE_PUSHED) now else existing?.at ?: now,
+                        rowId = if (state == SyncState.TOMBSTONE_PUSHED) null else existing?.rowId,
+                    ).toEntity(),
+                )
+            }
+
+            val waterDates = result.water.toSet()
+            batch.water.filter { it.date in waterDates }.forEach { write ->
+                val ref = SyncRefs.water(write.date)
+                val existing = syncMarks.get(ref)?.toDomain()
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = ref,
+                        kind = SyncKind.WATER,
+                        state = SyncState.PUSHED,
+                        at = existing?.at ?: write.updatedAt,
+                        rowId = null,
+                    ).toEntity(),
+                )
+            }
+
+            val weightDates = result.weights.toSet()
+            batch.weights.filter { it.date in weightDates }.forEach { write ->
+                val ref = SyncRefs.weight(write.date)
+                val existing = syncMarks.get(ref)?.toDomain()
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = ref,
+                        kind = SyncKind.WEIGHT,
+                        state = SyncState.PUSHED,
+                        at = existing?.at ?: write.updatedAt,
+                        rowId = null,
+                    ).toEntity(),
+                )
+            }
+
+            result.rejected.forEach { rejection ->
+                if (rejection.ref !in carried) return@forEach
+                val existing = syncMarks.get(rejection.ref)?.toDomain()
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = rejection.ref,
+                        kind = SyncKind.ENTRY,
+                        state = SyncState.REJECTED,
+                        at = existing?.at ?: now,
+                        rowId = existing?.rowId ?: derivedRowId(rejection.ref),
+                    ).toEntity(),
+                )
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = SyncRefs.rejection(rejection.ref),
+                        kind = SyncKind.META,
+                        state = SyncState.SET,
+                        at = now,
+                        rowId = null,
+                        value = rejection.reason,
+                    ).toEntity(),
+                )
+            }
+        }
+    }
+
+    override suspend fun applyDays(days: List<ServerDay>, now: Long) {
+        database.withTransaction {
+            val allMarks = syncMarks.all().map { it.toDomain() }
+            val marksByRow = allMarks.filter { it.rowId != null }.associateBy { it.rowId }
+            days.forEach { day ->
+                val local = entries.forDate(day.date).map { entry ->
+                    val mark = marksByRow[entry.id]
+                    LocalEntry(
+                        id = entry.id,
+                        ref = mark?.ref ?: SyncRefs.derived(entry.id, entry.createdAt),
+                        updatedAt = mark?.at ?: entry.createdAt,
+                        // A rejection is local too: the server must not replace what will be edited.
+                        queued = mark == null ||
+                            mark.state == SyncState.QUEUED ||
+                            mark.state == SyncState.TOMBSTONE ||
+                            mark.state == SyncState.REJECTED,
+                    )
+                }
+                val decision = SyncReconcile.decide(local, day, allMarks)
+                decision.insert.forEach { server ->
+                    val entity = server.toEntryEntity() ?: return@forEach
+                    val id = entries.insert(entity)
+                    syncMarks.upsert(
+                        SyncMark(
+                            ref = server.ref,
+                            kind = SyncKind.ENTRY,
+                            state = SyncState.PUSHED,
+                            at = server.updatedAt,
+                            rowId = id,
+                        ).toEntity(),
+                    )
+                }
+                decision.adopt.forEach { (id, server) ->
+                    val stored = entries.byId(id) ?: return@forEach
+                    entries.update(stored.adopt(server))
+                    syncMarks.upsert(
+                        SyncMark(
+                            ref = server.ref,
+                            kind = SyncKind.ENTRY,
+                            state = SyncState.PUSHED,
+                            at = server.updatedAt,
+                            rowId = id,
+                        ).toEntity(),
+                    )
+                }
+                decision.deleteIds.forEach { id ->
+                    syncMarks.byRowId(id)?.let { syncMarks.delete(it.ref) }
+                    entries.deleteById(id)
+                }
+                decision.waterAdopt?.let { ml ->
+                    water.setTotal(WaterEntity(date = day.date, millilitres = ml, updatedAt = now))
+                    syncMarks.upsert(
+                        SyncMark(
+                            ref = SyncRefs.water(day.date),
+                            kind = SyncKind.WATER,
+                            state = SyncState.PUSHED,
+                            at = now,
+                            rowId = null,
+                        ).toEntity(),
+                    )
+                }
+                decision.weightAdopt?.let { kg ->
+                    weights.set(WeightEntity(date = day.date, kg = kg, createdAt = now))
+                    syncMarks.upsert(
+                        SyncMark(
+                            ref = SyncRefs.weight(day.date),
+                            kind = SyncKind.WEIGHT,
+                            state = SyncState.PUSHED,
+                            at = now,
+                            rowId = null,
+                        ).toEntity(),
+                    )
+                }
+            }
+        }
+    }
+
+    override suspend fun applyState(state: ServerState, now: Long) {
+        database.withTransaction {
+            val targets = state.targets?.toTargetEntity(now)
+            if (targets != null) {
+                targetDao.upsert(targets)
+                syncMarks.upsert(
+                    SyncMark(
+                        ref = SyncRefs.TARGETS,
+                        kind = SyncKind.META,
+                        state = SyncState.SET,
+                        at = now,
+                        rowId = null,
+                        value = "server",
+                    ).toEntity(),
+                )
+            } else {
+                val local = settingsDao.get() ?: SettingsDefaults.settings
+                targetDao.upsert(targetsFor(local))
+                syncMarks.delete(SyncRefs.TARGETS)
+            }
+        }
+    }
+
+    override suspend fun pruneTombstones(now: Long) {
+        val tombstones = SyncQueue.prunable(syncMarks.all().map { it.toDomain() }, now)
+        tombstones.forEach { syncMarks.delete(it.ref) }
+    }
+
+    override suspend fun recordAttempt(
+        outcome: SyncFailureKind?,
+        today: String,
+        protocol: Int?,
+        now: Long,
+    ) {
+        database.withTransaction {
+            putMeta(SyncRefs.ATTEMPT, protocol?.toString(), now)
+            if (outcome == null) {
+                putMeta(SyncRefs.SUCCESS, today, now)
+                syncMarks.delete(SyncRefs.FAILURE)
+            } else {
+                putMeta(SyncRefs.FAILURE, failureValue(outcome), now)
+            }
+        }
+    }
+
+    private fun failureValue(failure: SyncFailureKind): String = when (failure) {
+        SyncFailureKind.Unreachable -> "unreachable"
+        SyncFailureKind.TokenRefused -> "token_refused"
+        is SyncFailureKind.Protocol -> "protocol:${failure.reported}"
+        is SyncFailureKind.Rejected -> "rejected:${failure.ref}"
+    }
+
+    private fun derivedRowId(ref: String): Long? =
+        if (ref.startsWith("lf:")) {
+            ref.removePrefix("lf:").substringBefore(':').toLongOrNull()
+        } else {
+            null
+        }
+
+    private suspend fun putMeta(ref: String, value: String?, at: Long = clock()) {
+        syncMarks.upsert(
+            SyncMark(
+                ref = ref,
+                kind = SyncKind.META,
+                state = SyncState.SET,
+                at = at,
+                rowId = null,
+                value = value,
+            ).toEntity(),
+        )
     }
 
     fun today(): String = DayKey.today()

@@ -22,6 +22,7 @@ class BackupRepository(
     private val skips = database.mealSkipDao()
     private val settings = database.settingsDao()
     private val targets = database.targetDao()
+    private val syncMarks = database.syncMarkDao()
 
     suspend fun snapshot(): BackupDocument {
         val storedSettings = settings.get() ?: SettingsDefaults.settings
@@ -145,6 +146,8 @@ class BackupRepository(
         skips.deleteAll()
         settings.deleteAll()
         targets.deleteAll()
+        // A wipe leaves sync off with no origin: the marks carry both the queue and the config.
+        syncMarks.deleteAll()
     }
 
     private data class Existing(
