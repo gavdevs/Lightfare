@@ -452,23 +452,13 @@ private fun DetailPanel(
             variant = LightTextVariant.Detail,
             lighten = true,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.5f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StepGlyph(symbol = "-", onClick = { onQuantity(-step) })
-            LightText(
-                text = amountText(state.quantity, state.unit),
-                variant = LightTextVariant.Fine,
-                align = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .lightClickable(onClick = onEditAmount),
-            )
-            StepGlyph(symbol = "+", onClick = { onQuantity(step) })
-        }
+        AmountBand(
+            value = amountText(state.quantity, state.unit),
+            onMinus = { onQuantity(-step) },
+            onPlus = { onQuantity(step) },
+            onEdit = onEditAmount,
+            modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
+        )
 
         if (equivalents.isNotEmpty()) {
             Kicker("= ${equivalents.joinToString(" · ")}")

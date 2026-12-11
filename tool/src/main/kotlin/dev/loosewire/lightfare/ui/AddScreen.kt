@@ -1055,22 +1055,19 @@ private fun ServingPanel(
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LightText("AMOUNT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
-            StepGlyph(symbol = "-", onClick = { onQuantity(-state.unit.step) })
-            LightText(
-                text = Format.quantity(state.quantity),
-                variant = LightTextVariant.Fine,
-                align = TextAlign.Center,
-                modifier = Modifier.lightClickable(onClick = onEditAmount),
-            )
-            StepGlyph(symbol = "+", onClick = { onQuantity(state.unit.step) })
-        }
+        LightText(
+            text = "AMOUNT",
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
+        )
+        AmountBand(
+            value = Format.quantity(state.quantity),
+            onMinus = { onQuantity(-state.unit.step) },
+            onPlus = { onQuantity(state.unit.step) },
+            onEdit = onEditAmount,
+            modifier = Modifier.padding(vertical = 0.75f.gridUnitsAsDp()),
+        )
 
         Hairline()
 
