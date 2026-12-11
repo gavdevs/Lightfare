@@ -328,14 +328,19 @@ def ship(database: Path, output: Path) -> dict:
     if check_bytes != total or check.hexdigest() != manifest["sha256"]:
         raise SystemExit("assembled parts do not reproduce the database")
 
-    if output == DEFAULT_OUTPUT and LEGACY_OUTPUT.exists():
+    if output.resolve() == DEFAULT_OUTPUT.resolve() and LEGACY_OUTPUT.exists():
         LEGACY_OUTPUT.unlink()
+
+    try:
+        output_path = str(output.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        output_path = str(output)
 
     return {
         "parts": len(parts),
         "bytes": total,
         "sha256": manifest["sha256"],
-        "output": str(output.relative_to(REPO_ROOT)),
+        "output": output_path,
     }
 
 
