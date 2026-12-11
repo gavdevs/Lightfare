@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightIcon
@@ -99,6 +100,9 @@ class MenuScreen(
 
     @Composable
     private fun MenuItem(row: MenuRow) {
+        // The marked and switched-off row dims its mark and its word to the same secondary ink.
+        val dimmed = row.current || !row.enabled
+        val markModifier = if (dimmed) Modifier.alpha(SECONDARY_INK_ALPHA) else Modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -116,12 +120,14 @@ class MenuScreen(
                 when (val mark = row.mark) {
                     is MenuMark.Sdk -> LightIcon(
                         icon = mark.icon,
+                        modifier = markModifier,
                         size = CONTROL_GLYPH_UNITS,
                         contentDescription = null,
                     )
 
                     is MenuMark.Local -> GlyphIcon(
                         glyph = mark.glyph,
+                        modifier = markModifier,
                         sizeUnits = CONTROL_GLYPH_UNITS,
                     )
                 }
@@ -130,7 +136,7 @@ class MenuScreen(
             RoleText(
                 text = row.label,
                 role = Role.ITEM,
-                lighten = row.current || !row.enabled,
+                lighten = dimmed,
             )
         }
     }
