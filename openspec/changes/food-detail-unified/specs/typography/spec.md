@@ -72,13 +72,14 @@ highlighted. State SHALL be carried by ink â€” brighter for the current thing â€
 - **THEN** that row's label is the same size as the others
 - **AND** only its colour differs
 
-### Requirement: Kickers are the only tracked caps
+### Requirement: Kickers are the only grey caps
 
-Uppercase with added tracking SHALL be reserved for `KICKER` and for `ITEM` labels; `BODY` values and
-numbers SHALL NOT be tracked. Section labels SHALL be the only grey caps in a panel's body.
+Uppercase SHALL be reserved for `KICKER` and for labels the copy already carries in caps, and a
+`KICKER` SHALL be the only grey caps in a panel's body. Tracking is the SDK's, not the app's: `BODY`
+(`Fine`) and `ITEM` (`Copy`) carry the variants' own letter spacing, `KICKER` (`Detail`) carries none.
+The app SHALL NOT set tracking anywhere, because a letter-spacing literal is a size the map forbids.
 
 #### Scenario: a section label
 
 - **WHEN** `AMOUNT` or `MACROS` is drawn
 - **THEN** it is grey, uppercase and the only such label in its block
-- **AND** the values under it are not tracked

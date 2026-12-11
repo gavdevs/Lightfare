@@ -40,10 +40,10 @@ its own copy of the food detail, which is why the owner can see the same food la
   same length, same stroke, drawn geometry rather than text, so they cannot differ. The whole middle
   band between them is one control that opens the number editor; the number sits centred in it, clear
   of both marks. No other stepper exists in the app.
-- **One food screen.** The layout the owner approved for an existing entry — title, meal and amount,
-  energy, macros, amount control, unit, per-100 g table, source — becomes the only food screen. Adding
-  a food from search lands on it with an add action; opening an entry lands on it with trash and save.
-  One file, one set of spacings, two footers.
+- **One food screen — deferred.** The owner approved one layout for both uses, and that is still the
+  intent: adding from search and opening a logged entry must render the same file. That work is card
+  G3 and carries its own change, `food-screen-unified`; it is **not** in this change, and this change
+  makes no claim that it is.
 - **Search gives its width to results.** The barcode button leaves the search row; the empty-query
   state offers barcode scanning instead, so a barcode is reached by clearing the field, exactly as the
   owner described.
