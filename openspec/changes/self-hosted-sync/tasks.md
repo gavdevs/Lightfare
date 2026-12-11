@@ -13,39 +13,39 @@ Two cards, two repos, in this order:
 
 - [x] `docs/sync-protocol.md` — transport, versioning, shapes, the three procedures, failure table
 - [x] `openspec/changes/self-hosted-sync/{proposal,design}.md` and the `sync` / `settings` deltas
-- [ ] `docs/self-hosting.md` — one page, one command (blocked on D1)
-- [ ] `AGENTS.md` — amend the network non-negotiable (blocked on owner confirmation of the wording)
+- [x] `docs/self-hosting.md` — one page, one command (blocked on D1)
+- [x] `AGENTS.md` — amend the network non-negotiable (blocked on owner confirmation of the wording)
 
 ## 2. Phone: storage and refs
 
-- [ ] `sync_marks` table + migration in `Databases.kt` (new table only; no `ALTER` on existing entities)
-- [ ] `clientRef` assigned in `DiaryRepository.log` and in quick add, stored with the entry
-- [ ] every local mutation — log, edit, delete, water, weight — writes or bumps its mark in the same
+- [x] `sync_marks` table + migration in `Databases.kt` (new table only; no `ALTER` on existing entities)
+- [x] `clientRef` assigned in `DiaryRepository.log` and in quick add, stored with the entry
+- [x] every local mutation — log, edit, delete, water, weight — writes or bumps its mark in the same
       transaction, `at` = the row's `clientUpdatedAt`
-- [ ] Backfill rule for pre-existing rows: `lf:<id>:<created_at>`, computed on demand, never stored twice
-- [ ] `deleteEntry` writes a `tombstone` mark in the same transaction
-- [ ] `rejected` state survives a restart and clears when the row is edited
-- [ ] Pure JVM tests for ref derivation, pending selection, tombstone pruning, rejected handling
+- [x] Backfill rule for pre-existing rows: `lf:<id>:<created_at>`, computed on demand, never stored twice
+- [x] `deleteEntry` writes a `tombstone` mark in the same transaction
+- [x] `rejected` state survives a restart and clears when the row is edited
+- [x] Pure JVM tests for ref derivation, pending selection, tombstone pruning, rejected handling
 
 ## 3. Phone: client
 
-- [ ] `data/remote/SyncClient.kt` on `HttpURLConnection` — no Ktor, no new dependency
-- [ ] `normalizeServerUrl` ported from the LP3 client's proven rule (origin only, no path/query/credentials)
-- [ ] `handshake` before the first push; protocol ≠ 1 refuses with the number named
-- [ ] `push` with the batch built from queued marks; accepted/stale/rejected applied in one Room transaction
-- [ ] `days` pull over the open day + six, merged by the five reconcile rules in the contract
-- [ ] `state` read applied to `TargetEntity` with `source = "server"`, cached for offline rendering
-- [ ] the two triggers (button, single foreground attempt) and cancellation on `onAppPause`
-- [ ] JVM tests over a stub server: accepted, stale, rejected, 401, protocol mismatch, timeout,
+- [x] `data/remote/SyncClient.kt` on `HttpURLConnection` — no Ktor, no new dependency
+- [x] `normalizeServerUrl` ported from the LP3 client's proven rule (origin only, no path/query/credentials)
+- [x] `handshake` before the first push; protocol ≠ 1 refuses with the number named
+- [x] `push` with the batch built from queued marks; accepted/stale/rejected applied in one Room transaction
+- [x] `days` pull over the open day + six, merged by the five reconcile rules in the contract
+- [x] `state` read applied to `TargetEntity` with `source = "server"`, cached for offline rendering
+- [x] the two triggers (button, single foreground attempt) and cancellation on `onAppPause`
+- [x] JVM tests over a stub server: accepted, stale, rejected, 401, protocol mismatch, timeout,
       reconcile-adopt, reconcile-delete, local-wins-while-queued
 
 ## 4. Phone: Settings
 
-- [ ] `SELF-HOSTED SYNC` section after `FAT SECRET SEARCH`: `SERVER`, `SYNC`, status row
-- [ ] Origin entry screen reusing the existing typed-entry screen shape
-- [ ] Disclosure panel reusing `FatSecretDisclosure`'s shape and confirming control
-- [ ] Failure vocabulary from `docs/sync-protocol.md` § Failure table, on the row only
-- [ ] `TARGETS FROM SERVER` on the home target line when the plan comes from the server
+- [x] `SELF-HOSTED SYNC` section after `FAT SECRET SEARCH`: `SERVER`, `SYNC`, status row
+- [x] Origin entry screen reusing the existing typed-entry screen shape
+- [x] Disclosure panel reusing `FatSecretDisclosure`'s shape and confirming control
+- [x] Failure vocabulary from `docs/sync-protocol.md` § Failure table, on the row only
+- [x] `TARGETS FROM SERVER` on the home target line when the plan comes from the server
 
 ## 5. Verification (owner-visible)
 
