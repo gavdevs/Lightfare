@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +24,9 @@ const val QUICK_ADD_TOUCH_UNITS = 3f
 
 /** The strip a panel reserves at the foot of its scroll: the plus's whole footprint. */
 const val QUICK_ADD_RESERVE_UNITS = 2f
+
+/** The ring is centred in the reserved strip: half the difference, above the panel's bottom edge. */
+val QUICK_ADD_RING_INSET_UNITS = (QUICK_ADD_RESERVE_UNITS - CONTROL_GLYPH_UNITS) / 2f
 
 /** Which panels carry the floating plus: every panel that logs, and only those. */
 fun carriesQuickAdd(panel: Panel): Boolean = when (panel) {
@@ -43,7 +47,11 @@ fun carriesQuickAdd(panel: Panel): Boolean = when (panel) {
     -> false
 }
 
-/** The floating plus: 3-unit touch square, 1.5-unit glyph, nothing drawn behind it. */
+/**
+ * The floating plus: a 3-unit touch square, a 1.5-unit ring, nothing drawn behind it. The ring sits
+ * wholly inside the panel's 2-unit reserve — the touch square reaches above it, the symbol never
+ * does.
+ */
 @Composable
 fun QuickAddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -51,9 +59,12 @@ fun QuickAddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .size(QUICK_ADD_TOUCH_UNITS.gridUnitsAsDp())
             .lightClickable(onClick = onClick)
             .semantics { contentDescription = "Add food" },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        GlyphIcon(Glyph.PLUS_IN_CIRCLE, sizeUnits = CONTROL_GLYPH_UNITS)
+        // Bottom-aligned in the touch square, lifted by the inset so the ring fills the reserve.
+        Box(modifier = Modifier.padding(bottom = QUICK_ADD_RING_INSET_UNITS.gridUnitsAsDp())) {
+            GlyphIcon(Glyph.PLUS_IN_CIRCLE, sizeUnits = CONTROL_GLYPH_UNITS)
+        }
     }
 }
 
