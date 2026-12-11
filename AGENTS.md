@@ -121,7 +121,7 @@ The release check is their command, with their four flags — run it before ever
   Anything outside those trees is invisible to their build, so nothing the app needs at runtime may
   live elsewhere.
 - `versionCode` in `tool/lighttool.toml` must exceed the last version listed. `0.2.0 / 2` was rejected
-  before gradle by the asset policy; `0.2.1 / 3` is the first buildable candidate.
+  before gradle by the asset policy; `0.2.2 / 4` is the first buildable candidate: 0.2.0 failed the asset policy, 0.2.1 failed to compile against their unpatched SDK.
 - The listing text lives in `docs/listing-description.md` (1,000-character limit, markdown accepted)
-  and `docs/version-0.2.1.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
+  and `docs/version-0.2.2.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
   table true — it maps each listing claim to the file that proves it.
