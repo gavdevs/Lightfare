@@ -4,32 +4,32 @@ Seven cards, in this order. P1 unblocks the rest; P2–P4 are the owner's three 
 
 ## Card P1 — one picker, used everywhere
 
-- [ ] P1.1 Add `ui/PickerScreen.kt`: a `LightScreen` panel taking a title, the options as display
+- [x] P1.1 Add `ui/PickerScreen.kt`: a `LightScreen` panel taking a title, the options as display
       strings, the selected index and a `(Int) -> Unit` callback. Top bar = title + the standard
       `PanelTopBar` back control. Body = `FareScroll` of rows, each full content width, centred text,
       at least two grid units tall, hairline between rows, current value marked (brighter, plus a
       leading mark) or unmarked. Tap = call back, then `goBack()`; back = `goBack()` with no call.
-- [ ] P1.2 Row content describes itself: `<option>, selected` / `<option>`.
-- [ ] P1.3 Add `domain/Choices.kt`: pure builders returning the option labels and the selected index
+- [x] P1.2 Row content describes itself: `<option>, selected` / `<option>`.
+- [x] P1.3 Add `domain/Choices.kt`: pure builders returning the option labels and the selected index
       for each set the app picks from (unit system, default serving unit, sex, activity, diet preset,
       goal rate, water container, fasting window presets). One function per set, no Android imports.
-- [ ] P1.4 JVM tests for `Choices`: every enum value appears once, in a stable order, and the selected
+- [x] P1.4 JVM tests for `Choices`: every enum value appears once, in a stable order, and the selected
       index round-trips (`indexOf(value) == selectedIndex`).
 - [ ] P1.5 Prove the return path on the emulator: pick, land back on the caller with its view model
       intact and its value updated, back out of a picker and change nothing.
 
 ## Card P2 — the amount is typed
 
-- [ ] P2.1 `domain/Portions.kt`: steps become `GRAM 5.0`, `OUNCE 0.5`, `SERVING 0.5`, `PORTION 1.0`;
+- [x] P2.1 `domain/Portions.kt`: steps become `GRAM 5.0`, `OUNCE 0.5`, `SERVING 0.5`, `PORTION 1.0`;
       keep the four-decimal rounding rule. Update `domain/ServingEdit.kt` if it hard-codes 0.25.
 - [ ] P2.2 Add flow (`ui/AddScreen.kt`): the amount text is tappable and opens `editText` prefilled
       with `Format.quantity(quantity)`, `submitLabel = "SET"`; submit parses, refuses non-positive and
       non-numeric with `viewModel.reportError(...)`, otherwise sets the amount in the current unit.
 - [ ] P2.3 Logged item (`ui/EntryEditScreen.kt`): same typing path on its amount, sharing one helper
       with the add flow so the parse and the notices cannot drift.
-- [ ] P2.4 `−`/`+` in both places: hit area at least two grid units per side (padding, not a bigger
+- [x] P2.4 `−`/`+` in both places: hit area at least two grid units per side (padding, not a bigger
       row), glyph size up one step. No other geometry in the row moves.
-- [ ] P2.5 Tests: each unit's step, ten gram presses from 100 reach 50, `0`/negative/text refused, and
+- [x] P2.5 Tests: each unit's step, ten gram presses from 100 reach 50, `0`/negative/text refused, and
       a typed value lands in grams on save.
 
 ## Card P3 — every serving is offered
@@ -39,11 +39,11 @@ Seven cards, in this order. P1 unblocks the rest; P2–P4 are the owner's three 
       then `1 PORK CHOP - 85 G` per portion (upper case, explicit `Locale.US`).
 - [ ] P3.2 Logged item's unit menu becomes the same picker; delete the inline expanding list and
       `unitMenuOpen` from `EntryEditState`.
-- [ ] P3.3 Portions come from `FoodRepository.portions(foodId)` for catalogue foods and from
+- [x] P3.3 Portions come from `FoodRepository.portions(foodId)` for catalogue foods and from
       `remoteFood.servings` for Fat Secret foods, as today. A food with no portions shows three rows.
-- [ ] P3.4 Choosing a portion = one measure and its gram weight; grams/ounces/serving keep canonical
+- [x] P3.4 Choosing a portion = one measure and its gram weight; grams/ounces/serving keep canonical
       grams (today's `chooseUnit` rules, unchanged).
-- [ ] P3.5 Tests: portion list order and labels; choosing the second portion; a portion-less food.
+- [x] P3.5 Tests: portion list order and labels; choosing the second portion; a portion-less food.
 
 ## Card P4 — the diary's plus goes straight to search
 
