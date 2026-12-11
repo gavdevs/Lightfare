@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The logged item's two footer controls and the back control that cancels. */
+/** The logged item's two action-row controls and the back control that cancels. */
 class ItemViewTest {
     @Test
     fun theFirstTrashPressArmsTheDelete() {
