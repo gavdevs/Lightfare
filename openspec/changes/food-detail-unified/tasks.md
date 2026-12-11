@@ -79,3 +79,19 @@ npx -y @fission-ai/openspec@latest validate food-detail-unified --strict
 
 The phone walkthrough, the `versionCode` bump (0.3.1 / 6 when he says), docs, tag, submission. The
 screenshots in `docs/screenshots/` still show 0.2.0 and are recaptured at the release gate.
+
+## Card T — one type map for the whole app
+
+- [ ] T1 `ui/Typography.kt`: the six roles and their variants, one enum, one composable
+      (`RoleText(text, role, …)`) so a call site names a role and never a variant. A JVM test asserts
+      the map is exactly those six pairs and that no role maps to `Title`, `Paragraph`,
+      `ParagraphWide`, `Subheading` or `Micro`.
+- [ ] T2 Re-point every call site to a role, using the table in `specs/typography/spec.md`. Most of the
+      92 `Detail` sites become `BODY`; section labels stay `KICKER`.
+- [ ] T3 The specific corrections: settings label and value both `BODY`; the nutrient table's name,
+      amount and percentage all `BODY` with tabular figures; the amount control `ITEM`; home's kcal-left
+      and the water/weight figures both `HERO`; the clock-suggested meal row no longer shrinks.
+- [ ] T4 Guard: `grep -rn "LightTextVariant" tool/src/main/kotlin | grep -v "ui/Typography.kt"` returns
+      nothing.
+- [ ] T5 Emulator: screenshot home, the diary, a food screen, settings and the picker; report the
+      measured size of each role and whether any row now clips or wraps.
