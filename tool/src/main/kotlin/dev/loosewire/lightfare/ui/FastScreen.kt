@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -199,12 +198,12 @@ class FastScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
-            ) {
-                PanelTopBar(title = "FAST", onBack = { goBack() })
+            PanelScaffold(onAdd = { quickAdd(history) }) {
+                PanelTopBar(
+                    title = "FAST",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.FAST, history) },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -248,11 +247,6 @@ class FastScreen(
                         onAlarm = viewModel::toggleAlarm,
                     )
                 }
-
-                Footer(
-                    panel = Panel.FAST,
-                    onOpen = { openPanel(it, Panel.FAST, history) },
-                )
             }
         }
     }
@@ -340,7 +334,7 @@ private fun FastPanel(
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         StatsRows(stats = state.stats)
 
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
     }
 }
 
