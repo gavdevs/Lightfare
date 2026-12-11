@@ -1,14 +1,17 @@
 package dev.loosewire.lightfare.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -90,23 +93,32 @@ private fun PickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        LightText(
-            text = label,
-            variant = LightTextVariant.Paragraph,
-            align = TextAlign.Center,
-            lighten = !selected,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = (CONTROL_GLYPH_UNITS + 0.5f).gridUnitsAsDp()),
-        )
-        if (selected) {
-            // A ring, not a filled mark: the selected row carries the phone's own unfilled circle.
-            LightIcon(
-                icon = LightIcons.CIRCLE,
-                size = CONTROL_GLYPH_UNITS,
-                contentDescription = null,
-                modifier = Modifier.align(Alignment.CenterEnd),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            LightText(
+                text = label,
+                variant = LightTextVariant.Paragraph,
+                align = TextAlign.Center,
+                lighten = !selected,
             )
+            if (selected) {
+                // The phone's own unfilled circle, set against the label: a small mark of confirmation
+                // beside the word, not a bullet at the far edge of the row.
+                Spacer(modifier = Modifier.width((MARK_GAP_UNITS).gridUnitsAsDp()))
+                LightIcon(
+                    icon = LightIcons.CIRCLE,
+                    size = SELECTION_MARK_UNITS,
+                    contentDescription = null,
+                )
+            }
         }
     }
 }
+
+/** The selection mark: small enough to read as punctuation beside the label, not as a leading icon. */
+private const val SELECTION_MARK_UNITS = 0.6f
+
+/** The gap between the label and its mark. */
+private const val MARK_GAP_UNITS = 0.3f
