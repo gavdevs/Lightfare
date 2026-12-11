@@ -122,22 +122,33 @@ class MenuRowsTest {
     }
 
     @Test
-    fun backUnwindsOnePanelAtATime() {
-        val diary = PanelHistory.ROOT.push(Panel.DIARY)
-        val detail = diary.push(Panel.ENTRY_EDIT)
-
-        assertEquals(listOf(Panel.DIARY), diary.panels)
-        assertEquals(listOf(Panel.DIARY, Panel.ENTRY_EDIT), detail.panels)
+    fun aMenuRowHandsItsDestinationTheMenuUnderneath() {
+        expectedPanels.filter { it != Panel.HOME }.forEach { target ->
+            val history = menuDoor(target)
+            assertEquals(listOf(Panel.MENU, target), history.panels, "wrong stack for $target")
+            assertEquals(listOf(Panel.MENU), history.panels.dropLast(1), "one back step is the menu")
+            assertEquals(2, history.panels.size, "$target must know two screens above home")
+        }
     }
 
     @Test
-    fun aDestinationIsRootedNotLayered() {
-        val diary = PanelHistory.ROOT.push(Panel.DIARY)
-        val copy = diary.push(Panel.COPY)
+    fun theMenuOpensRowsThroughTheMenuDoor() {
+        val root = sourceRoot()
+        val menu = root.walkTopDown()
+            .firstOrNull { it.isFile && it.name == "MenuScreen.kt" }
+            ?: fail("cannot find MenuScreen.kt under ${root.path}")
+        val lines = menu.readLines()
 
-        assertEquals(listOf(Panel.LIBRARY), copy.rooted(Panel.LIBRARY).panels)
-        assertEquals(listOf(Panel.SETTINGS), diary.rooted(Panel.SETTINGS).panels)
-        assertEquals(listOf(Panel.FAST), PanelHistory.ROOT.rooted(Panel.FAST).panels)
+        assertTrue(
+            lines.any { "menuDoor(" in it },
+            "MenuScreen.kt must open rows through menuDoor(",
+        )
+        lines.forEachIndexed { index, line ->
+            assertFalse(
+                "PanelHistory.ROOT" in line,
+                "MenuScreen.kt:${index + 1} still mentions PanelHistory.ROOT: $line",
+            )
+        }
     }
 
     @Test

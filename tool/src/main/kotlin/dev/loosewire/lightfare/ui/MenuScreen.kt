@@ -24,6 +24,7 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.FastingFeature
+import dev.loosewire.lightfare.domain.DayKey
 
 /** One destination on the menu: its word, the panel it opens, and the mark beside it. */
 data class MenuRow(
@@ -70,8 +71,8 @@ fun menuRows(opening: Panel, fastingFeatureOn: Boolean = FastingFeature.on()): L
  * plain [SimpleLightScreen] with back on the top bar and no second menu control.
  *
  * [opening] is the panel the menu was pressed on — the one row that reads light and does nothing.
- * A row opens its panel with [PanelHistory.ROOT] so nothing is popped: the menu stays underneath
- * and one back step lands on it.
+ * A row pushes its panel with [menuDoor] so the menu stays underneath: one back step lands on it,
+ * and the panel's own ellipsis pops both rather than stacking a second menu.
  */
 class MenuScreen(
     sealedActivity: SealedLightActivity,
@@ -104,11 +105,7 @@ class MenuScreen(
                 .height(3f.gridUnitsAsDp())
                 .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp())
                 .lightClickable(enabled = row.enabled && !row.current) {
-                    if (row.panel == Panel.HOME) {
-                        goBack()
-                    } else {
-                        openPanel(row.panel, Panel.MENU, PanelHistory.ROOT)
-                    }
+                    openRow(row.panel)
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -135,6 +132,28 @@ class MenuScreen(
                 role = Role.ITEM,
                 lighten = row.current || !row.enabled,
             )
+        }
+    }
+
+    /**
+     * A row is a destination, not a layer: the menu is already the top screen, so the target is
+     * pushed with [menuDoor] instead of [openPanel], which would pop the menu first.
+     */
+    private fun openRow(target: Panel) {
+        if (target == Panel.MENU || !routeAllowed(target, FastingFeature.on())) return
+        if (target == Panel.HOME) {
+            goBack()
+            return
+        }
+        val history = menuDoor(target)
+        val today = DayKey.today()
+        when (target) {
+            Panel.DIARY -> navigateTo({ DiaryScreen(it, today, history) })
+            Panel.ADD -> navigateTo({ AddScreen(it, today, null, history) })
+            Panel.FAST -> navigateTo({ FastScreen(it, history) })
+            Panel.LIBRARY -> navigateTo({ AddScreen(it, today, null, history, library = true) })
+            Panel.SETTINGS -> navigateTo({ SettingsScreen(it, history) })
+            else -> Unit
         }
     }
 }

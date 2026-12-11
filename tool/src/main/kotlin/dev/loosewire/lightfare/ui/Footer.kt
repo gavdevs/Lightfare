@@ -55,6 +55,13 @@ fun libraryDoor(today: String = DayKey.today()): PanelDoor =
 fun diaryDoor(today: String = DayKey.today()): PanelDoor =
     PanelDoor(today, PanelHistory.ROOT.rooted(Panel.DIARY))
 
+/**
+ * The history a menu row hands its destination: the destination standing on the menu, which itself
+ * stands on home. Two screens above home, so the destination's own ellipsis pops the menu along with
+ * it, instead of landing on it and stacking a second one.
+ */
+fun menuDoor(target: Panel): PanelHistory = PanelHistory(listOf(Panel.MENU, target))
+
 /** Fasting is reachable only while its feature switch is on. */
 fun routeAllowed(target: Panel, fastingFeatureOn: Boolean): Boolean =
     fastingFeatureOn || target != Panel.FAST
