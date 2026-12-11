@@ -14,8 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.unit.dp
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.domain.FastBucket
@@ -39,7 +37,7 @@ private const val EMPTY_WEEK_LABEL = "NO COMPLETED FASTS YET"
  * stays empty, with no baseline and no zero-height bar. The dashed hairline is the window itself,
  * scaled above the tallest bar so it never sits on the chart's top edge.
  *
- * A week with no completed fast draws no chart and no target line: a single lightened `Detail` line
+ * A week with no completed fast draws no chart and no target line: a single lightened `BODY` line
  * inside the chart area says so instead.
  */
 @Composable
@@ -60,9 +58,9 @@ fun FastWeekChart(
                     .height(CHART_HEIGHT_UNITS.gridUnitsAsDp()),
                 contentAlignment = Alignment.Center,
             ) {
-                LightText(
+                RoleText(
                     text = EMPTY_WEEK_LABEL,
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
                     maxLines = 1,
                 )
@@ -77,9 +75,9 @@ fun FastWeekChart(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    LightText(
+                    RoleText(
                         text = day.initial,
-                        variant = LightTextVariant.Detail,
+                        role = Role.CAPTION,
                         lighten = day.bucket != FastBucket.MET,
                         maxLines = 1,
                     )

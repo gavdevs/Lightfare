@@ -25,8 +25,6 @@ import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -424,7 +422,7 @@ class SettingsScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING SETTINGS", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING SETTINGS", role = Role.BODY, lighten = true)
                     }
                 } else if (state.disclosureOpen) {
                     FatSecretDisclosure(
@@ -768,35 +766,36 @@ private fun SettingsPanel(
         state.importPreview?.let { preview ->
             Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
             Hairline()
-            LightText(
+            RoleText(
                 text = "IMPORT PREVIEW · ${preview.counts.added} ROWS TO ADD · " +
                     "${preview.counts.skipped} ALREADY PRESENT",
-                variant = LightTextVariant.Copy,
+                role = Role.BODY,
+                figures = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
-            LightText(
+            RoleText(
                 text = if (preview.counts.settings) {
                     "SETTINGS WILL BE RESTORED FROM THE FILE."
                 } else {
                     "THE FILE HAS NO SETTINGS."
                 },
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.35f.gridUnitsAsDp()),
             )
         }
 
         state.message?.let {
-            LightText(
+            RoleText(
                 text = it,
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
         }
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
@@ -805,9 +804,9 @@ private fun SettingsPanel(
         if (state.confirmClear) {
             Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
             Hairline()
-            LightText(
+            RoleText(
                 text = "CLEAR ALL LOCAL DATA? THE FOOD DATABASE AND EXPORT FILES STAY.",
-                variant = LightTextVariant.Copy,
+                role = Role.BODY,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
             SettingRow("CANCEL CLEAR", "KEEPS EVERYTHING", onClearCancel)
@@ -832,7 +831,7 @@ private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-        LightText(text = "BEFORE YOU TURN THIS ON", variant = LightTextVariant.Copy)
+        RoleText(text = "BEFORE YOU TURN THIS ON", role = Role.BODY)
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         DisclosureLine("Searching Fat Secret sends three things off this phone:")
@@ -858,22 +857,22 @@ private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
 
 @Composable
 private fun DisclosureLine(text: String) {
-    LightText(
+    RoleText(
         text = text,
-        variant = LightTextVariant.Detail,
+        role = Role.BODY,
         lighten = true,
         modifier = Modifier.padding(bottom = 0.25f.gridUnitsAsDp()),
     )
 }
 
 /**
- * A settings group title: content ink, two grid units of air above so a new group reads as a new
- * block, and one unit before its first row. Row pitch inside the group is untouched.
+ * A settings group title: the kicker's secondary ink, two grid units of air above so a new group
+ * reads as a new block, and one unit before its first row. Row pitch inside the group is untouched.
  */
 @Composable
 private fun GroupTitle(text: String) {
     Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
-    LightText(text = text, variant = LightTextVariant.Detail, maxLines = 1)
+    RoleText(text = text, role = Role.KICKER, maxLines = 1)
     Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
 }
 
@@ -886,16 +885,17 @@ private fun SettingRow(label: String, value: String, onClick: (() -> Unit)?) {
             .padding(vertical = 0.65f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = label,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = value.uppercase(Locale.US),
-            variant = LightTextVariant.Fine,
+            role = Role.BODY,
+            figures = true,
             align = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.weight(1f),
@@ -913,15 +913,15 @@ private fun FileRow(name: String, onClick: () -> Unit) {
             .padding(vertical = 0.65f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = name,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             maxLines = 2,
             modifier = Modifier.weight(2f),
         )
-        LightText(
+        RoleText(
             text = "IMPORT",
-            variant = LightTextVariant.Fine,
+            role = Role.BODY,
             align = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
@@ -931,9 +931,9 @@ private fun FileRow(name: String, onClick: () -> Unit) {
 
 @Composable
 private fun Note(text: String) {
-    LightText(
+    RoleText(
         text = text,
-        variant = LightTextVariant.Detail,
+        role = Role.BODY,
         lighten = true,
         modifier = Modifier.padding(bottom = 0.35f.gridUnitsAsDp()),
     )

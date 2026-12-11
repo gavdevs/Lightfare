@@ -23,8 +23,6 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -172,7 +170,7 @@ class WaterCustomScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING WATER", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING WATER", role = Role.BODY, lighten = true)
                     }
                 } else {
                     WaterCustomPanel(
@@ -249,9 +247,10 @@ private fun WaterCustomPanel(
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         Kicker("TODAY")
-        LightText(
+        RoleText(
             text = Units.formatVolume(state.totalMl, state.unitSystem),
-            variant = LightTextVariant.Subtitle,
+            role = Role.HERO,
+            figures = true,
             modifier = Modifier.padding(vertical = 0.35f.gridUnitsAsDp()),
         )
 
@@ -284,17 +283,17 @@ private fun WaterCustomPanel(
             value = Units.formatWaterAmount(state.amountMl, state.unitSystem),
             onClick = onAmount,
         )
-        LightText(
+        RoleText(
             text = "LOGGED ONCE, ON TOP OF TODAY'S TOTAL. THE WHEEL KEEPS STEPPING BY THE CONTAINER.",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             modifier = Modifier.padding(top = 0.45f.gridUnitsAsDp()),
         )
 
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
@@ -313,16 +312,17 @@ private fun ChoiceRow(label: String, value: String, onClick: () -> Unit) {
             .padding(vertical = 0.65f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = label,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = value.uppercase(Locale.US),
-            variant = LightTextVariant.Fine,
+            role = Role.BODY,
+            figures = true,
             align = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.weight(1f),

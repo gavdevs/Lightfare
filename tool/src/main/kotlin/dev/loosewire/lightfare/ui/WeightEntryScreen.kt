@@ -25,8 +25,6 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -190,9 +188,9 @@ class WeightEntryScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText(
+                        RoleText(
                             text = "READING TODAY'S WEIGHT",
-                            variant = LightTextVariant.Detail,
+                            role = Role.BODY,
                             lighten = true,
                         )
                     }
@@ -271,20 +269,22 @@ private fun WeightEntryPanel(
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
         Kicker("${DayKey.shortLabel(date)} · TODAY")
-        LightText(
+        RoleText(
             text = Units.formatWeight(
                 WeightEntry.kilograms(state.displayed, state.system),
                 state.system,
             ).uppercase(Locale.US),
-            variant = LightTextVariant.Subtitle,
+            role = Role.HERO,
+            figures = true,
             modifier = Modifier
                 .lightClickable(onClick = onType)
                 .padding(vertical = 0.35f.gridUnitsAsDp()),
         )
-        LightText(
+        RoleText(
             text = "TAP THE VALUE TO TYPE · THE WHEEL STEPS 0.1 $unit",
-            variant = LightTextVariant.Detail,
+            role = Role.CAPTION,
             lighten = true,
+            figures = true,
         )
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
@@ -296,24 +296,25 @@ private fun WeightEntryPanel(
                 .padding(vertical = 0.75f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
+            RoleText(
                 text = "-",
-                variant = LightTextVariant.Heading,
+                role = Role.ITEM,
                 modifier = Modifier
                     .lightClickable { onStep(-1) }
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
             )
-            LightText(
+            RoleText(
                 text = "${Format.quantity(state.displayed)} $unit",
-                variant = LightTextVariant.Fine,
+                role = Role.ITEM,
+                figures = true,
                 align = TextAlign.Center,
                 modifier = Modifier
                     .weight(1f)
                     .lightClickable(onClick = onType),
             )
-            LightText(
+            RoleText(
                 text = "+",
-                variant = LightTextVariant.Heading,
+                role = Role.ITEM,
                 modifier = Modifier
                     .lightClickable { onStep(1) }
                     .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
@@ -324,16 +325,16 @@ private fun WeightEntryPanel(
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
         Kicker("ONE WEIGH-IN PER DAY")
-        LightText(
+        RoleText(
             text = "SAVING REPLACES TODAY'S VALUE. NO FOOD IS LOGGED AND THE DAY'S CALORIES DO NOT MOVE.",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
         )
 
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )

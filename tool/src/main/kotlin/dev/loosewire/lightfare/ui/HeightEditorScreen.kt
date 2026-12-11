@@ -19,8 +19,6 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTheme
@@ -157,18 +155,18 @@ class HeightEditorScreen(
                             underlineStyleOverrides = LightTextFieldUnderlineStyle(widthFraction = 1f),
                             onClick = { editInches() },
                         )
-                        LightText(
+                        RoleText(
                             text = "3-7 FEET · 0-11 INCHES · SAVED IN CENTIMETRES",
-                            variant = LightTextVariant.Detail,
+                            role = Role.CAPTION,
                             lighten = true,
                             modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
                         )
                     }
 
                     error?.let {
-                        LightText(
+                        RoleText(
                             text = it.uppercase(Locale.US),
-                            variant = LightTextVariant.Detail,
+                            role = Role.BODY,
                             lighten = true,
                             modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
                         )

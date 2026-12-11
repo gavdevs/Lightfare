@@ -30,8 +30,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -213,7 +211,7 @@ class FastScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING THE FAST", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING THE FAST", role = Role.BODY, lighten = true)
                     }
                 } else {
                     FastPanel(
@@ -291,20 +289,22 @@ private fun FastPanel(
             val elapsed = Fasting.elapsedMillis(start, null, now)
             val remaining = Fasting.remainingMillis(start, state.windowHours, now)
             val target = Fasting.targetEndMillis(start, state.windowHours)
-            LightText(
+            RoleText(
                 text = Fasting.formatElapsed(elapsed),
-                variant = LightTextVariant.Heading,
+                role = Role.HERO,
+                figures = true,
                 maxLines = 1,
             )
             Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-            LightText(
+            RoleText(
                 text = buildString {
                     append("OF ${state.windowHours}H")
                     remaining?.let { append(" · ${Fasting.formatElapsed(it)} LEFT") }
                     target?.let { append(" · EATS AT ${Format.clockTime(it)}") }
                 },
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
             )
             Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         }
@@ -321,9 +321,9 @@ private fun FastPanel(
 
         state.error?.let {
             Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-            LightText(
+            RoleText(
                 text = it.uppercase(),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
             )
         }
@@ -359,9 +359,9 @@ private fun StartEndRow(active: Boolean, onClick: () -> Unit) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = if (active) "END FAST" else "START FAST",
-            variant = LightTextVariant.Button,
+            role = Role.ITEM,
             maxLines = 1,
             align = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -393,16 +393,17 @@ private fun WindowRow(
             .semantics { contentDescription = "Change the fasting window" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = "WINDOW",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = Fasting.windowLabel(hours) + eatsAt,
-            variant = LightTextVariant.Copy,
+            role = Role.BODY,
+            figures = true,
             maxLines = 1,
         )
     }
@@ -423,16 +424,16 @@ private fun AlarmRow(on: Boolean, onClick: () -> Unit) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = "ALARM",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = if (on) "ON" else "OFF",
-            variant = LightTextVariant.Copy,
+            role = Role.BODY,
             lighten = !on,
             maxLines = 1,
         )
@@ -466,16 +467,17 @@ private fun StatRow(label: String, value: String?) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = label,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = value ?: "UNKNOWN",
-            variant = LightTextVariant.Copy,
+            role = Role.BODY,
+            figures = true,
             maxLines = 1,
             align = TextAlign.End,
         )
