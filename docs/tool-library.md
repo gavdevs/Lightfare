@@ -21,11 +21,12 @@ installed from the release APK. Recapture them whenever a round changes the layo
 
 | file | what it shows |
 |---|---|
-| `01-diary.png` | a day's meals as accordions, lunch expanded to its nine entries |
+| `01-diary.png` | a day's meals as accordions, breakfast expanded to its entry with `SKIP` |
 | `02-home.png` | calories left, the three macro rows, and each macro's share of the day |
-| `05-menu.png` | the ellipsis menu: the app's places as rows, TODAY marked |
-| `03-fasting.png` | the current fast, the window control and completed-fast history |
-| `04-settings.png` | units, body, and `FAT SECRET SEARCH` off with its one-line explanation |
+| `03-fasting.png` | the fast not yet started, the window control, the alarm, seven days of history |
+| `04-settings.png` | units, body, and `FOOD OPENS IN` |
+| `05-menu.png` | the ellipsis menu: the app's places as rows, `TODAY` marked |
+| `06-food.png` | the one food panel on a logged entry: amount band, unit, per-100 g table, save and delete |
 
 ## Claims this listing makes, and where each is checked in the repo
 
