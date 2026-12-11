@@ -1,6 +1,5 @@
 package dev.loosewire.lightfare.ui
 
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -103,9 +102,6 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
     private val waterWrites = Mutex()
     private var syncJob: Job? = null
 
-    /** Sensor notches banked until a full detent; the Pixart sensor emits two per detent. */
-    private var wheelNotches = 0
-
     init {
         refresh()
     }
@@ -172,19 +168,6 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
         }
     }
 
-    /** One wheel notch; a detent (two notches) moves the total by one container. */
-    fun wheelNotch(direction: Int) {
-        wheelNotches += direction
-        while (wheelNotches >= WHEEL_NOTCHES_PER_STEP) {
-            wheelNotches -= WHEEL_NOTCHES_PER_STEP
-            stepWater(1)
-        }
-        while (wheelNotches <= -WHEEL_NOTCHES_PER_STEP) {
-            wheelNotches += WHEEL_NOTCHES_PER_STEP
-            stepWater(-1)
-        }
-    }
-
     fun stepWater(direction: Int) {
         val current = _state.value
         setWaterTotal(Water.step(current.waterMl, current.waterContainerMl, direction))
@@ -196,7 +179,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
         setWaterTotal(Water.jump(current.waterContainerMl, glyphIndex))
     }
 
-    /** The glyph row and the number follow the wheel immediately, then the write persists. */
+    /** The glyph row and the number follow the tap immediately, then the write persists. */
     private fun setWaterTotal(millilitres: Double) {
         val current = _state.value
         val value = millilitres.coerceAtLeast(0.0)
@@ -274,25 +257,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
             }
         }
     }
-
-    /**
-     * The wheel is this screen's water scrubber: one detent changes the total by one container.
-     * WHEEL_CLICK is the wheel held in, which opens the custom amount instead.
-     */
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val wheel = WheelKeys.of(event) ?: return super.onKeyDown(keyCode, event)
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            when (wheel) {
-                WheelKey.UP -> viewModel.wheelNotch(1)
-                WheelKey.DOWN -> viewModel.wheelNotch(-1)
-                WheelKey.CLICK -> openWaterCustom()
-            }
-        }
-        return true
-    }
-
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        if (WheelKeys.of(event) != null) true else super.onKeyUp(keyCode, event)
 
     /** The day block is the way in: today's diary, rooted, and back returns here. */
     private fun openDiary() {
@@ -606,7 +570,7 @@ private fun WaterSection(
         ) {
             RoleText(
                 text = "${scale.blocks.size} × ${Units.formatVolume(containerMl, unitSystem)} · " +
-                    "TAP SETS · WHEEL ADDS",
+                    "TAP SETS · HOLD FOR CUSTOM",
                 role = Role.BODY,
                 lighten = true,
                 figures = true,

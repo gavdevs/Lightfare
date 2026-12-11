@@ -1,6 +1,5 @@
 package dev.loosewire.lightfare.ui
 
-import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,7 +50,7 @@ data class WeightEntryState(
 }
 
 /**
- * Today's weigh-in. The hardware wheel steps a tenth of the unit in force; tapping the value
+ * Today's weigh-in. The band's marks step a tenth of the unit in force; tapping the value
  * opens the same typed editor the amount fields use. Saving replaces today's row in the weight
  * log and never writes a diary entry, so the day's calories and macros cannot move.
  */
@@ -61,9 +60,6 @@ class WeightEntryViewModel(
 ) : LightViewModel<Unit>() {
     private val _state = MutableStateFlow(WeightEntryState())
     val state: StateFlow<WeightEntryState> = _state.asStateFlow()
-
-    /** Sensor notches banked until a full detent; the Pixart sensor emits two per detent. */
-    private var wheelNotches = 0
 
     init {
         refresh()
@@ -94,18 +90,6 @@ class WeightEntryViewModel(
                     it.copy(loaded = true, error = error.message ?: "Could not read today's weight")
                 }
             }
-        }
-    }
-
-    fun wheelNotch(direction: Int) {
-        wheelNotches += direction
-        while (wheelNotches >= WHEEL_NOTCHES_PER_STEP) {
-            wheelNotches -= WHEEL_NOTCHES_PER_STEP
-            step(1)
-        }
-        while (wheelNotches <= -WHEEL_NOTCHES_PER_STEP) {
-            wheelNotches += WHEEL_NOTCHES_PER_STEP
-            step(-1)
         }
     }
 
@@ -216,22 +200,6 @@ class WeightEntryScreen(
         }
     }
 
-    /** One wheel notch; a thumb-felt detent is two notches and moves a tenth of the unit. */
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val wheel = WheelKeys.of(event) ?: return super.onKeyDown(keyCode, event)
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            when (wheel) {
-                WheelKey.UP -> viewModel.wheelNotch(1)
-                WheelKey.DOWN -> viewModel.wheelNotch(-1)
-                WheelKey.CLICK -> typeWeight()
-            }
-        }
-        return true
-    }
-
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        if (WheelKeys.of(event) != null) true else super.onKeyUp(keyCode, event)
-
     private fun typeWeight() {
         val state = viewModel.state.value
         editText(
@@ -273,7 +241,7 @@ private fun WeightEntryPanel(
                 .padding(vertical = 0.35f.gridUnitsAsDp()),
         )
         RoleText(
-            text = "TAP THE VALUE TO TYPE · THE WHEEL STEPS 0.1 $unit",
+            text = "TAP THE VALUE TO TYPE · THE MARKS STEP 0.1 $unit",
             role = Role.CAPTION,
             lighten = true,
             figures = true,

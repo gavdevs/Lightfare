@@ -51,7 +51,7 @@ data class WaterCustomState(
 )
 
 /**
- * The custom amount lives beside the wheel: pick the vessel the total is measured in, then log
+ * The custom amount lives beside the day's glyphs: pick the vessel the total is measured in, then log
  * that many once. Selecting a vessel changes only the step; the amount is what is written.
  */
 class WaterCustomViewModel(
@@ -278,7 +278,7 @@ private fun WaterCustomPanel(
             onClick = onAmount,
         )
         RoleText(
-            text = "LOGGED ONCE, ON TOP OF TODAY'S TOTAL. THE WHEEL KEEPS STEPPING BY THE CONTAINER.",
+            text = "LOGGED ONCE, ON TOP OF TODAY'S TOTAL.",
             role = Role.BODY,
             lighten = true,
             modifier = Modifier.padding(top = 0.45f.gridUnitsAsDp()),

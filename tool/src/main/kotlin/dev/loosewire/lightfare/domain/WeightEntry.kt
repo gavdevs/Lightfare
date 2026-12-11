@@ -5,14 +5,14 @@ import kotlin.math.roundToLong
 
 /**
  * Today's weigh-in input: one decimal place in the unit in force, no sign, and a human range.
- * The wheel clamps at the ends; a typed value outside the range is refused with the range stated.
+ * The ends clamp the value; a typed value outside the range is refused with the range stated.
  * Kilograms stay canonical, so the screen converts the displayed value only when it writes.
  */
 object WeightEntry {
     const val MIN_KG = 20.0
     const val MAX_KG = 300.0
 
-    /** One wheel detent and one typed decimal both land on a tenth of the display unit. */
+    /** One `−`/`+` step and one typed decimal both land on a tenth of the display unit. */
     const val STEP = 0.1
 
     sealed interface Parsed {
@@ -25,7 +25,7 @@ object WeightEntry {
 
     fun round(displayed: Double): Double = (displayed * 10.0).roundToLong() / 10.0
 
-    /** A wheel step: rounded to the display precision, then held at the range's ends. */
+    /** A step: rounded to the display precision, then held at the range's ends. */
     fun step(displayed: Double, direction: Int, system: Units.UnitSystem): Double {
         val range = range(system)
         if (!displayed.isFinite()) return range.start

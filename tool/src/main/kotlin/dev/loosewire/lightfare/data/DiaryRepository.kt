@@ -186,7 +186,7 @@ class DiaryRepository(
 
     suspend fun waterMillilitres(date: String): Double = water.totalForDate(date) ?: 0.0
 
-    /** Replaces the day's total. Idempotent, so a wheel that rewrites the same value adds nothing. */
+    /** Replaces the day's total. Idempotent, so a control that rewrites the same value adds nothing. */
     suspend fun setWaterTotal(date: String, millilitres: Double) {
         val total = if (millilitres.isFinite()) millilitres.coerceAtLeast(0.0) else 0.0
         val now = clock()

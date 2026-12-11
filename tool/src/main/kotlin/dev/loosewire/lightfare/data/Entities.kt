@@ -123,7 +123,7 @@ data class MealSkipEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
-/** One total per day: the wheel rewrites this row, so it cannot accumulate double counts. */
+/** One total per day: the tapped controls rewrite this row, so it cannot double count. */
 @Entity(tableName = "water")
 data class WaterEntity(
     @PrimaryKey @ColumnInfo(name = "date") val date: String,

@@ -55,7 +55,7 @@ class WeightEntryTest {
     }
 
     @Test
-    fun theWheelClampsAtBothEnds() {
+    fun theStepsClampAtBothEnds() {
         val imperial = WeightEntry.range(Units.UnitSystem.IMPERIAL)
         assertEquals(imperial.start, WeightEntry.step(imperial.start, -1, Units.UnitSystem.IMPERIAL))
         assertEquals(

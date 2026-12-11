@@ -138,7 +138,7 @@ interface RemoteBarcodeDao {
 
 @Dao
 interface WaterDao {
-    /** Idempotent by primary key: the wheel may write the same total repeatedly. */
+    /** Idempotent by primary key: the day's glyphs may write the same total repeatedly. */
     @Upsert
     suspend fun setTotal(water: WaterEntity)
 

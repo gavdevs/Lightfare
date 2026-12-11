@@ -30,7 +30,7 @@ data class WaterScale(
 }
 
 /**
- * Water is a scale, not a counter: the wheel turns the day's total one container at a time and
+ * Water is a scale, not a counter: the day's glyphs move the total one container at a time and
  * the glyph row shows exactly that total. The glyph count comes from the goal and the container,
  * so changing either re-shapes the row but never the stored millilitres.
  */
@@ -73,7 +73,7 @@ object Water {
         )
     }
 
-    /** One wheel step: [direction] is +1 for a fuller glass, -1 for a smaller total. */
+    /** One step: [direction] is +1 for a fuller glass, -1 for a smaller total. */
     fun step(totalMl: Double, containerMl: Double, direction: Int): Double {
         val container = usableContainer(containerMl)
         val total = if (totalMl.isFinite()) totalMl.coerceAtLeast(0.0) else 0.0
