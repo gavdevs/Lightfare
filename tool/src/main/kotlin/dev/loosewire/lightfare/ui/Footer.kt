@@ -10,6 +10,7 @@ import com.thelightphone.sdk.ui.LightBottomBarItem
 import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.loosewire.lightfare.data.FastingFeature
 import dev.loosewire.lightfare.domain.DayKey
 
 /** The approved footer: a three-unit bar with one-and-a-half-unit glyphs. */
@@ -65,7 +66,7 @@ fun diaryDoor(today: String = DayKey.today()): PanelDoor =
 enum class FooterSlot { HOME, DIARY, QUICK_ADD, FASTING, SETTINGS, TRASH, CHECK }
 
 /** The fixed navigation row, left to right: home, diary, quick add, fasting, settings. */
-private val NAVIGATION_SLOTS = listOf(
+private val NAVIGATION_WITH_FASTING = listOf(
     FooterSlot.HOME,
     FooterSlot.DIARY,
     FooterSlot.QUICK_ADD,
@@ -73,26 +74,44 @@ private val NAVIGATION_SLOTS = listOf(
     FooterSlot.SETTINGS,
 )
 
+/** Without the feature, the four remaining doors keep their order and spread across the bar. */
+private val NAVIGATION_WITHOUT_FASTING = listOf(
+    FooterSlot.HOME,
+    FooterSlot.DIARY,
+    FooterSlot.QUICK_ADD,
+    FooterSlot.SETTINGS,
+)
+
 /**
- * The exact control each panel's footer carries. Every panel shows the same five doors; only the
- * logged item swaps them for its own two controls, trash at the left and check at the right,
- * leaving the centre empty.
+ * The exact control each panel's footer carries. Every panel shows the same doors — four while
+ * fasting is off, five while it is on; only the logged item swaps them for its own two controls,
+ * trash at the left and check at the right, leaving the centre empty.
  *
  * Pure on purpose: the mapping is a contract, so it is tested without composing a bar.
  */
-fun footerSlots(panel: Panel): List<FooterSlot?> = when (panel) {
+fun footerSlots(
+    panel: Panel,
+    fastingFeatureOn: Boolean = FastingFeature.on(),
+): List<FooterSlot?> = when (panel) {
     Panel.ENTRY_EDIT -> listOf(FooterSlot.TRASH, null, FooterSlot.CHECK)
-    else -> NAVIGATION_SLOTS
+    else -> if (fastingFeatureOn) NAVIGATION_WITH_FASTING else NAVIGATION_WITHOUT_FASTING
 }
 
+/** Fasting is reachable only while its feature switch is on. */
+fun routeAllowed(target: Panel, fastingFeatureOn: Boolean): Boolean =
+    fastingFeatureOn || target != Panel.FAST
+
 /** The panel a navigation slot opens; the item view's two controls open none. */
-fun footerTarget(slot: FooterSlot): Panel? = when (slot) {
-    FooterSlot.HOME -> Panel.HOME
-    FooterSlot.DIARY -> Panel.DIARY
-    FooterSlot.QUICK_ADD -> Panel.ADD
-    FooterSlot.FASTING -> Panel.FAST
-    FooterSlot.SETTINGS -> Panel.SETTINGS
-    FooterSlot.TRASH, FooterSlot.CHECK -> null
+fun footerTarget(slot: FooterSlot, fastingFeatureOn: Boolean = true): Panel? {
+    val target = when (slot) {
+        FooterSlot.HOME -> Panel.HOME
+        FooterSlot.DIARY -> Panel.DIARY
+        FooterSlot.QUICK_ADD -> Panel.ADD
+        FooterSlot.FASTING -> Panel.FAST
+        FooterSlot.SETTINGS -> Panel.SETTINGS
+        FooterSlot.TRASH, FooterSlot.CHECK -> null
+    }
+    return target?.takeIf { routeAllowed(it, fastingFeatureOn) }
 }
 
 /**
@@ -121,10 +140,11 @@ fun Footer(
     onTrash: (() -> Unit)? = null,
     onCheck: (() -> Unit)? = null,
     confirmingDelete: Boolean = false,
+    fastingFeatureOn: Boolean = FastingFeature.on(),
 ) {
     LightBottomBar(
         modifier = Modifier.height(FOOTER_HEIGHT_UNITS.gridUnitsAsDp()),
-        items = footerSlots(panel).map { slot ->
+        items = footerSlots(panel, fastingFeatureOn).map { slot ->
             slot?.let {
                 footerItem(
                     slot = it,
@@ -132,6 +152,7 @@ fun Footer(
                     onTrash = onTrash,
                     onCheck = onCheck,
                     confirmingDelete = confirmingDelete,
+                    fastingFeatureOn = fastingFeatureOn,
                 )
             }
         },
@@ -145,6 +166,7 @@ private fun footerItem(
     onTrash: (() -> Unit)?,
     onCheck: (() -> Unit)?,
     confirmingDelete: Boolean,
+    fastingFeatureOn: Boolean,
 ): LightBottomBarItem? {
     return when (slot) {
         FooterSlot.TRASH -> onTrash?.let {
@@ -158,7 +180,7 @@ private fun footerItem(
         else -> icon(
             icon = footerIcon(slot)!!,
             description = footerDescription(slot),
-            onClick = { onOpen?.invoke(footerTarget(slot)!!) },
+            onClick = { footerTarget(slot, fastingFeatureOn)?.let { onOpen?.invoke(it) } },
         )
     }
 }
@@ -197,6 +219,8 @@ fun <T> SimpleLightScreen<T>.openPanel(
     history: PanelHistory,
 ) {
     if (target == current) return
+    // One predicate guards every route, so no screen can reach a feature its owner turned off.
+    if (!routeAllowed(target, FastingFeature.on())) return
     repeat(history.panels.size) { goBack() }
     if (target == Panel.HOME) return
     // A door is a root-level destination, so quick add opens on today, never on a past day the

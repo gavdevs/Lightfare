@@ -3,16 +3,19 @@ package dev.loosewire.lightfare.ui
 import com.thelightphone.sdk.ui.LightIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
- * The footer's fixed contract. Every panel carries the same five doors, so navigation is not a
- * per-screen decision; the logged item alone swaps in its two controls.
+ * The footer's fixed contract. Every panel carries the same doors — five while fasting is on,
+ * four while it is off — so navigation is not a per-screen decision; the logged item alone swaps
+ * in its two controls.
  */
 class FooterSlotsTest {
-    private val doors = listOf(
+    private val doorsOn = listOf(
         FooterSlot.HOME,
         FooterSlot.DIARY,
         FooterSlot.QUICK_ADD,
@@ -20,49 +23,83 @@ class FooterSlotsTest {
         FooterSlot.SETTINGS,
     )
 
+    private val doorsOff = listOf(
+        FooterSlot.HOME,
+        FooterSlot.DIARY,
+        FooterSlot.QUICK_ADD,
+        FooterSlot.SETTINGS,
+    )
+
     @Test
-    fun everyPanelCarriesTheSameFiveDoorsInTheSameOrder() {
+    fun everyPanelCarriesTheSameFiveDoorsWhileFastingIsOn() {
         Panel.entries.filterNot { it == Panel.ENTRY_EDIT }.forEach { panel ->
-            assertEquals(doors, footerSlots(panel), "wrong footer slots for $panel")
+            assertEquals(doorsOn, footerSlots(panel, fastingFeatureOn = true), "wrong footer slots for $panel")
+        }
+    }
+
+    @Test
+    fun everyPanelCarriesTheSameFourDoorsWhileFastingIsOff() {
+        Panel.entries.filterNot { it == Panel.ENTRY_EDIT }.forEach { panel ->
+            assertEquals(doorsOff, footerSlots(panel, fastingFeatureOn = false), "wrong footer slots for $panel")
         }
     }
 
     @Test
     fun onlyTheLoggedItemChangesItsSlots() {
-        assertEquals(
-            listOf(FooterSlot.TRASH, null, FooterSlot.CHECK),
-            footerSlots(Panel.ENTRY_EDIT),
-        )
+        listOf(true, false).forEach { on ->
+            assertEquals(
+                listOf(FooterSlot.TRASH, null, FooterSlot.CHECK),
+                footerSlots(Panel.ENTRY_EDIT, on),
+            )
+        }
     }
 
     @Test
     fun everyDoorOpensItsOwnPanel() {
-        assertEquals(Panel.HOME, footerTarget(FooterSlot.HOME))
-        assertEquals(Panel.DIARY, footerTarget(FooterSlot.DIARY))
-        assertEquals(Panel.ADD, footerTarget(FooterSlot.QUICK_ADD))
-        assertEquals(Panel.FAST, footerTarget(FooterSlot.FASTING))
-        assertEquals(Panel.SETTINGS, footerTarget(FooterSlot.SETTINGS))
+        assertEquals(Panel.HOME, footerTarget(FooterSlot.HOME, fastingFeatureOn = true))
+        assertEquals(Panel.DIARY, footerTarget(FooterSlot.DIARY, fastingFeatureOn = true))
+        assertEquals(Panel.ADD, footerTarget(FooterSlot.QUICK_ADD, fastingFeatureOn = true))
+        assertEquals(Panel.FAST, footerTarget(FooterSlot.FASTING, fastingFeatureOn = true))
+        assertEquals(Panel.SETTINGS, footerTarget(FooterSlot.SETTINGS, fastingFeatureOn = true))
+    }
+
+    @Test
+    fun noRouteReachesFastingWhileItIsOff() {
+        assertFalse(routeAllowed(Panel.FAST, fastingFeatureOn = false))
+        assertNull(footerTarget(FooterSlot.FASTING, fastingFeatureOn = false))
+        assertTrue(routeAllowed(Panel.DIARY, fastingFeatureOn = false))
+        assertTrue(routeAllowed(Panel.FAST, fastingFeatureOn = true))
     }
 
     @Test
     fun theItemControlsOpenNoPanel() {
-        assertNull(footerTarget(FooterSlot.TRASH))
-        assertNull(footerTarget(FooterSlot.CHECK))
+        listOf(true, false).forEach { on ->
+            assertNull(footerTarget(FooterSlot.TRASH, on))
+            assertNull(footerTarget(FooterSlot.CHECK, on))
+        }
     }
 
     @Test
-    fun everyPanelCarriesFiveGlyphs() {
+    fun everyPanelCarriesFiveGlyphsWhenOnAndFourWhenOff() {
         Panel.entries.forEach { panel ->
-            val slots = footerSlots(panel).filterNotNull()
-            slots.forEach { slot ->
-                // Every navigation slot and the trash have an SDK drawable; the check is drawn.
-                if (slot != FooterSlot.CHECK) assertNotNull(footerIcon(slot), "no icon for $slot on $panel")
+            listOf(true, false).forEach { on ->
+                val slots = footerSlots(panel, on).filterNotNull()
+                slots.forEach { slot ->
+                    // Every navigation slot and the trash have an SDK drawable; the check is drawn.
+                    if (slot != FooterSlot.CHECK) {
+                        assertNotNull(footerIcon(slot), "no icon for $slot on $panel")
+                    }
+                }
+                assertEquals(
+                    when {
+                        panel == Panel.ENTRY_EDIT -> 2
+                        on -> 5
+                        else -> 4
+                    },
+                    slots.size,
+                    "wrong glyph count for $panel while fasting on=$on",
+                )
             }
-            assertEquals(
-                if (panel == Panel.ENTRY_EDIT) 2 else 5,
-                slots.size,
-                "wrong glyph count for $panel",
-            )
         }
     }
 
@@ -74,7 +111,7 @@ class FooterSlotsTest {
 
     @Test
     fun everyNavigationDoorUsesAnSdkGlyph() {
-        doors.forEach { slot ->
+        doorsOn.forEach { slot ->
             assertNotNull(footerIcon(slot), "no SDK glyph for $slot")
         }
         assertEquals(LightIcons.ACCEPT, footerIcon(FooterSlot.HOME))
