@@ -14,7 +14,7 @@ data class FoodPortion(
 sealed interface EntryUnit {
     val label: String
 
-    /** How far one tap of `−`/`+` moves the count: grams step by one, everything else by a quarter. */
+    /** How far one tap of `−`/`+` moves the count, in this unit. */
     val step: Double
 
     fun gramsFor(count: Double, servingGrams: Double): Double
@@ -23,14 +23,14 @@ sealed interface EntryUnit {
 
     data object Gram : EntryUnit {
         override val label = "GRAMS"
-        override val step = 1.0
+        override val step = 5.0
         override fun gramsFor(count: Double, servingGrams: Double): Double = count
         override fun countFor(grams: Double, servingGrams: Double): Double = grams
     }
 
     data object Ounce : EntryUnit {
         override val label = "OUNCES"
-        override val step = ServingEdit.STEP
+        override val step = 0.5
         override fun gramsFor(count: Double, servingGrams: Double): Double =
             count * Units.GRAMS_PER_OUNCE
         override fun countFor(grams: Double, servingGrams: Double): Double =
@@ -39,7 +39,7 @@ sealed interface EntryUnit {
 
     data object Serving : EntryUnit {
         override val label = "SERVING"
-        override val step = ServingEdit.STEP
+        override val step = 0.5
         override fun gramsFor(count: Double, servingGrams: Double): Double = count * servingGrams
         override fun countFor(grams: Double, servingGrams: Double): Double =
             if (servingGrams > 0.0) grams / servingGrams else 0.0
