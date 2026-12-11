@@ -47,8 +47,13 @@ import dev.loosewire.lightfare.data.remote.FatSecretConfig
 import dev.loosewire.lightfare.data.remote.FoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteFoodSearch
 import dev.loosewire.lightfare.data.remote.RemoteResult
+import dev.loosewire.lightfare.domain.Choices
+import dev.loosewire.lightfare.domain.ChoiceSet
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DayLedger
+import dev.loosewire.lightfare.domain.EntryDetail
+import dev.loosewire.lightfare.domain.EntryUnit
+import dev.loosewire.lightfare.domain.FoodPortion
 import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.RemoteFailure
@@ -71,7 +76,10 @@ data class AddState(
     val searching: Boolean = false,
     val selected: FoodChoice? = null,
     val quantity: Double = 1.0,
-    val unit: Units.ServingUnit = Units.ServingUnit.SERVING,
+    val unit: EntryUnit = EntryUnit.Serving,
+    /** Grams, ounces, the food's serving, then every household portion the food has. */
+    val units: List<EntryUnit> = EntryDetail.standardUnits,
+    val portions: List<FoodPortion> = emptyList(),
     val grams: Double = 0.0,
     val servingIndex: Int = 0,
     val linkingBarcode: String? = null,
@@ -235,19 +243,39 @@ class AddViewModel(
     }
 
     private fun applySelection(choice: FoodChoice) {
-        val unit = defaultUnit
-        val serving = choice.servings.firstOrNull()
-            ?: FoodServing(choice.servingLabel, choice.servingGrams)
-        _state.update {
-            it.copy(
-                selected = choice,
-                servingIndex = 0,
-                quantity = ServingEdit.displayQuantity(serving.grams, unit, serving.grams),
-                unit = unit,
-                grams = serving.grams,
-                remoteNotice = null,
-                error = null,
-            )
+        viewModelScope.launch {
+            // Portions live with the food, so they are read once here, not on every recomposition.
+            val portions = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (choice.foodId != null) {
+                        foods.portions(choice.foodId)
+                    } else {
+                        choice.servings.map { FoodPortion(label = it.label, grams = it.grams) }
+                    }
+                }.getOrDefault(emptyList())
+            }
+            val serving = choice.servings.firstOrNull()
+                ?: FoodServing(choice.servingLabel, choice.servingGrams)
+            val units = EntryDetail.unitChoices(serving.grams, portions)
+            val preferred = when (defaultUnit) {
+                Units.ServingUnit.GRAM -> EntryUnit.Gram
+                Units.ServingUnit.SERVING -> EntryUnit.Serving
+                else -> EntryUnit.Gram
+            }
+            val unit = preferred.takeIf { it in units } ?: units.first()
+            _state.update {
+                it.copy(
+                    selected = choice,
+                    servingIndex = 0,
+                    units = units,
+                    portions = portions,
+                    unit = unit,
+                    grams = serving.grams,
+                    quantity = ServingEdit.round2(unit.countFor(serving.grams, serving.grams)),
+                    remoteNotice = null,
+                    error = null,
+                )
+            }
         }
     }
 
@@ -258,46 +286,68 @@ class AddViewModel(
             val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
             current.copy(
                 quantity = quantity,
-                grams = ServingEdit.gramsFor(quantity, current.unit, servingGrams),
+                grams = ServingEdit.round2(current.unit.gramsFor(quantity, servingGrams)),
+                error = null,
             )
         }
     }
 
-    /** Switching the display unit keeps [AddState.grams] exactly as it was. */
-    fun cycleUnit() {
+    /** A typed amount replaces the count in the current unit and re-derives the canonical grams. */
+    fun setQuantity(value: Double) {
         _state.update { current ->
             val choice = current.selected ?: return@update current
-            val next = current.unit.next()
+            val servingGrams = current.servingOf(choice).grams
             current.copy(
-                unit = next,
-                quantity = ServingEdit.displayQuantity(
-                    current.grams,
-                    next,
-                    current.servingOf(choice).grams,
-                ),
+                quantity = ServingEdit.round2(value),
+                grams = ServingEdit.round2(current.unit.gramsFor(value, servingGrams)),
+                error = null,
             )
+        }
+    }
+
+    fun reportError(message: String) {
+        _state.update { it.copy(error = message) }
+    }
+
+    /**
+     * Grams, ounces and servings keep the canonical grams and re-express the count. A household
+     * portion starts at one measure and its own gram weight.
+     */
+    fun chooseUnit(unit: EntryUnit) {
+        _state.update { current ->
+            val choice = current.selected ?: return@update current
+            val servingGrams = current.servingOf(choice).grams
+            if (unit is EntryUnit.Portion) {
+                current.copy(
+                    unit = unit,
+                    quantity = 1.0,
+                    grams = ServingEdit.round2(unit.gramsFor(1.0, servingGrams)),
+                    error = null,
+                )
+            } else {
+                current.copy(
+                    unit = unit,
+                    quantity = ServingEdit.round2(unit.countFor(current.grams, servingGrams)),
+                    error = null,
+                )
+            }
         }
     }
 
     /** Picking another named serving keeps the displayed servings count, not the gram value. */
-    fun changeServing(forward: Boolean) {
+    fun chooseServing(index: Int) {
         _state.update { current ->
             val choice = current.selected ?: return@update current
-            if (choice.servings.size < 2) return@update current
-            val next = Math.floorMod(
-                current.servingIndex + if (forward) 1 else -1,
-                choice.servings.size,
-            )
-            val serving = choice.servings[next]
-            val grams = if (current.unit == Units.ServingUnit.SERVING) {
+            val serving = choice.servings.getOrNull(index) ?: return@update current
+            val grams = if (current.unit == EntryUnit.Serving) {
                 ServingEdit.round2(current.quantity * serving.grams)
             } else {
                 current.grams
             }
             current.copy(
-                servingIndex = next,
+                servingIndex = index,
                 grams = grams,
-                quantity = ServingEdit.displayQuantity(grams, current.unit, serving.grams),
+                quantity = ServingEdit.round2(current.unit.countFor(grams, serving.grams)),
             )
         }
     }
@@ -361,6 +411,14 @@ class AddViewModel(
             servingLabel = serving.label,
         )
         val code = current.linkingBarcode
+        // Storage stays canonical grams: a chosen household portion logs as its gram weight.
+        val portion = current.unit is EntryUnit.Portion
+        val storedUnit = when {
+            portion || current.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
+            current.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
+            else -> Units.ServingUnit.SERVING
+        }
+        val storedQuantity = if (portion) current.grams else current.quantity
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -374,8 +432,8 @@ class AddViewModel(
                         choice = chosen,
                         date = date,
                         meal = meal,
-                        quantity = current.quantity,
-                        unit = current.unit,
+                        quantity = storedQuantity,
+                        unit = storedUnit,
                         gramsOverride = current.grams,
                     )
                 }
@@ -436,6 +494,13 @@ class AddScreen(
 
     override fun createViewModel(): AddViewModel =
         AddViewModel(diary, foods, remoteSearch, date, meal, library)
+
+    /** Opens the shared picker and routes the chosen index back to the owning set's value. */
+    private fun <T> pick(title: String, set: ChoiceSet<T>, apply: (T) -> Unit) {
+        navigateTo({ PickerScreen(it, title, set.labels, set.selectedIndex) }) { index ->
+            set.values.getOrNull(index)?.let(apply)
+        }
+    }
 
     @Composable
     override fun Content() {
@@ -519,8 +584,37 @@ class AddScreen(
                         choice = selected,
                         modifier = Modifier.weight(1f),
                         onQuantity = viewModel::changeQuantity,
-                        onCycleUnit = viewModel::cycleUnit,
-                        onCycleServing = viewModel::changeServing,
+                        onEditAmount = {
+                            editAmount(
+                                title = "AMOUNT",
+                                current = viewModel.state.value.quantity,
+                                onAccepted = viewModel::setQuantity,
+                                onRefused = viewModel::reportError,
+                            )
+                        },
+                        onChooseUnit = {
+                            val set = Choices.entryUnits(
+                                state.servingOf(selected).grams,
+                                state.portions,
+                            )
+                            pick(
+                                "UNIT",
+                                ChoiceSet(set.values, set.labels, set.values.indexOf(state.unit)),
+                            ) { viewModel.chooseUnit(it) }
+                        },
+                        onChooseServing = {
+                            val labels = selected.servings.map { it.label.uppercase(Locale.US) }
+                            navigateTo(
+                                {
+                                    PickerScreen(
+                                        it,
+                                        "SERVING",
+                                        labels,
+                                        state.servingIndex,
+                                    )
+                                },
+                            ) { index -> viewModel.chooseServing(index) }
+                        },
                     )
                 }
 
@@ -852,8 +946,9 @@ private fun ServingPanel(
     choice: FoodChoice,
     modifier: Modifier,
     onQuantity: (Double) -> Unit,
-    onCycleUnit: () -> Unit,
-    onCycleServing: (Boolean) -> Unit,
+    onEditAmount: () -> Unit,
+    onChooseUnit: () -> Unit,
+    onChooseServing: () -> Unit,
 ) {
     val serving = state.servingOf(choice)
     val amounts = choice.per100g.forGrams(state.grams)
@@ -896,25 +991,14 @@ private fun ServingPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LightText("AMOUNT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
-            LightText(
-                text = "-",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable { onQuantity(-0.25) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
+            StepGlyph(symbol = "-", onClick = { onQuantity(-state.unit.step) })
             LightText(
                 text = Format.quantity(state.quantity),
                 variant = LightTextVariant.Fine,
                 align = TextAlign.Center,
+                modifier = Modifier.lightClickable(onClick = onEditAmount),
             )
-            LightText(
-                text = "+",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable { onQuantity(0.25) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
+            StepGlyph(symbol = "+", onClick = { onQuantity(state.unit.step) })
         }
 
         Hairline()
@@ -933,22 +1017,9 @@ private fun ServingPanel(
                     modifier = Modifier.weight(1f),
                 )
                 LightText(
-                    text = "‹",
-                    variant = LightTextVariant.Heading,
-                    modifier = Modifier
-                        .lightClickable { onCycleServing(false) }
-                        .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-                )
-                LightText(
-                    text = serving.label.uppercase(),
+                    text = serving.label.uppercase(Locale.US),
                     variant = LightTextVariant.Copy,
-                )
-                LightText(
-                    text = "›",
-                    variant = LightTextVariant.Heading,
-                    modifier = Modifier
-                        .lightClickable { onCycleServing(true) }
-                        .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+                    modifier = Modifier.lightClickable(onClick = onChooseServing),
                 )
             }
 
@@ -963,9 +1034,9 @@ private fun ServingPanel(
         ) {
             LightText("UNIT", variant = LightTextVariant.Detail, lighten = true, modifier = Modifier.weight(1f))
             LightText(
-                text = state.unit.label.uppercase(),
+                text = Choices.entryLabel(state.unit),
                 variant = LightTextVariant.Copy,
-                modifier = Modifier.lightClickable(onClick = onCycleUnit),
+                modifier = Modifier.lightClickable(onClick = onChooseUnit),
             )
         }
 
@@ -981,7 +1052,7 @@ private fun ServingPanel(
             variant = LightTextVariant.Detail,
             lighten = true,
         )
-        if (state.unit == Units.ServingUnit.SERVING) {
+        if (state.unit == EntryUnit.Serving) {
             LightText(
                 text = "1 SERVING = ${Format.grams(serving.grams)} G (${serving.label})",
                 variant = LightTextVariant.Detail,
