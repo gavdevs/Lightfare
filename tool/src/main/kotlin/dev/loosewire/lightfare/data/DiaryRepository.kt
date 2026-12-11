@@ -333,7 +333,7 @@ class DiaryRepository(
                 SyncMark(
                     ref = ref,
                     kind = SyncKind.ENTRY,
-                    state = SyncQueue.edited(existing?.state ?: SyncState.QUEUED),
+                    state = SyncQueue.edited(),
                     at = now,
                     rowId = id,
                 ).toEntity(),
@@ -668,9 +668,12 @@ class DiaryRepository(
                     )
                 }
                 val decision = SyncReconcile.decide(local, day, allMarks)
+                // A pulled entry must leave the same day row `log` writes; a duplicate is ignored.
+                var wroteDay = false
                 decision.insert.forEach { server ->
                     val entity = server.toEntryEntity() ?: return@forEach
                     val id = entries.insert(entity)
+                    wroteDay = true
                     syncMarks.upsert(
                         SyncMark(
                             ref = server.ref,
@@ -684,6 +687,7 @@ class DiaryRepository(
                 decision.adopt.forEach { (id, server) ->
                     val stored = entries.byId(id) ?: return@forEach
                     entries.update(stored.adopt(server))
+                    wroteDay = true
                     syncMarks.upsert(
                         SyncMark(
                             ref = server.ref,
@@ -693,6 +697,9 @@ class DiaryRepository(
                             rowId = id,
                         ).toEntity(),
                     )
+                }
+                if (wroteDay) {
+                    this@DiaryRepository.days.insert(DayEntity(date = day.date, createdAt = now))
                 }
                 decision.deleteIds.forEach { id ->
                     syncMarks.byRowId(id)?.let { syncMarks.delete(it.ref) }
