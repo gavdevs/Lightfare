@@ -24,8 +24,6 @@ import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -227,12 +225,11 @@ class DiaryScreen(
                         LightText("READING THE DAY", variant = LightTextVariant.Detail, lighten = true)
                     }
                 } else {
-                    LightScrollView(
+                    FareScroll(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-                        scrollBarPosition = LightScrollBarPosition.None,
                     ) {
                         Meals.ALL.forEach { meal ->
                             MealSection(

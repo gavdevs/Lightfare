@@ -40,8 +40,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -288,11 +286,10 @@ private fun HomePanel(
     val micros = Nutrients.rankedMicros(state.totals)
     val week = Sparkline.week(state.today, state.weekKcal)
 
-    LightScrollView(
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-        scrollBarPosition = LightScrollBarPosition.None,
     ) {
         HomeSection.ORDER.forEachIndexed { index, section ->
             if (index > 0) SectionDivider()

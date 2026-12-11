@@ -24,8 +24,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
@@ -790,8 +788,7 @@ private fun SearchPanel(
                 LightText("NO MATCHES", variant = LightTextVariant.Detail, lighten = true)
             }
 
-            else -> LightScrollView(
-                scrollBarPosition = LightScrollBarPosition.None,
+            else -> FareScroll(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 state.results.forEach { choice ->
@@ -860,8 +857,7 @@ private fun ServingPanel(
 ) {
     val serving = state.servingOf(choice)
     val amounts = choice.per100g.forGrams(state.grams)
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),

@@ -30,8 +30,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -277,8 +275,7 @@ private fun FastPanel(
     onAlarm: () -> Unit,
     onCustomWindow: () -> Unit,
 ) {
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),

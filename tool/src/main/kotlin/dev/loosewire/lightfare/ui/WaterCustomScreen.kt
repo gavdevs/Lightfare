@@ -23,8 +23,6 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -244,8 +242,7 @@ private fun WaterCustomPanel(
     val selectedGlass = abs(state.containerMl - Water.DEFAULT_CONTAINER_ML) <= 0.5
     val selectedBottle = abs(state.containerMl - Water.BOTTLE_ML) <= 0.5
 
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),

@@ -25,8 +25,6 @@ import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -625,8 +623,7 @@ private fun SettingsPanel(
     val targets = state.targets
     val direction = GoalDirection.of(settings.goalRateKgPerWeek)
 
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
@@ -809,8 +806,7 @@ private fun SettingsPanel(
  */
 @Composable
 private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
