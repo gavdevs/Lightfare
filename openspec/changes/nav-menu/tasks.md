@@ -31,7 +31,8 @@ separate `no-key-actions` change).
 ## 3. The floating plus
 
 - [x] 3.1 `Glyph.PLUS_IN_CIRCLE` in `ui/Glyphs.kt`, drawn in the same one-unit stroke and radius as
-      `drawCheckCircle`, plus a `plusInCircle` painter helper beside `checkInCircleBarButton`.
+      `drawCheckCircle`, and drawn through the existing `GlyphIcon` rather than a second painter
+      helper.
 - [x] 3.2 `ui/QuickAddButton.kt` (or `Common.kt`): a `Box` aligned `BottomCenter` in the panel's
       root column — 3-unit touch square, 1.5-unit glyph, `lightClickable`, content description
       `Add food`. Nothing is drawn behind it: no fill, no ring but the glyph's own.

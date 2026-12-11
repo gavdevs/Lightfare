@@ -20,9 +20,10 @@ item's trash/check row and the weight screen's CANCEL/SAVE row are action rows a
 
 ### Requirement: The ellipsis in the top bar opens the menu
 
-Every panel MUST carry `LightIcons.ELLIPSES` in the top bar's right slot, at the back control's
-size, with the spoken name `Menu`. Selecting it MUST open the menu panel. No panel may carry a
-second menu control.
+Every destination panel MUST carry `LightIcons.ELLIPSES` in the top bar's right slot, inside a
+3-unit top bar, at the back control's size, with the spoken name `Menu`. Selecting it MUST open the
+menu panel. No panel may carry a second menu control. The picker, which is a modal that returns a
+value, and the menu itself are not destinations and carry no ellipsis.
 
 #### Scenario: Same corner everywhere
 
@@ -37,8 +38,10 @@ second menu control.
 ### Requirement: The menu is one row per destination
 
 The menu MUST list exactly these destinations in this order: `TODAY`, `DIARY`, `LOG FOOD`,
-`FASTING`, `SEARCH FOODS`, `SETTINGS`. Each row MUST be 3 grid units tall, carry one SDK glyph and
-one word, and be separated by a hairline. The menu MUST NOT scroll while all six rows fit.
+`FASTING`, `SEARCH FOODS`, `SETTINGS`. Each row MUST be 3 grid units tall, carry one mark and one
+word, and be separated by a hairline. A mark is an SDK glyph, except `LOG FOOD`, which carries the
+app's own circled plus so the row and the floating control read as the same thing. The menu MUST NOT
+scroll while all six rows fit.
 
 #### Scenario: Every destination is reachable
 
@@ -52,8 +55,9 @@ one word, and be separated by a hairline. The menu MUST NOT scroll while all six
 
 ### Requirement: The menu marks where you are
 
-The row matching the panel the menu was opened from MUST read in the secondary ink and MUST NOT
-navigate when selected. All other rows MUST read in the primary ink.
+The row matching the panel the menu was opened from MUST read in the secondary ink — both its mark
+and its word — and MUST NOT navigate when selected. A row whose feature is switched off MUST read the
+same way. All other rows MUST read in the primary ink.
 
 #### Scenario: Standing on the diary
 
@@ -63,8 +67,9 @@ navigate when selected. All other rows MUST read in the primary ink.
 
 ### Requirement: A menu row is a destination, not a layer
 
-Selecting a row MUST open that panel with an empty history above it, so one back step returns to the
-menu and no trail of earlier panels sits behind it.
+Selecting a row MUST open that panel standing on the menu and nothing else: one back step returns to
+the menu, no trail of earlier panels sits behind it, and the panel's own ellipsis MUST land on the
+menu rather than stack a second one.
 
 #### Scenario: Back returns to the menu
 
@@ -92,7 +97,8 @@ menu, in the add flow itself, or on the logged item's editor, which own that spa
 
 Each panel carrying the plus MUST reserve 2 grid units of bottom padding for it, so that at the end
 of the scroll the last row of content clears the control. The plus's touch target MUST be 3 grid
-units square and its glyph 1.5 units, and the reserve MUST be the only space it takes.
+units square and its ring 1.5 units, with the whole ring inside the reserved 2 units, and the reserve
+MUST be the only space it takes.
 
 #### Scenario: Scrolled to the end
 
