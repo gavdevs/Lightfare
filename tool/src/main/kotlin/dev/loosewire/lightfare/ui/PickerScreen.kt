@@ -3,8 +3,10 @@ package dev.loosewire.lightfare.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -12,12 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.ui.LightIcon
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -56,13 +59,13 @@ class PickerScreen(
                         .fillMaxWidth()
                         .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
                 ) {
+                    Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
                     options.forEachIndexed { index, label ->
                         PickerRow(
                             label = label,
                             selected = index == selectedIndex,
                             onClick = { goBack(index) },
                         )
-                        Hairline()
                     }
                 }
             }
@@ -80,7 +83,7 @@ private fun PickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
                 onClickLabel = if (selected) "$label, selected" else label,
                 onClick = onClick,
             )
-            .heightIn(min = 2f.gridUnitsAsDp())
+            .heightIn(min = 3f.gridUnitsAsDp())
             .wrapContentHeight(Alignment.CenterVertically)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (selected) "$label, selected" else label
@@ -89,19 +92,20 @@ private fun PickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         LightText(
             text = label,
-            variant = LightTextVariant.Copy,
+            variant = LightTextVariant.Paragraph,
             align = TextAlign.Center,
             lighten = !selected,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = (CONTROL_GLYPH_UNITS + 0.5f).gridUnitsAsDp()),
         )
         if (selected) {
-            // A plain leading mark, not a container: the selected row is simply the brighter one.
-            LightText(
-                text = "·",
-                variant = LightTextVariant.Copy,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .clearAndSetSemantics {},
+            // A ring, not a filled mark: the selected row carries the phone's own unfilled circle.
+            LightIcon(
+                icon = LightIcons.CIRCLE,
+                size = CONTROL_GLYPH_UNITS,
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
     }
