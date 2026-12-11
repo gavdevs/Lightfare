@@ -686,7 +686,7 @@ private fun MicronutrientRow(status: NutrientStatus) {
                 lighten = true,
                 figures = true,
                 maxLines = 1,
-                modifier = Modifier.width(3f.gridUnitsAsDp()),
+                modifier = Modifier.width(4f.gridUnitsAsDp()),
             )
         }
         Spacer(modifier = Modifier.height(0.05f.gridUnitsAsDp()))

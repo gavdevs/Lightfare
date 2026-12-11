@@ -583,7 +583,7 @@ private fun NutrientRow(status: NutrientStatus) {
             lighten = true,
             figures = true,
             maxLines = 1,
-            modifier = Modifier.width(3f.gridUnitsAsDp()),
+            modifier = Modifier.width(4f.gridUnitsAsDp()),
         )
     }
 }
