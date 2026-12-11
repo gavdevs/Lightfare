@@ -2,7 +2,6 @@ package dev.loosewire.lightfare.ui
 
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +12,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -284,36 +282,12 @@ private fun WeightEntryPanel(
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoleText(
-                text = "-",
-                role = Role.ITEM,
-                modifier = Modifier
-                    .lightClickable { onStep(-1) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
-            RoleText(
-                text = "${Format.quantity(state.displayed)} $unit",
-                role = Role.ITEM,
-                figures = true,
-                align = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .lightClickable(onClick = onType),
-            )
-            RoleText(
-                text = "+",
-                role = Role.ITEM,
-                modifier = Modifier
-                    .lightClickable { onStep(1) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
-        }
+        AmountBand(
+            value = "${Format.quantity(state.displayed)} ${state.unitLabel().uppercase(Locale.US)}",
+            onMinus = { onStep(-1) },
+            onPlus = { onStep(1) },
+            onEdit = onType,
+        )
 
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
