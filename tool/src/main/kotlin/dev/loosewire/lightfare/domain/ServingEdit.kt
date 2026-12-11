@@ -8,7 +8,6 @@ import kotlin.math.roundToLong
  * gram value just because the unit changed.
  */
 object ServingEdit {
-    const val STEP = 0.25
     const val MIN_QUANTITY = 0.25
 
     fun stepperQuantity(quantity: Double, delta: Double): Double =

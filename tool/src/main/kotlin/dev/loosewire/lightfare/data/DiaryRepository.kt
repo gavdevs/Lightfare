@@ -72,11 +72,13 @@ class DiaryRepository(
     suspend fun settings(): SettingsEntity {
         val stored = settingsDao.get()
         if (stored != null) {
+            FastingFeature.set(stored.fastingFeatureOn)
             ensureTarget(stored)
             return stored
         }
         val created = SettingsDefaults.settings.copy(updatedAt = clock())
         settingsDao.upsert(created)
+        FastingFeature.set(created.fastingFeatureOn)
         ensureTarget(created)
         return created
     }
@@ -85,27 +87,30 @@ class DiaryRepository(
      * Saves the whole settings snapshot and keeps a running fast consistent with it. The alarm
      * switch only governs the scheduled window alert: turning it off cancels the pending alert and
      * leaves the fast running, and turning it on schedules the alert from the fast's real start.
-     * A new window retimes the open fast and reschedules its alert when the alarm is on.
+     * A new window retimes the open fast. Turning the whole feature off cancels the alert and
+     * leaves nothing rescheduled until it is on again; turning it back on restores the schedule.
      */
     suspend fun saveSettings(settings: SettingsEntity): SettingsEntity {
         val previous = settingsDao.get()
         val updated = settings.copy(id = 1, updatedAt = clock())
         settingsDao.upsert(updated)
+        FastingFeature.set(updated.fastingFeatureOn)
         targetDao.upsert(targetsFor(updated))
 
         val active = fasts.active()
         if (active != null && previous != null) {
             val alarmChanged = previous.fastingEnabled != updated.fastingEnabled
             val windowChanged = previous.fastingPresetHours != updated.fastingPresetHours
+            val featureChanged = previous.fastingFeatureOn != updated.fastingFeatureOn
             val current = if (windowChanged) {
                 active.copy(presetHours = updated.fastingPresetHours)
                     .also { fasts.update(it) }
             } else {
                 active
             }
-            if (alarmChanged || windowChanged) {
+            if (alarmChanged || windowChanged || featureChanged) {
                 alerts.cancel(current.id)
-                if (updated.fastingEnabled) alerts.schedule(current)
+                if (updated.fastingEnabled && updated.fastingFeatureOn) alerts.schedule(current)
             }
         }
         return updated
@@ -191,7 +196,8 @@ class DiaryRepository(
         if (active != null) return active
         val created = FastEntity(startMillis = clock(), endMillis = null, presetHours = presetHours)
         val stored = created.copy(id = fasts.insert(created))
-        if (settings().fastingEnabled) alerts.schedule(stored)
+        val current = settings()
+        if (current.fastingEnabled && current.fastingFeatureOn) alerts.schedule(stored)
         return stored
     }
 

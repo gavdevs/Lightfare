@@ -56,7 +56,7 @@ private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
         RemoteFoodEntity::class,
         RemoteBarcodeEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -255,6 +255,24 @@ private val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(database: SupportSQLiteDatabase) = OnlineSearchMigrationV9.apply(database)
 }
 
+/**
+ * v10 makes fasting a feature switch of its own, above the alarm. The column is additive with a
+ * default of 1, so an install that predates the switch reads it on and keeps both its alarm flag
+ * and its stored window.
+ */
+internal object FastingFeatureMigrationV10 {
+    const val ADD_FASTING_FEATURE_ON =
+        "ALTER TABLE settings ADD COLUMN fasting_feature_on INTEGER NOT NULL DEFAULT 1"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(ADD_FASTING_FEATURE_ON)
+    }
+}
+
+private val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(database: SupportSQLiteDatabase) = FastingFeatureMigrationV10.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
     arrayOf(
         MIGRATION_1_2,
@@ -265,6 +283,7 @@ val LIGHTFARE_MIGRATIONS: Array<Migration> =
         MIGRATION_6_7,
         MIGRATION_7_8,
         MIGRATION_8_9,
+        MIGRATION_9_10,
     )
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */

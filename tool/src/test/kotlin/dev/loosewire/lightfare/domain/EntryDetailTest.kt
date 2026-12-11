@@ -108,10 +108,10 @@ class EntryDetailTest {
     }
 
     @Test
-    fun aGramStepsByOneAndSmallerUnitsByAQuarter() {
-        assertEquals(1.0, EntryDetail.stepFor(EntryUnit.Gram), 1e-9)
-        assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Ounce), 1e-9)
-        assertEquals(0.25, EntryDetail.stepFor(EntryUnit.Serving), 1e-9)
+    fun theStepBelongsToTheUnit() {
+        assertEquals(5.0, EntryDetail.stepFor(EntryUnit.Gram), 1e-9)
+        assertEquals(0.5, EntryDetail.stepFor(EntryUnit.Ounce), 1e-9)
+        assertEquals(0.5, EntryDetail.stepFor(EntryUnit.Serving), 1e-9)
         assertEquals(
             1.0,
             EntryDetail.stepFor(EntryUnit.Portion(FoodPortion("1 pork chop", 85.0))),

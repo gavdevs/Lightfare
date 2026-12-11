@@ -127,6 +127,8 @@ data class SettingsBackup(
     val netCarbCeilingG: Double? = null,
     /** Absent in schema 1-4 backups; those import with online search off. */
     val fatSecretEnabled: Boolean = false,
+    /** Absent in backups made before the feature switch; those import with fasting on. */
+    val fastingFeatureOn: Boolean = true,
 )
 
 @Serializable
@@ -376,6 +378,7 @@ fun SettingsEntity.toBackup(): SettingsBackup = SettingsBackup(
     fastingEnabled = fastingEnabled,
     netCarbCeilingG = netCarbCeilingG,
     fatSecretEnabled = fatSecretEnabled,
+    fastingFeatureOn = fastingFeatureOn,
 )
 
 fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
@@ -397,4 +400,5 @@ fun SettingsBackup.toEntity(): SettingsEntity = SettingsEntity(
     fastingEnabled = fastingEnabled,
     netCarbCeilingG = netCarbCeilingG,
     fatSecretEnabled = fatSecretEnabled,
+    fastingFeatureOn = fastingFeatureOn,
 )
