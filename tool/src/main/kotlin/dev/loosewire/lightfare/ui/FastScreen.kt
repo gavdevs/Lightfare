@@ -41,6 +41,7 @@ import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.FastAlerts
 import dev.loosewire.lightfare.data.LightFastAlertSink
+import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.FastHistory
 import dev.loosewire.lightfare.domain.FastHistoryStats
@@ -55,25 +56,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
-private const val ROW_GAP_UNITS = 0.6f
-
-/** Statistics sit close under the chart so the three rows clear the footer at rest. */
-private const val STATS_GAP_UNITS = 0.4f
-private const val HEADER_GAP_UNITS = 0.4f
-private const val ROW_MIN_HEIGHT_UNITS = 1.5f
-
-/** The window control is a full-width row, two units tall so the whole strip is a target. */
-private const val WINDOW_ROW_HEIGHT_UNITS = 2f
-private const val ACTION_HEIGHT_UNITS = 2.5f
-private val PRESET_HOURS = listOf(12, 14, 16, 18, 20)
-
 data class FastScreenState(
     val loaded: Boolean = false,
     val activeStart: Long? = null,
     val windowHours: Int = 16,
     val alarmOn: Boolean = false,
     val history: List<FastSpan> = emptyList(),
-    val windowEditorOpen: Boolean = false,
     val error: String? = null,
 ) {
     val active: Boolean get() = activeStart != null
@@ -135,13 +123,9 @@ class FastScreenViewModel(private val repository: DiaryRepository) : LightViewMo
         }
     }
 
-    fun toggleWindowEditor() {
-        _state.update { it.copy(windowEditorOpen = !it.windowEditorOpen) }
-    }
-
     fun selectWindow(hours: Int) {
         if (hours !in 1..23) return
-        _state.update { it.copy(windowHours = hours, windowEditorOpen = false) }
+        _state.update { it.copy(windowHours = hours) }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { repository.saveFastPreset(hours) }
@@ -237,21 +221,33 @@ class FastScreen(
                         modifier = Modifier.weight(1f),
                         onStart = viewModel::start,
                         onStop = viewModel::stop,
-                        onWindow = viewModel::toggleWindowEditor,
-                        onSelectWindow = viewModel::selectWindow,
-                        onAlarm = viewModel::toggleAlarm,
-                        onCustomWindow = {
-                            editText(
-                                title = "Custom fast hours",
-                                text = state.windowHours.toString(),
-                                singleLine = true,
-                                submitLabel = "SET",
-                            ) { result ->
-                                if (result is LightTextEditResult.Submitted) {
-                                    result.text.trim().toIntOrNull()?.let(viewModel::selectWindow)
+                        onWindow = {
+                            val set = Choices.fastingWindows(state.windowHours)
+                            val custom = state.windowHours !in set.values
+                            val labels = set.labels +
+                                if (custom) "CUSTOM · ${state.windowHours}H" else "CUSTOM"
+                            val selected = if (custom) set.values.size else set.selectedIndex
+                            navigateTo(
+                                { PickerScreen(it, "WINDOW", labels, selected) },
+                            ) { index ->
+                                if (index == set.values.size) {
+                                    editText(
+                                        title = "Custom fast hours",
+                                        text = state.windowHours.toString(),
+                                        singleLine = true,
+                                        submitLabel = "SET",
+                                    ) { result ->
+                                        if (result is LightTextEditResult.Submitted) {
+                                            result.text.trim().toIntOrNull()
+                                                ?.let(viewModel::selectWindow)
+                                        }
+                                    }
+                                } else {
+                                    set.values.getOrNull(index)?.let(viewModel::selectWindow)
                                 }
                             }
                         },
+                        onAlarm = viewModel::toggleAlarm,
                     )
                 }
 
@@ -271,9 +267,7 @@ private fun FastPanel(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onWindow: () -> Unit,
-    onSelectWindow: (Int) -> Unit,
     onAlarm: () -> Unit,
-    onCustomWindow: () -> Unit,
 ) {
     FareScroll(
         modifier = modifier
@@ -290,7 +284,7 @@ private fun FastPanel(
                 "FASTING · NOT STARTED"
             },
         )
-        Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
 
         if (start != null) {
             val now = rememberNow()
@@ -302,7 +296,7 @@ private fun FastPanel(
                 variant = LightTextVariant.Heading,
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
             LightText(
                 text = buildString {
                     append("OF ${state.windowHours}H")
@@ -312,29 +306,21 @@ private fun FastPanel(
                 variant = LightTextVariant.Detail,
                 lighten = true,
             )
-            Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         }
 
         StartEndRow(active = state.active, onClick = if (state.active) onStop else onStart)
-        Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         WindowRow(
             hours = state.windowHours,
             startMillis = state.activeStart,
-            expanded = state.windowEditorOpen,
             onClick = onWindow,
         )
-        if (state.windowEditorOpen) {
-            WindowChoices(
-                hours = state.windowHours,
-                onSelect = onSelectWindow,
-                onCustom = onCustomWindow,
-            )
-        }
-        Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         AlarmRow(on = state.alarmOn, onClick = onAlarm)
 
         state.error?.let {
-            Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
             LightText(
                 text = it.uppercase(),
                 variant = LightTextVariant.Detail,
@@ -344,14 +330,13 @@ private fun FastPanel(
 
         SectionDivider()
 
-        // The chart is the fastest read on the page, so it opens the history; the streak/average/
-        // longest rows follow directly, with no second section rule, so all three sit above the
-        // footer at rest instead of being cut at the fold.
+        // The chart is the fastest read on the page; the streak/average/longest rows follow it
+        // and the whole page scrolls rather than shrinking to fit the screen.
         SectionHeader(glyph = Glyph.WEEK, label = "LAST 7 DAYS")
-        Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         FastWeekChart(days = state.week, targetHours = state.windowHours)
 
-        Spacer(modifier = Modifier.height(HEADER_GAP_UNITS.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
         StatsRows(stats = state.stats)
 
         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
@@ -365,7 +350,7 @@ private fun StartEndRow(active: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = ACTION_HEIGHT_UNITS.gridUnitsAsDp())
+            .heightIn(min = 2f.gridUnitsAsDp())
             .border(1.dp, colors.content)
             .lightClickable(onClick = onClick)
             .padding(horizontal = 1f.gridUnitsAsDp())
@@ -385,14 +370,13 @@ private fun StartEndRow(active: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * The window is a full-width two-unit row, not an inline chip: the whole strip opens the editor,
- * so a press near the label works as well as one on the value.
+ * The window is a full-width two-unit row: the whole strip opens the shared picker, so a press
+ * near the label works as well as one on the value.
  */
 @Composable
 private fun WindowRow(
     hours: Int,
     startMillis: Long?,
-    expanded: Boolean,
     onClick: () -> Unit,
 ) {
     // The row names the eating time the window implies; while a fast runs, it counts from the
@@ -404,7 +388,7 @@ private fun WindowRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = WINDOW_ROW_HEIGHT_UNITS.gridUnitsAsDp())
+            .heightIn(min = 2f.gridUnitsAsDp())
             .lightClickable(onClick = onClick)
             .semantics { contentDescription = "Change the fasting window" },
         verticalAlignment = Alignment.CenterVertically,
@@ -418,62 +402,9 @@ private fun WindowRow(
         )
         LightText(
             text = Fasting.windowLabel(hours) + eatsAt,
-            variant = LightTextVariant.Detail,
+            variant = LightTextVariant.Copy,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        ChevronGlyph(pointingUp = expanded, sizeUnits = 0.75f)
-    }
-}
-
-@Composable
-private fun WindowChoices(hours: Int, onSelect: (Int) -> Unit, onCustom: () -> Unit) {
-    Spacer(modifier = Modifier.height(ROW_GAP_UNITS.gridUnitsAsDp()))
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP_UNITS.gridUnitsAsDp()),
-    ) {
-        PRESET_HOURS.forEach { preset ->
-            WindowChoiceRow(
-                label = Fasting.windowLabel(preset),
-                selected = preset == hours,
-                onClick = { onSelect(preset) },
-            )
-        }
-        WindowChoiceRow(
-            label = if (hours in PRESET_HOURS) "CUSTOM" else "CUSTOM · ${hours}H",
-            selected = hours !in PRESET_HOURS,
-            onClick = onCustom,
-        )
-    }
-}
-
-/** Detail at both ends; the chosen window is the only row in full ink. */
-@Composable
-private fun WindowChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ROW_MIN_HEIGHT_UNITS.gridUnitsAsDp())
-            .lightClickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LightText(
-            text = label,
-            variant = LightTextVariant.Detail,
-            lighten = !selected,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) {
-            LightText(
-                text = "SELECTED",
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                align = TextAlign.End,
-                maxLines = 1,
-            )
-        }
     }
 }
 
@@ -484,7 +415,7 @@ private fun AlarmRow(on: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = ROW_MIN_HEIGHT_UNITS.gridUnitsAsDp())
+            .heightIn(min = 2f.gridUnitsAsDp())
             .lightClickable(onClick = onClick)
             .semantics {
                 contentDescription = "Window alert"
@@ -501,7 +432,7 @@ private fun AlarmRow(on: Boolean, onClick: () -> Unit) {
         )
         LightText(
             text = if (on) "ON" else "OFF",
-            variant = LightTextVariant.Detail,
+            variant = LightTextVariant.Copy,
             lighten = !on,
             maxLines = 1,
         )
@@ -521,7 +452,7 @@ private fun AlarmRow(on: Boolean, onClick: () -> Unit) {
 private fun StatsRows(stats: FastHistoryStats) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(STATS_GAP_UNITS.gridUnitsAsDp()),
+        verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
     ) {
         StatRow("STREAK", stats.streakDays?.let { days -> "$days DAY${if (days == 1) "" else "S"}" })
         StatRow("AVG FAST", hoursText(stats.averageHours))
@@ -544,7 +475,7 @@ private fun StatRow(label: String, value: String?) {
         )
         LightText(
             text = value ?: "UNKNOWN",
-            variant = LightTextVariant.Paragraph,
+            variant = LightTextVariant.Copy,
             maxLines = 1,
             align = TextAlign.End,
         )
