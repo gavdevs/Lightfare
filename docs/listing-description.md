@@ -1,4 +1,4 @@
-# Lightfare 0.4.0
+# Lightfare
 
 A food diary that fits one panel.
 
