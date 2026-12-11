@@ -1,11 +1,8 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,7 +21,6 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.CopyDay
@@ -170,12 +166,23 @@ class CopyScreen(
         val pending = state.pending
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                actions = {
+                    if (pending != null) {
+                        LightBottomBar(
+                            items = listOf(
+                                LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancel),
+                                LightBarButton.Text(text = "CONFIRM COPY", onClick = viewModel::confirm),
+                            ),
+                        )
+                    }
+                },
             ) {
-                PanelTopBar(title = "COPY TO TODAY", onBack = { goBack() })
+                PanelTopBar(
+                    title = "COPY TO TODAY",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.COPY, history) },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -252,20 +259,6 @@ class CopyScreen(
                         Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
                     }
                 }
-
-                if (pending != null) {
-                    LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancel),
-                            LightBarButton.Text(text = "CONFIRM COPY", onClick = viewModel::confirm),
-                        ),
-                    )
-                }
-
-                Footer(
-                    panel = Panel.COPY,
-                    onOpen = { openPanel(it, Panel.COPY, history) },
-                )
             }
 
             LaunchedEffect(state.copied) {

@@ -1,12 +1,9 @@
 package dev.loosewire.lightfare.ui
 
 import android.Manifest
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +24,6 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.BackupCodec
@@ -564,10 +560,18 @@ class SettingsScreen(
         val notificationPermission = rememberPermissionRequestLauncher(Manifest.permission.POST_NOTIFICATIONS)
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                onAdd = { quickAdd(history) },
+                actions = {
+                    if (state.importPreview != null && !state.disclosureOpen) {
+                        LightBottomBar(
+                            items = listOf(
+                                LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
+                                LightBarButton.Text(text = "IMPORT", onClick = viewModel::confirmImport),
+                            ),
+                        )
+                    }
+                },
             ) {
                 PanelTopBar(
                     title = "SETTINGS",
@@ -578,6 +582,7 @@ class SettingsScreen(
                             else -> goBack()
                         }
                     },
+                    onMenu = { openPanel(Panel.MENU, Panel.SETTINGS, history) },
                 )
 
                 if (!state.loaded) {
@@ -736,6 +741,7 @@ class SettingsScreen(
                     )
                 }
 
+                // An action row, not navigation: the import preview's two controls stay at the foot.
                 if (state.importPreview != null && !state.disclosureOpen && !state.syncDisclosureOpen) {
                     LightBottomBar(
                         items = listOf(
@@ -744,11 +750,6 @@ class SettingsScreen(
                         ),
                     )
                 }
-
-                Footer(
-                    panel = Panel.SETTINGS,
-                    onOpen = { openPanel(it, Panel.SETTINGS, history) },
-                )
             }
         }
     }
@@ -1046,7 +1047,7 @@ private fun SettingsPanel(
             SettingRow("CLEAR DATA", "TAP TO CONFIRM", onClearRequest)
         }
 
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
     }
 }
 

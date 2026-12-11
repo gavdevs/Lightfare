@@ -1,11 +1,8 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,7 +20,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -53,7 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** The logged item's three controls: two footer slots and the top-left back that cancels. */
+/** The logged item's three controls: two action-row controls and the top-left back that cancels. */
 enum class ItemControl { TRASH, CHECK, BACK }
 
 /** What a press asks the view to do. [BACK] has no write, so cancel can never commit an edit. */
@@ -220,7 +216,7 @@ class EntryEditViewModel(
     fun save() {
         val current = _state.value
         val entry = current.entry ?: return
-        // The footer is the only save control now, so this is the one gate before a write:
+        // The action row is the only save control now, so this is the one gate before a write:
         // a unit that is no longer offered, or an amount the field could not have produced,
         // is refused here and the panel keeps the reason.
         when {
@@ -284,6 +280,7 @@ class EntryEditViewModel(
 class EntryEditScreen(
     sealedActivity: SealedLightActivity,
     private val entryId: Long,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -312,12 +309,26 @@ class EntryEditScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                actions = {
+                    EntryActions(
+                        onTrash = {
+                            when (itemWrite(ItemControl.TRASH, state.confirmDelete)) {
+                                ItemWrite.DELETE -> viewModel.delete()
+                                ItemWrite.ARM -> viewModel.requestDelete()
+                                ItemWrite.SAVE, null -> Unit
+                            }
+                        },
+                        onCheck = viewModel::save,
+                        confirmingDelete = state.confirmDelete,
+                    )
+                },
             ) {
-                PanelTopBar(title = "FOOD", onBack = { goBack() })
+                PanelTopBar(
+                    title = "FOOD",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.ENTRY_EDIT, history) },
+                )
 
                 val entry = state.entry
                 when {
@@ -364,19 +375,6 @@ class EntryEditScreen(
                         },
                     )
                 }
-
-                Footer(
-                    panel = Panel.ENTRY_EDIT,
-                    onTrash = {
-                        when (itemWrite(ItemControl.TRASH, state.confirmDelete)) {
-                            ItemWrite.DELETE -> viewModel.delete()
-                            ItemWrite.ARM -> viewModel.requestDelete()
-                            ItemWrite.SAVE, null -> Unit
-                        }
-                    },
-                    onCheck = viewModel::save,
-                    confirmingDelete = state.confirmDelete,
-                )
             }
 
             LaunchedEffect(state.saved, state.deleted) {

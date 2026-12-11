@@ -25,7 +25,7 @@ private val BAR_GAP = 3.dp
 
 /**
  * Three grid units tall. That is enough for the bars and the target line, and short enough that the
- * HISTORY heading below the chart clears the footer fold when the page opens.
+ * HISTORY heading below the chart is visible when the page opens.
  */
 private const val CHART_HEIGHT_UNITS = 3f
 

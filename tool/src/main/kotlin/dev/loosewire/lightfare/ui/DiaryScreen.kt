@@ -1,11 +1,9 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,7 +23,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -181,14 +178,11 @@ class DiaryScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
-            ) {
+            PanelScaffold(onAdd = { quickAdd(state.history) }) {
                 DayNav(
                     state = state,
                     onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.DIARY, state.history) },
                     onPrevious = { viewModel.shift(-1) },
                     onNext = { viewModel.shift(1) },
                     onToday = viewModel::showToday,
@@ -228,7 +222,15 @@ class DiaryScreen(
                                     ) { viewModel.refresh() }
                                 },
                                 onEntry = { entryId ->
-                                    navigateTo({ EntryEditScreen(it, entryId) })
+                                    navigateTo(
+                                        {
+                                            EntryEditScreen(
+                                                it,
+                                                entryId,
+                                                state.history.push(Panel.ENTRY_EDIT),
+                                            )
+                                        },
+                                    )
                                 },
                                 onSkip = { viewModel.toggleSkip(meal) },
                             )
@@ -241,14 +243,9 @@ class DiaryScreen(
                                 modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
                             )
                         }
-                        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+                        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
                     }
                 }
-
-                Footer(
-                    panel = Panel.DIARY,
-                    onOpen = { openPanel(it, Panel.DIARY, state.history) },
-                )
             }
         }
     }
@@ -258,20 +255,28 @@ class DiaryScreen(
 private fun DayNav(
     state: DiaryState,
     onBack: () -> Unit,
+    onMenu: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
 ) {
     // Three zones: back anchored at the left, the day-and-arrows group centred on the content
-    // width, and nothing between them. The chevrons belong to the day text, not the row edges.
+    // width, and the menu at the right. The chevrons belong to the day text, not the row edges.
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            // The SDK top bar's height, so back and the menu sit in the same slots as every other
+            // panel instead of floating a few dp above them.
+            .height(3f.gridUnitsAsDp())
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         BackControl(
             onBack = onBack,
             modifier = Modifier.align(Alignment.CenterStart),
+        )
+        MenuControl(
+            onMenu = onMenu,
+            modifier = Modifier.align(Alignment.CenterEnd),
         )
         Row(
             modifier = Modifier.align(Alignment.Center),

@@ -1,11 +1,9 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,7 +28,6 @@ import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.BuildConfig
@@ -556,11 +553,25 @@ class AddScreen(
             }
         }
 
+        val selected = state.selected
+        val panel = if (library) Panel.LIBRARY else Panel.ADD
+
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                onAdd = if (carriesQuickAdd(panel)) { { quickAdd(history) } } else null,
+                actions = {
+                    // The bar carries this step's action only; leaving the flow is the top bar's job.
+                    if (selected != null && targetMeal != null) {
+                        LightBottomBar(
+                            items = listOf(
+                                LightBarButton.Text(
+                                    text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
+                                    onClick = viewModel::save,
+                                ),
+                            ),
+                        )
+                    }
+                },
             ) {
                 PanelTopBar(
                     title = when {
@@ -572,9 +583,9 @@ class AddScreen(
                         viewModel.discardDraft()
                         goBack()
                     },
+                    onMenu = { openPanel(Panel.MENU, panel, history) },
                 )
 
-                val selected = state.selected
                 when {
                     // The library starts on the search surface, with the meal still to choose.
                     library && selected == null -> SearchPanel(
@@ -584,6 +595,7 @@ class AddScreen(
                         onSelect = viewModel::select,
                         editText = searchEditor,
                         onBarcode = openBarcode,
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
 
                     // A chosen food asks for its meal before the amount.
@@ -592,6 +604,7 @@ class AddScreen(
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
                         onWeight = {},
+                        reservesQuickAdd = carriesQuickAdd(panel),
                         showWeight = false,
                     )
 
@@ -604,6 +617,7 @@ class AddScreen(
                                 { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
                             ) { viewModel.refreshWeight() }
                         },
+                        reservesQuickAdd = carriesQuickAdd(panel),
                         showHeading = false,
                     )
 
@@ -616,6 +630,7 @@ class AddScreen(
                         onBarcode = openBarcode,
                         copyLabel = copyLabel,
                         onCopy = openCopy,
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
 
                     else -> ServingPanel(
@@ -654,33 +669,9 @@ class AddScreen(
                                 },
                             ) { index -> viewModel.chooseServing(index) }
                         },
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
                 }
-
-                // The footer is the only exit; the bar carries this step's action only.
-                if (selected != null && targetMeal != null) {
-                    LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(
-                                text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
-                                onClick = viewModel::save,
-                            ),
-                        ),
-                    )
-                }
-
-                val panel = if (library) Panel.LIBRARY else Panel.ADD
-                Footer(
-                    panel = panel,
-                    onOpen = { target ->
-                        // A door is a destination: leaving the add flow drops the draft, while
-                        // tapping the panel itself does nothing.
-                        if (target != panel) {
-                            viewModel.discardDraft()
-                            openPanel(target, panel, history)
-                        }
-                    },
-                )
             }
 
             // The library opens with the search field focused: one edit, then no repeat when
@@ -707,6 +698,8 @@ private fun MealPickerPanel(
     modifier: Modifier,
     onMeal: (String) -> Unit,
     onWeight: () -> Unit,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
     /** Quick add carries today's weigh-in; the library's meal step only chooses a meal. */
     showWeight: Boolean = true,
     /**
@@ -744,11 +737,14 @@ private fun MealPickerPanel(
             }
             Hairline()
         }
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }
 
 /**
- * One quick-add row: the glyph in the footer's box, then the label on the group's single left
+ * One quick-add row: the glyph in the control box, then the label on the group's single left
  * edge and an optional trailing value. The mark never indents the label differently per row.
  */
 @Composable
@@ -839,6 +835,8 @@ private fun SearchPanel(
     /** The copy row is offered only when the previous day has entries for the chosen meal. */
     copyLabel: String? = null,
     onCopy: (() -> Unit)? = null,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -977,6 +975,9 @@ private fun SearchPanel(
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }
 
@@ -1028,6 +1029,8 @@ private fun ServingPanel(
     onEditAmount: () -> Unit,
     onChooseUnit: () -> Unit,
     onChooseServing: () -> Unit,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
 ) {
     val serving = state.servingOf(choice)
     val amounts = choice.per100g.forGrams(state.grams)
@@ -1158,6 +1161,8 @@ private fun ServingPanel(
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }

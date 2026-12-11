@@ -1,20 +1,12 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightBottomBarItem
-import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
-import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.data.FastingFeature
 import dev.loosewire.lightfare.domain.DayKey
-
-/** The approved footer: a three-unit bar with one-and-a-half-unit glyphs. */
-private const val FOOTER_HEIGHT_UNITS = 3f
 
 /** Every panel the user can stand on. Home is the root and is never stacked above another. */
 enum class Panel {
@@ -29,6 +21,7 @@ enum class Panel {
     WEIGHT,
     HEIGHT,
     LIBRARY,
+    MENU,
 }
 
 /**
@@ -41,8 +34,8 @@ data class PanelHistory(val panels: List<Panel> = emptyList()) {
     fun push(panel: Panel): PanelHistory = PanelHistory(panels + panel)
 
     /**
-     * The history a footer door hands its panel: that panel alone, whatever stack was open. The
-     * door is a destination, not a layer.
+     * The history a destination hands its panel: that panel alone, whatever stack was open. A
+     * destination is not a layer.
      */
     fun rooted(panel: Panel): PanelHistory = PanelHistory(listOf(panel))
 
@@ -62,156 +55,47 @@ fun libraryDoor(today: String = DayKey.today()): PanelDoor =
 fun diaryDoor(today: String = DayKey.today()): PanelDoor =
     PanelDoor(today, PanelHistory.ROOT.rooted(Panel.DIARY))
 
-/** The control a footer slot carries. */
-enum class FooterSlot { HOME, DIARY, QUICK_ADD, FASTING, SETTINGS, TRASH, CHECK }
-
-/** The fixed navigation row, left to right: home, diary, quick add, fasting, settings. */
-private val NAVIGATION_WITH_FASTING = listOf(
-    FooterSlot.HOME,
-    FooterSlot.DIARY,
-    FooterSlot.QUICK_ADD,
-    FooterSlot.FASTING,
-    FooterSlot.SETTINGS,
-)
-
-/** Without the feature, the four remaining doors keep their order and spread across the bar. */
-private val NAVIGATION_WITHOUT_FASTING = listOf(
-    FooterSlot.HOME,
-    FooterSlot.DIARY,
-    FooterSlot.QUICK_ADD,
-    FooterSlot.SETTINGS,
-)
-
 /**
- * The exact control each panel's footer carries. Every panel shows the same doors — four while
- * fasting is off, five while it is on; only the logged item swaps them for its own two controls,
- * trash at the left and check at the right, leaving the centre empty.
- *
- * Pure on purpose: the mapping is a contract, so it is tested without composing a bar.
+ * The history a menu row hands its destination: the destination standing on the menu, which itself
+ * stands on home. Two screens above home, so the destination's own ellipsis pops the menu along with
+ * it, instead of landing on it and stacking a second one.
  */
-fun footerSlots(
-    panel: Panel,
-    fastingFeatureOn: Boolean = FastingFeature.on(),
-): List<FooterSlot?> = when (panel) {
-    Panel.ENTRY_EDIT -> listOf(FooterSlot.TRASH, null, FooterSlot.CHECK)
-    else -> if (fastingFeatureOn) NAVIGATION_WITH_FASTING else NAVIGATION_WITHOUT_FASTING
-}
+fun menuDoor(target: Panel): PanelHistory = PanelHistory(listOf(Panel.MENU, target))
 
 /** Fasting is reachable only while its feature switch is on. */
 fun routeAllowed(target: Panel, fastingFeatureOn: Boolean): Boolean =
     fastingFeatureOn || target != Panel.FAST
 
-/** The panel a navigation slot opens; the item view's two controls open none. */
-fun footerTarget(slot: FooterSlot, fastingFeatureOn: Boolean): Panel? {
-    val target = when (slot) {
-        FooterSlot.HOME -> Panel.HOME
-        FooterSlot.DIARY -> Panel.DIARY
-        FooterSlot.QUICK_ADD -> Panel.ADD
-        FooterSlot.FASTING -> Panel.FAST
-        FooterSlot.SETTINGS -> Panel.SETTINGS
-        FooterSlot.TRASH, FooterSlot.CHECK -> null
-    }
-    return target?.takeIf { routeAllowed(it, fastingFeatureOn) }
-}
-
 /**
- * The SDK drawable a navigation slot carries. The five navigation doors use the SDK's own set so
- * the bar has one family and no locally drawn mark; the logged item's check has no SDK drawable
- * and is drawn by [checkInCircleBarButton] instead, so it maps to null.
- */
-fun footerIcon(slot: FooterSlot): LightIconConfiguration? = when (slot) {
-    FooterSlot.HOME -> LightIcons.ACCEPT
-    FooterSlot.DIARY -> LightIcons.LIST
-    FooterSlot.QUICK_ADD -> LightIcons.ADD
-    FooterSlot.FASTING -> LightIcons.ALARM
-    FooterSlot.SETTINGS -> LightIcons.SETTINGS
-    FooterSlot.TRASH -> LightIcons.TRASH
-    FooterSlot.CHECK -> null
-}
-
-/**
- * The persistent footer. It is the same five doors on every panel; the logged item replaces the
- * row with trash and check, the only two places it writes.
+ * The logged item's own action row — trash at the left, the circled check at the right, the same
+ * two writes it has always had. An action row, not navigation: neither item opens a panel.
  */
 @Composable
-fun Footer(
-    panel: Panel,
-    onOpen: ((Panel) -> Unit)? = null,
-    onTrash: (() -> Unit)? = null,
-    onCheck: (() -> Unit)? = null,
-    confirmingDelete: Boolean = false,
-    fastingFeatureOn: Boolean = FastingFeature.on(),
-) {
-    LightBottomBar(
-        modifier = Modifier.height(FOOTER_HEIGHT_UNITS.gridUnitsAsDp()),
-        items = footerSlots(panel, fastingFeatureOn).map { slot ->
-            slot?.let {
-                footerItem(
-                    slot = it,
-                    onOpen = onOpen,
-                    onTrash = onTrash,
-                    onCheck = onCheck,
-                    confirmingDelete = confirmingDelete,
-                    fastingFeatureOn = fastingFeatureOn,
-                )
-            }
-        },
-    )
-}
-
-@Composable
-private fun footerItem(
-    slot: FooterSlot,
-    onOpen: ((Panel) -> Unit)?,
+fun EntryActions(
     onTrash: (() -> Unit)?,
     onCheck: (() -> Unit)?,
-    confirmingDelete: Boolean,
-    fastingFeatureOn: Boolean,
-): LightBottomBarItem? {
-    return when (slot) {
-        FooterSlot.TRASH -> onTrash?.let {
-            icon(
-                icon = footerIcon(slot)!!,
-                description = if (confirmingDelete) "Confirm delete" else "Delete",
-                onClick = it,
-            )
-        }
-        FooterSlot.CHECK -> onCheck?.let { checkInCircleBarButton("Save", it) }
-        else -> icon(
-            icon = footerIcon(slot)!!,
-            description = footerDescription(slot),
-            onClick = { footerTarget(slot, fastingFeatureOn)?.let { onOpen?.invoke(it) } },
+    confirmingDelete: Boolean = false,
+) {
+    val trash = onTrash?.let {
+        LightBarButton.LightIcon(
+            icon = LightIcons.TRASH,
+            onClick = it,
+            contentDescription = if (confirmingDelete) "Confirm delete" else "Delete",
+            sizeUnits = CONTROL_GLYPH_UNITS,
         )
     }
+    val check = onCheck?.let { checkInCircleBarButton("Save", it) }
+    LightBottomBar(items = listOfNotNull(trash, check))
 }
-
-private fun footerDescription(slot: FooterSlot): String = when (slot) {
-    FooterSlot.HOME -> "Home"
-    FooterSlot.DIARY -> "Diary"
-    FooterSlot.QUICK_ADD -> "Add food"
-    FooterSlot.FASTING -> "Fasting"
-    FooterSlot.SETTINGS -> "Settings"
-    FooterSlot.TRASH -> "Delete"
-    FooterSlot.CHECK -> "Save"
-}
-
-@Composable
-private fun icon(
-    icon: LightIconConfiguration,
-    description: String,
-    onClick: () -> Unit,
-): LightBarButton = LightBarButton.LightIcon(
-    icon = icon,
-    onClick = onClick,
-    contentDescription = description,
-    sizeUnits = CONTROL_GLYPH_UNITS,
-)
 
 /**
- * The footer's door from [current]. A door is a destination, not a layer: the panels stacked above
+ * The panel's door from [current]. A door is a destination, not a layer: the panels stacked above
  * home are popped first, then the target opens with [PanelHistory.rooted]. Tapping the panel
  * already open does nothing, and home is reached by popping alone. [history]'s length is the
  * number of screens above home, one pop each.
+ *
+ * The menu is a door too, so it always stands on home: its `TODAY` row is one back, and so is its
+ * own back control. [current] is the row the menu marks.
  */
 fun <T> SimpleLightScreen<T>.openPanel(
     target: Panel,
@@ -227,6 +111,7 @@ fun <T> SimpleLightScreen<T>.openPanel(
     // user happened to be reading.
     val today = DayKey.today()
     when (target) {
+        Panel.MENU -> navigateTo({ MenuScreen(it, current) })
         Panel.DIARY -> navigateTo({ DiaryScreen(it, today, history.rooted(Panel.DIARY)) })
         Panel.FAST -> navigateTo({ FastScreen(it, history.rooted(Panel.FAST)) })
         Panel.ADD -> navigateTo({ AddScreen(it, today, null, history.rooted(Panel.ADD)) })

@@ -1,12 +1,9 @@
 package dev.loosewire.lightfare.ui
 
 import android.view.KeyEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +24,6 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -176,12 +172,22 @@ class WeightEntryScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                onAdd = { quickAdd(history) },
+                actions = {
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
+                            LightBarButton.Text(text = "SAVE", onClick = viewModel::save),
+                        ),
+                    )
+                },
             ) {
-                PanelTopBar(title = "WEIGHT", onBack = { goBack() })
+                PanelTopBar(
+                    title = "WEIGHT",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.WEIGHT, history) },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -203,18 +209,6 @@ class WeightEntryScreen(
                         onType = { typeWeight() },
                     )
                 }
-
-                LightBottomBar(
-                    items = listOf(
-                        LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                        LightBarButton.Text(text = "SAVE", onClick = viewModel::save),
-                    ),
-                )
-
-                Footer(
-                    panel = Panel.WEIGHT,
-                    onOpen = { openPanel(it, Panel.WEIGHT, history) },
-                )
             }
 
             // Unit is a real result so the quick-add row refreshes today's value on return.
@@ -340,6 +334,6 @@ private fun WeightEntryPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
     }
 }

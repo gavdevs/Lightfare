@@ -40,6 +40,12 @@ enum class Role(val variant: LightTextVariant) {
 }
 
 /**
+ * White at this alpha reads as `contentSecondary` (#BBB) on the black field. The menu's marked and
+ * switched-off row dims its mark to the same ink as its word.
+ */
+const val SECONDARY_INK_ALPHA = 0xBB / 255f
+
+/**
  * The only way a screen draws type. A call site names what the text is; the variant comes from
  * [Role].
  *

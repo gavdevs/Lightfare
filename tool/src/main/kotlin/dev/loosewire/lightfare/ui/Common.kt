@@ -40,9 +40,9 @@ import java.time.LocalTime
 /** The only panel inset. Both sides use it, so the content is symmetric and full width. */
 const val PANEL_INSET_UNITS = 1f
 
-/** The shared panel chrome: back at the left, the panel's title centred, nothing at the right. */
+/** The shared panel chrome: back at the left, the panel's title centred, the menu at the right. */
 @Composable
-fun PanelTopBar(title: String, onBack: () -> Unit) {
+fun PanelTopBar(title: String, onBack: () -> Unit, onMenu: (() -> Unit)? = null) {
     LightTopBar(
         leftButton = LightBarButton.LightIcon(
             icon = LightIcons.BACK,
@@ -51,8 +51,17 @@ fun PanelTopBar(title: String, onBack: () -> Unit) {
             sizeUnits = CONTROL_GLYPH_UNITS,
         ),
         center = LightTopBarCenter.Text(title),
+        rightButton = onMenu?.let { menuBarButton(it) },
     )
 }
+
+/** The ellipsis in the top bar's right slot: the same control, the same size, on every panel. */
+fun menuBarButton(onMenu: () -> Unit): LightBarButton = LightBarButton.LightIcon(
+    icon = LightIcons.ELLIPSES,
+    onClick = onMenu,
+    contentDescription = "Menu",
+    sizeUnits = CONTROL_GLYPH_UNITS,
+)
 
 /** The same back control where a panel draws its own title row, as the diary's day bar does. */
 @Composable
@@ -62,6 +71,17 @@ fun BackControl(onBack: () -> Unit, modifier: Modifier = Modifier) {
         contentDescription = "Back",
         size = CONTROL_GLYPH_UNITS,
         modifier = modifier.lightClickable(onClick = onBack),
+    )
+}
+
+/** The same menu glyph where a panel draws its own title row, as the diary's day bar does. */
+@Composable
+fun MenuControl(onMenu: () -> Unit, modifier: Modifier = Modifier) {
+    LightIcon(
+        icon = LightIcons.ELLIPSES,
+        contentDescription = "Menu",
+        size = CONTROL_GLYPH_UNITS,
+        modifier = modifier.lightClickable(onClick = onMenu),
     )
 }
 
