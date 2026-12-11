@@ -106,6 +106,71 @@ class SyncFlowTest {
         assertEquals("SERVER UNREACHABLE — 1 PENDING", failed.status)
         assertEquals(1, store.pendingCount())
     }
+
+    @Test
+    fun thePullWindowAndSuccessDayAreThePhonesDay() = runBlocking {
+        ContractStub().apply { handshakeToday = "2026-12-20" }.use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(
+                store,
+                SyncClient(stub.baseUrl),
+                clock = { NOW },
+                today = { TODAY },
+            )
+
+            val report = engine.run()
+
+            assertEquals("SYNCED $TODAY", report.status)
+            val daysPath = stub.paths.single { it.startsWith("/trpc/device.days") }
+            val input = URLDecoder.decode(daysPath, "UTF-8")
+            assertTrue(input.contains("\"from\":\"2026-12-05\""))
+            assertTrue(input.contains("\"to\":\"2026-12-11\""))
+        }
+    }
+
+    @Test
+    fun onlyAdvertisedReadsAreCalled() = runBlocking {
+        ContractStub().apply { capabilities = listOf("entries") }.use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+            store.log(TODAY, "BREAKFAST", "Oats", 60.0, NOW)
+
+            val report = engine.run()
+
+            assertEquals("SYNCED $TODAY", report.status)
+            assertTrue(stub.paths.any { it == "/trpc/device.push" })
+            assertFalse(stub.paths.any { it.startsWith("/trpc/device.days") })
+            assertFalse(stub.paths.any { it.startsWith("/trpc/device.state") })
+        }
+    }
+
+    @Test
+    fun anEmptyCapabilityListAdvertisesNoReads() = runBlocking {
+        ContractStub().apply { capabilities = emptyList() }.use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+
+            val report = engine.run()
+
+            assertEquals("SYNCED $TODAY", report.status)
+            assertFalse(stub.paths.any { it.startsWith("/trpc/device.days") })
+            assertFalse(stub.paths.any { it.startsWith("/trpc/device.state") })
+        }
+    }
+
+    @Test
+    fun theFullCapabilityStubGetsBothReads() = runBlocking {
+        ContractStub().use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+
+            val report = engine.run()
+
+            assertEquals("SYNCED $TODAY", report.status)
+            assertTrue(stub.paths.any { it.startsWith("/trpc/device.days") })
+            assertTrue(stub.paths.any { it.startsWith("/trpc/device.state") })
+        }
+    }
 }
 
 private data class FakeEntry(
@@ -306,10 +371,13 @@ private class ContractStub : AutoCloseable {
     val items = mutableMapOf<String, StubItem>()
     val deleted = mutableSetOf<String>()
     var plan: SyncTotals? = null
+    var capabilities = listOf("entries", "water", "weights", "targets", "days")
+    var handshakeToday = TODAY
     var requests = 0
         private set
     private val server = StubHttpServer { request -> handle(request) }
     val baseUrl: String get() = server.baseUrl
+    val paths: List<String> get() = server.received.map { it.path }
 
     override fun close() {
         server.close()
@@ -321,14 +389,8 @@ private class ContractStub : AutoCloseable {
             request.path.startsWith("/trpc/device.handshake") -> 200 to envelope(
                 buildJsonObject {
                     put("protocol", 1)
-                    putJsonArray("capabilities") {
-                        add("entries")
-                        add("water")
-                        add("weights")
-                        add("targets")
-                        add("days")
-                    }
-                    put("today", TODAY)
+                    putJsonArray("capabilities") { capabilities.forEach { add(it) } }
+                    put("today", handshakeToday)
                 },
             )
             request.path == "/trpc/device.push" -> handlePush(request.body)

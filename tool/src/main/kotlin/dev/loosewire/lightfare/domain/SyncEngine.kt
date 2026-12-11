@@ -46,54 +46,62 @@ class SyncEngine(
     private val store: SyncStore,
     private val remote: SyncRemote,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val today: () -> String = DayKey::today,
 ) {
     suspend fun run(): SyncReport {
         val now = clock()
         val config = store.config()
         if (!config.enabled || config.origin.isNullOrBlank()) return SyncReport("OFF")
 
+        // The phone's own day is the window and the recorded day; the server's `today` is only a
+        // disagreement warning and never corrects either.
+        val day = today()
         val handshake = when (val answer = remote.handshake()) {
             is SyncAnswer.Ok -> answer.value
-            is SyncAnswer.Failed -> return failed(answer.failure, DayKey.today(), now)
+            is SyncAnswer.Failed -> return failed(answer.failure, day, now)
         }
         if (handshake.protocol != 1) {
-            return failed(SyncFailureKind.Protocol(handshake.protocol), DayKey.today(), now)
+            return failed(SyncFailureKind.Protocol(handshake.protocol), day, now)
         }
 
-        val today = handshake.today ?: DayKey.today()
         val pending = store.pendingBatch(MAX_PUSH_MARKS)
         if (!pending.isEmpty) {
             val batch = PushBatch(pending.entries, pending.water, pending.weights)
             when (val answer = remote.push(batch)) {
                 is SyncAnswer.Ok -> store.applyPush(pending, answer.value, now)
-                is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+                is SyncAnswer.Failed -> return failed(answer.failure, day, now)
             }
         }
 
-        val days = when (val answer = remote.days(DayKey.shift(today, -6), today)) {
-            is SyncAnswer.Ok -> answer.value
-            is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+        val capabilities = handshake.capabilities
+        if ("days" in capabilities) {
+            val days = when (val answer = remote.days(DayKey.shift(day, -6), day)) {
+                is SyncAnswer.Ok -> answer.value
+                is SyncAnswer.Failed -> return failed(answer.failure, day, now)
+            }
+            store.applyDays(days, now)
         }
-        store.applyDays(days, now)
 
-        val state = when (val answer = remote.state()) {
-            is SyncAnswer.Ok -> answer.value
-            is SyncAnswer.Failed -> return failed(answer.failure, today, now)
+        if ("targets" in capabilities) {
+            val state = when (val answer = remote.state()) {
+                is SyncAnswer.Ok -> answer.value
+                is SyncAnswer.Failed -> return failed(answer.failure, day, now)
+            }
+            store.applyState(state, now)
         }
-        store.applyState(state, now)
 
         store.pruneTombstones(now)
-        store.recordAttempt(null, today, handshake.protocol, now)
+        store.recordAttempt(null, day, handshake.protocol, now)
         return SyncReport(store.status(clock()))
     }
 
     private suspend fun failed(
         failure: SyncFailureKind,
-        today: String,
+        day: String,
         now: Long,
     ): SyncReport {
         val protocol = (failure as? SyncFailureKind.Protocol)?.reported
-        store.recordAttempt(failure, today, protocol, now)
+        store.recordAttempt(failure, day, protocol, now)
         return SyncReport(store.status(clock()))
     }
 

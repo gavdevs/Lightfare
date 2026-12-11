@@ -325,6 +325,10 @@ data class ServerState(
     val weightKg: Double?,
 )
 
+/**
+ * The server's answer to `device.handshake`. [today] exists to warn when phone and server
+ * disagree; it is never used to correct the phone's local day.
+ */
 data class Handshake(val protocol: Int, val capabilities: List<String>, val today: String?)
 
 data class PendingBatch(
