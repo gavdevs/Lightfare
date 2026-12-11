@@ -948,7 +948,7 @@ private fun SettingsPanel(
             }
         }
 
-        GroupTitle("DATA")
+        GroupTitle("NETWORK")
         SettingRow(
             label = "FAT SECRET SEARCH",
             value = if (settings.fatSecretEnabled) "ON" else "OFF",
