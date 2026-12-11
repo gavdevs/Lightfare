@@ -36,6 +36,8 @@ import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.ChoiceSet
+import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.EntryDetail
 import dev.loosewire.lightfare.domain.EntryUnit
 import dev.loosewire.lightfare.domain.FoodPortion
@@ -72,7 +74,6 @@ data class EntryEditState(
     val unit: EntryUnit = EntryUnit.Serving,
     /** Grams, ounces, the food's serving, then its USDA portions. */
     val units: List<EntryUnit> = EntryDetail.standardUnits,
-    val unitMenuOpen: Boolean = false,
     val grams: Double = 0.0,
     val servingGrams: Double = 100.0,
     /** The whole food's 100 g vector: shipped data, or a custom entry's snapshot scaled up. */
@@ -152,7 +153,6 @@ class EntryEditViewModel(
                             quantity = ServingEdit.round2(unit.countFor(stored.grams, servingGrams)),
                             unit = unit,
                             units = units,
-                            unitMenuOpen = false,
                             grams = stored.grams,
                             servingGrams = servingGrams,
                             per100g = snapshot.per100g,
@@ -181,8 +181,19 @@ class EntryEditViewModel(
         }
     }
 
-    fun toggleUnitMenu() {
-        _state.update { it.copy(unitMenuOpen = !it.unitMenuOpen) }
+    /** A typed amount replaces the count in the current unit and re-derives the canonical grams. */
+    fun setQuantity(value: Double) {
+        _state.update { current ->
+            current.copy(
+                quantity = ServingEdit.round2(value),
+                grams = ServingEdit.round2(current.unit.gramsFor(value, current.servingGrams)),
+                error = null,
+            )
+        }
+    }
+
+    fun reportError(message: String) {
+        _state.update { it.copy(error = message) }
     }
 
     /**
@@ -196,14 +207,12 @@ class EntryEditViewModel(
                     unit = unit,
                     quantity = 1.0,
                     grams = ServingEdit.round2(unit.gramsFor(1.0, current.servingGrams)),
-                    unitMenuOpen = false,
                     error = null,
                 )
             } else {
                 current.copy(
                     unit = unit,
                     quantity = ServingEdit.round2(unit.countFor(current.grams, current.servingGrams)),
-                    unitMenuOpen = false,
                     error = null,
                 )
             }
@@ -293,6 +302,13 @@ class EntryEditScreen(
     override fun createViewModel(): EntryEditViewModel =
         EntryEditViewModel(repository, foods, remote, entryId)
 
+    /** Opens the shared picker and routes the chosen index back to the owning set's value. */
+    private fun <T> pick(title: String, set: ChoiceSet<T>, apply: (T) -> Unit) {
+        navigateTo({ PickerScreen(it, title, set.labels, set.selectedIndex) }) { index ->
+            set.values.getOrNull(index)?.let(apply)
+        }
+    }
+
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
@@ -330,8 +346,24 @@ class EntryEditScreen(
                         entry = entry,
                         modifier = Modifier.weight(1f),
                         onQuantity = viewModel::changeQuantity,
-                        onToggleUnit = viewModel::toggleUnitMenu,
-                        onChooseUnit = viewModel::chooseUnit,
+                        onEditAmount = {
+                            editAmount(
+                                title = "AMOUNT",
+                                current = viewModel.state.value.quantity,
+                                onAccepted = viewModel::setQuantity,
+                                onRefused = viewModel::reportError,
+                            )
+                        },
+                        onChooseUnit = {
+                            pick(
+                                "UNIT",
+                                ChoiceSet(
+                                    values = state.units,
+                                    labels = state.units.map(Choices::entryLabel),
+                                    selectedIndex = state.units.indexOf(state.unit),
+                                ),
+                            ) { viewModel.chooseUnit(it) }
+                        },
                     )
                 }
 
@@ -362,8 +394,8 @@ private fun DetailPanel(
     entry: EntryEntity,
     modifier: Modifier,
     onQuantity: (Double) -> Unit,
-    onToggleUnit: () -> Unit,
-    onChooseUnit: (EntryUnit) -> Unit,
+    onEditAmount: () -> Unit,
+    onChooseUnit: () -> Unit,
 ) {
     val ratio = if (entry.grams > 0.0) state.grams / entry.grams else 1.0
     val amounts = entry.amounts().scaledBy(ratio)
@@ -426,26 +458,16 @@ private fun DetailPanel(
                 .padding(vertical = 0.5f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
-                text = "-",
-                variant = LightTextVariant.Heading,
-                modifier = Modifier
-                    .lightClickable { onQuantity(-step) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-            )
+            StepGlyph(symbol = "-", onClick = { onQuantity(-step) })
             LightText(
                 text = amountText(state.quantity, state.unit),
                 variant = LightTextVariant.Fine,
                 align = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            LightText(
-                text = "+",
-                variant = LightTextVariant.Heading,
                 modifier = Modifier
-                    .lightClickable { onQuantity(step) }
-                    .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+                    .weight(1f)
+                    .lightClickable(onClick = onEditAmount),
             )
+            StepGlyph(symbol = "+", onClick = { onQuantity(step) })
         }
 
         if (equivalents.isNotEmpty()) {
@@ -465,28 +487,10 @@ private fun DetailPanel(
                 modifier = Modifier.weight(1f),
             )
             LightText(
-                text = optionLabel(state.unit) + (if (state.unitMenuOpen) " ▴" else " ▾"),
+                text = Choices.entryLabel(state.unit) + " ▾",
                 variant = LightTextVariant.Copy,
-                modifier = Modifier.lightClickable(onClick = onToggleUnit),
+                modifier = Modifier.lightClickable(onClick = onChooseUnit),
             )
-        }
-
-        if (state.unitMenuOpen) {
-            state.units.forEach { option ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .lightClickable { onChooseUnit(option) }
-                        .padding(vertical = 0.5f.gridUnitsAsDp()),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LightText(
-                        text = optionLabel(option),
-                        variant = if (option == state.unit) LightTextVariant.Copy else LightTextVariant.Detail,
-                        lighten = option != state.unit,
-                    )
-                }
-            }
         }
 
         Hairline()
@@ -539,25 +543,18 @@ private fun macro(label: String, value: Double?): String =
     if (value == null) "$label UNKNOWN" else "$label ${Format.grams(value)} G"
 
 /**
- * A dropdown entry: fixed units read `GRAMS`, a USDA portion reads `1 PORK CHOP - 85 G`. The
- * label is upper-cased with an explicit locale so it never depends on the device language.
+ * The current count and unit, keeping the count distinct from a portion's own name. The label
+ * comes from [Choices] so the add screen and the logged item never drift.
  */
-private fun optionLabel(unit: EntryUnit): String = when (unit) {
-    is EntryUnit.Portion ->
-        "${unit.portion.label.uppercase(Locale.US)} - ${Format.grams(unit.portion.grams)} G"
-    else -> unit.label
-}
-
-/** The current count and unit, keeping the count distinct from a portion's own name. */
 private fun amountText(quantity: Double, unit: EntryUnit): String =
     if (unit is EntryUnit.Portion) {
         if (quantity == 1.0) {
-            optionLabel(unit)
+            Choices.entryLabel(unit)
         } else {
-            "${Format.quantity(quantity)} × ${optionLabel(unit)}"
+            "${Format.quantity(quantity)} × ${Choices.entryLabel(unit)}"
         }
     } else {
-        "${Format.quantity(quantity)} ${optionLabel(unit)}"
+        "${Format.quantity(quantity)} ${Choices.entryLabel(unit)}"
     }
 
 @Composable
