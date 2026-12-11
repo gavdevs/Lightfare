@@ -22,8 +22,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -189,8 +187,7 @@ class CopyScreen(
                         LightText("READING PREVIOUS DAYS", variant = LightTextVariant.Detail, lighten = true)
                     }
                 } else {
-                    LightScrollView(
-                        scrollBarPosition = LightScrollBarPosition.None,
+                    FareScroll(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()

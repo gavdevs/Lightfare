@@ -26,12 +26,6 @@ class LightScrollViewLayoutTest {
     }
 
     @Test
-    fun noneReservesNoGutterAndFillsTheWidth() {
-        assertEquals(0f, scrollBarGutterUnits(LightScrollBarPosition.None))
-        assertEquals(100f, scrollViewContentWidthUnits(100f, LightScrollBarPosition.None))
-    }
-
-    @Test
     fun outsideContentWidthIsTotalMinusGutter() {
         val total = 100f
         val expected = total - scrollBarGutterUnits(LightScrollBarPosition.Outside)

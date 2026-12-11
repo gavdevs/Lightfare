@@ -21,8 +21,6 @@ import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -377,8 +375,7 @@ private fun DetailPanel(
             "${Format.quantity(quantity)} ${unit.label}"
         }
 
-    LightScrollView(
-        scrollBarPosition = LightScrollBarPosition.None,
+    FareScroll(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
