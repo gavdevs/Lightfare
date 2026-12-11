@@ -28,15 +28,15 @@ import kotlin.math.sin
 /**
  * The one stroke every locally drawn glyph uses: one dp, square caps, mitred joins, no fills.
  *
- * A single weight is what lets a flame sit beside a chevron without either looking imported. The
- * footer's navigation slots do not use this set: they are SDK drawables, so the SDK decides their
- * look. Local glyphs belong to text rows and the logged item's save.
+ * A single weight is what lets a flame sit beside a chevron without either looking imported. Local
+ * glyphs belong to text rows, the menu, the floating plus and the logged item's save.
  */
 private val GlyphStrokeWidth = 1.dp
 
 /**
- * The one glyph box the footer's bar controls use. Quick-add rows match it, so an icon beside a
- * label is the same optical size as the control below it.
+ * The one glyph box for the app's controls and text rows: the top bar's back and menu, the menu's
+ * marks, the floating plus, and the logged item's save. Quick-add rows match it, so an icon beside
+ * a label is the same optical size as the control above it.
  */
 const val CONTROL_GLYPH_UNITS = 1.5f
 
@@ -54,6 +54,7 @@ enum class Glyph {
     BARCODE,
     WEIGHT,
     CHECK_CIRCLE,
+    PLUS_IN_CIRCLE,
     CHEVRON_DOWN,
     CHEVRON_UP,
 }
@@ -140,6 +141,7 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color, stroke: Stroke) {
         Glyph.BARCODE -> drawBarcode(color)
         Glyph.WEIGHT -> drawWeight(color, stroke)
         Glyph.CHECK_CIRCLE -> drawCheckCircle(color, stroke)
+        Glyph.PLUS_IN_CIRCLE -> drawPlusCircle(color, stroke)
         Glyph.CHEVRON_DOWN, Glyph.CHEVRON_UP -> drawChevron(
             color = color,
             stroke = stroke,
@@ -380,6 +382,31 @@ private fun DrawScope.drawCheckCircle(color: Color, stroke: Stroke) {
         lineTo(size.width * 0.71f, size.height * 0.36f)
     }
     drawPath(check, color, style = stroke)
+}
+
+/** A plus inside a ring: quick add, at the same one-dp weight as the family. */
+private fun DrawScope.drawPlusCircle(color: Color, stroke: Stroke) {
+    val unit = minOf(size.width, size.height)
+    val center = Offset(size.width * 0.5f, size.height * 0.5f)
+    drawCircle(color = color, radius = unit * 0.44f, center = center, style = stroke)
+    val left = size.width * 0.31f
+    val right = size.width * 0.69f
+    val top = size.height * 0.31f
+    val bottom = size.height * 0.69f
+    drawLine(
+        color = color,
+        start = Offset(left, size.height * 0.5f),
+        end = Offset(right, size.height * 0.5f),
+        strokeWidth = stroke.width,
+        cap = stroke.cap,
+    )
+    drawLine(
+        color = color,
+        start = Offset(size.width * 0.5f, top),
+        end = Offset(size.width * 0.5f, bottom),
+        strokeWidth = stroke.width,
+        cap = stroke.cap,
+    )
 }
 
 private fun DrawScope.drawChevron(color: Color, stroke: Stroke, pointingUp: Boolean) {
