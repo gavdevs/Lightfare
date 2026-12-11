@@ -200,6 +200,22 @@ data class RemoteBarcodeEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/**
+ * One local mark per client ref: the queue, the tombstone and the sync metadata all live here,
+ * so no existing table had to grow a column. `kind` and `state` are the lowercase names of
+ * [dev.loosewire.lightfare.domain.SyncKind] and [dev.loosewire.lightfare.domain.SyncState];
+ * `ref` beginning `sync:` is reserved for metadata rows and is never a diary row.
+ */
+@Entity(tableName = "sync_marks", indices = [Index("row_id")])
+data class SyncMarkEntity(
+    @PrimaryKey @ColumnInfo(name = "ref") val ref: String,
+    @ColumnInfo(name = "kind") val kind: String,
+    @ColumnInfo(name = "state") val state: String,
+    @ColumnInfo(name = "at") val at: Long,
+    @ColumnInfo(name = "row_id") val rowId: Long? = null,
+    @ColumnInfo(name = "value") val value: String? = null,
+)
+
 @Entity(tableName = "targets")
 data class TargetEntity(
     @PrimaryKey val id: Int = 1,

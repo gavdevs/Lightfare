@@ -55,8 +55,9 @@ private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
         TargetEntity::class,
         RemoteFoodEntity::class,
         RemoteBarcodeEntity::class,
+        SyncMarkEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -72,6 +73,7 @@ abstract class LightfareDatabase : RoomDatabase() {
     abstract fun targetDao(): TargetDao
     abstract fun remoteFoodDao(): RemoteFoodDao
     abstract fun remoteBarcodeDao(): RemoteBarcodeDao
+    abstract fun syncMarkDao(): SyncMarkDao
 }
 
 /**
@@ -273,6 +275,29 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(database: SupportSQLiteDatabase) = FastingFeatureMigrationV10.apply(database)
 }
 
+/**
+ * v11 adds the sync queue. One new table and no column on an existing entity: the ref, kind,
+ * state and change time of every pending row live here, so existing installs keep every entry,
+ * total, weigh-in and setting untouched.
+ */
+internal object SyncMarksMigrationV11 {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS sync_marks (" +
+            "ref TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, " +
+            "row_id INTEGER, value TEXT, PRIMARY KEY(ref))"
+    const val CREATE_INDEX =
+        "CREATE INDEX IF NOT EXISTS index_sync_marks_row_id ON sync_marks(row_id)"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(CREATE_TABLE)
+        database.execSQL(CREATE_INDEX)
+    }
+}
+
+private val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(database: SupportSQLiteDatabase) = SyncMarksMigrationV11.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
     arrayOf(
         MIGRATION_1_2,
@@ -284,6 +309,7 @@ val LIGHTFARE_MIGRATIONS: Array<Migration> =
         MIGRATION_7_8,
         MIGRATION_8_9,
         MIGRATION_9_10,
+        MIGRATION_10_11,
     )
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */

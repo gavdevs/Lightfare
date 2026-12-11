@@ -227,6 +227,41 @@ interface SettingsDao {
 }
 
 @Dao
+interface SyncMarkDao {
+    @Query("SELECT * FROM sync_marks")
+    suspend fun all(): List<SyncMarkEntity>
+
+    @Query("SELECT * FROM sync_marks WHERE ref = :ref")
+    suspend fun get(ref: String): SyncMarkEntity?
+
+    @Query("SELECT * FROM sync_marks WHERE row_id = :rowId LIMIT 1")
+    suspend fun byRowId(rowId: Long): SyncMarkEntity?
+
+    @Upsert
+    suspend fun upsert(mark: SyncMarkEntity)
+
+    @Query("DELETE FROM sync_marks WHERE ref = :ref")
+    suspend fun delete(ref: String)
+
+    @Query("DELETE FROM sync_marks")
+    suspend fun deleteAll()
+
+    /** Entries that predate sync: no mark has ever been written for their row id. */
+    @Query(
+        "SELECT * FROM entries WHERE id NOT IN " +
+            "(SELECT row_id FROM sync_marks WHERE row_id IS NOT NULL) " +
+            "ORDER BY created_at, id LIMIT :limit",
+    )
+    suspend fun unmarkedEntries(limit: Int): List<EntryEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM entries WHERE id NOT IN " +
+            "(SELECT row_id FROM sync_marks WHERE row_id IS NOT NULL)",
+    )
+    suspend fun unmarkedEntryCount(): Int
+}
+
+@Dao
 interface TargetDao {
     @Query("SELECT * FROM targets WHERE id = 1")
     suspend fun get(): TargetEntity?
