@@ -1,0 +1,137 @@
+package dev.loosewire.lightfare.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.ui.LightIcon
+import com.thelightphone.sdk.ui.LightIconConfiguration
+import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightTheme
+import com.thelightphone.sdk.ui.LightThemeColors
+import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
+import dev.loosewire.lightfare.data.FastingFeature
+
+/** One destination on the menu: its word, the panel it opens, and the mark beside it. */
+data class MenuRow(
+    val label: String,
+    val panel: Panel,
+    val mark: MenuMark,
+    val current: Boolean,
+    val enabled: Boolean,
+)
+
+/** A row's mark: an SDK drawable, or one of the app's own one-weight glyphs. */
+sealed interface MenuMark {
+    data class Sdk(val icon: LightIconConfiguration) : MenuMark
+    data class Local(val glyph: Glyph) : MenuMark
+}
+
+/**
+ * The six destinations in the owner's order, with the row the menu was opened from marked and the
+ * fasting row inert while its feature switch is off. Pure, so the contract is tested without
+ * composing.
+ */
+fun menuRows(opening: Panel, fastingFeatureOn: Boolean = FastingFeature.on()): List<MenuRow> {
+    val rows = listOf(
+        Triple("TODAY", Panel.HOME, MenuMark.Sdk(LightIcons.ACCEPT)),
+        Triple("DIARY", Panel.DIARY, MenuMark.Sdk(LightIcons.LIST)),
+        Triple("LOG FOOD", Panel.ADD, MenuMark.Local(Glyph.PLUS_IN_CIRCLE)),
+        Triple("FASTING", Panel.FAST, MenuMark.Sdk(LightIcons.ALARM)),
+        Triple("SEARCH FOODS", Panel.LIBRARY, MenuMark.Sdk(LightIcons.SEARCH)),
+        Triple("SETTINGS", Panel.SETTINGS, MenuMark.Sdk(LightIcons.SETTINGS)),
+    )
+    return rows.map { (label, panel, mark) ->
+        MenuRow(
+            label = label,
+            panel = panel,
+            mark = mark,
+            current = panel == opening,
+            enabled = routeAllowed(panel, fastingFeatureOn),
+        )
+    }
+}
+
+/**
+ * The menu: the full-page list of destinations behind the ellipsis. It holds no state, so it is a
+ * plain [SimpleLightScreen] with back on the top bar and no second menu control.
+ */
+class MenuScreen(
+    sealedActivity: SealedLightActivity,
+    private val opening: Panel,
+    private val history: PanelHistory,
+) : SimpleLightScreen<Unit>(sealedActivity) {
+
+    @Composable
+    override fun Content() {
+        LightTheme(colors = LightThemeColors.Dark) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LightThemeTokens.colors.background),
+            ) {
+                PanelTopBar(title = "MENU", onBack = { goBack() })
+                // Six rows and six rules: the same list as the LightOS home screen, never scrolling.
+                menuRows(opening).forEach { row ->
+                    MenuItem(row)
+                    Hairline()
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MenuItem(row: MenuRow) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3f.gridUnitsAsDp())
+                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp())
+                .lightClickable(enabled = row.enabled && !row.current) {
+                    if (row.panel == Panel.HOME) {
+                        goBack()
+                    } else {
+                        openPanel(row.panel, Panel.MENU, PanelHistory.ROOT)
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.width(CONTROL_GLYPH_UNITS.gridUnitsAsDp()),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (val mark = row.mark) {
+                    is MenuMark.Sdk -> LightIcon(
+                        icon = mark.icon,
+                        size = CONTROL_GLYPH_UNITS,
+                        contentDescription = null,
+                    )
+
+                    is MenuMark.Local -> GlyphIcon(
+                        glyph = mark.glyph,
+                        sizeUnits = CONTROL_GLYPH_UNITS,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
+            RoleText(
+                text = row.label,
+                role = Role.ITEM,
+                lighten = row.current || !row.enabled,
+            )
+        }
+    }
+}
