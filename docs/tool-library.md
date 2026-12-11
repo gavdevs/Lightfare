@@ -4,7 +4,7 @@ The text submitted with the build, kept here so the listing and the app stay in 
 
 ## Description
 
-The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 855 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
+The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 999 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
 
 ## Tagline
 
@@ -16,7 +16,9 @@ Health · Food & Drink · Lifestyle · Offline · Open Source · Privacy
 
 ## Screenshots
 
-In `docs/screenshots/`, captured from `0.2.0` on a Light Phone III at 1080×1240:
+In `docs/screenshots/`, captured from `0.2.0` on a Light Phone III at 1080×1240. **These predate
+0.3.0's interaction round** — the meal chevron moved to the leading edge, quick add's rows grew, and the
+pickers did not exist — so recapture them from 0.3.0 before submitting the listing:
 
 | file | what it shows |
 |---|---|
@@ -36,3 +38,7 @@ In `docs/screenshots/`, captured from `0.2.0` on a Light Phone III at 1080×1240
 | the proxy is open source | `api/src/index.js`, deployed at https://lightfare.loosewire.dev |
 | the proxy keeps no request logs, no stored IPs, no identifiers | `api/src/index.js` has no `console.*` call at all; the client IP reaches only a per-isolate in-memory `Map` used as a one-minute rate-limit bucket and is never written to KV; the only persistent counters are a bare daily call count and the lookup cache |
 | no analytics, no account | no such dependency in `tool/build.gradle.kts`; `:tool:lightSdkValidateDependencies` passes |
+| every choice is a full-page list, nothing cycles | `ui/PickerScreen.kt`; `grep -rn "fun cycle" tool/src/main/kotlin` is empty |
+| amounts are typed, `−`/`+` only nudge | `ui/AmountEdit.kt`, `domain/AmountEdit.kt`, `domain/Portions.kt` (5 g / 0.5 oz / 0.5 serving / 1 portion) |
+| every household portion is offered | `domain/EntryDetail.unitChoices`, `data/Daos.kt#portions` |
+| fasting can be switched off entirely | `data/FastingFeature.kt`, `ui/Footer.kt#footerSlots`, `ui/SettingsScreen.kt` |

@@ -126,7 +126,8 @@ The release check is their command, with their four flags — run it before ever
 - `versionCode` in `tool/lighttool.toml` must exceed the last version listed. `0.2.0 / 2` was rejected
   before gradle by the asset policy; `0.2.1` failed to compile against their unpatched SDK. `0.2.2 / 4`
   is the first build to survive their server: submitted as ref `v0.2.2` and built signed on 2026-12-11.
-  Its tag is immutable — the next submission is a new `versionCode`, never a re-push of `v0.2.2`.
+  Its tag is immutable — the next submission is a new `versionCode`, never a re-push of `v0.2.2`. `0.3.0 / 5` is the interaction round (pickers, typed amounts, every
+  portion, the fasting switch).
 - The listing text lives in `docs/listing-description.md` (1,000-character limit, markdown accepted)
-  and `docs/version-0.2.2.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
+  and `docs/version-0.3.0.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
   table true — it maps each listing claim to the file that proves it.
