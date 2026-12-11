@@ -78,20 +78,38 @@ stays free of Android imports.
 - User data: separate Room database (`lightfare.db`) — entries, meals, custom foods, barcodes,
   water, fasts, settings, targets. Export/import is versioned JSON.
 
+## The upstream trees are read-only
+
+**Never modify `sdk/`, `plugin/`, `lint-rules/` or `builder/`.** Light's build server stages only
+`tool/` and compiles it against its **own baked-in copy** of those four trees, so a patch here compiles
+locally and fails on their server (0.2.1 failed exactly this way: `LightScrollBarPosition.None` added
+to `sdk/ui/`, unresolved in their `compileReleaseKotlin`). They must stay byte-identical to upstream
+`v0.4.2`; `scripts/check-sdk-pristine.sh` proves it. Anything the tool needs from the SDK belongs in
+`tool/` — the tool's own scroll container is `ui/FareScroll.kt`, not a new SDK enum value.
+
+Locally the SDK is in-tree and included by `settings.gradle.kts` directly — there is no `lightSdk.path`
+property to pass (that pattern belongs to the separate-checkout repos) — so a local build cannot catch
+this class of mistake. Only the release check below can. See `docs/BUILD.md`.
+
 ## Gates
 
 ```bash
 export PATH="/usr/sbin:/usr/bin:$PATH"
 export ANDROID_HOME=$HOME/.local/share/light-tern-toolchain/android-sdk
 export JAVA_HOME=$HOME/.local/opt/temurin21
+bash scripts/check-sdk-pristine.sh     # sdk/ plugin/ lint-rules/ builder/ == upstream v0.4.2
 ./gradlew :tool:testDebugUnitTest      # JVM domain tests
 ./gradlew :tool:assembleDebug          # APK
 ./gradlew :tool:lightSdkValidateDependencies
 npx -y @fission-ai/openspec@latest validate --all --strict
 ```
 
-The SDK is in-tree and included by `settings.gradle.kts` directly — there is no `lightSdk.path`
-property to pass (that pattern belongs to the separate-checkout repos). See `docs/BUILD.md`.
+The release check is their command, with their four flags — run it before every submission:
+
+```bash
+./gradlew :tool:assembleRelease --no-build-cache -DlightSdk.unsigned=true \
+  -DlightSdk.toolOnly=true -DlightSdk.abiFilters=arm64-v8a
+```
 
 ## Tool Library submissions
 
