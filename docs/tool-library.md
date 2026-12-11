@@ -4,7 +4,7 @@ The text submitted with the build, kept here so the listing and the app stay in 
 
 ## Description
 
-The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 826 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
+The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 855 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
 
 ## Tagline
 

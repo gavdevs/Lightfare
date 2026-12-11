@@ -1,17 +1,15 @@
-# Lightfare 0.2.1
+# Lightfare 0.2.2
 
-A nutrition diary for the Light Phone III. Log a meal in a few taps, then put the phone down.
+A food diary that fits one panel.
 
 ## The day
-- calories left, macros, and each one's share
-- meals as accordions, every entry editable or deletable, past days copy forward
-- water, weight, and a fasting timer with its history
+Calories left, with protein, carbs and fat as thin vertical lines you read at a glance. Meals open as accordions: edit, delete, or copy one forward to tomorrow. Water by the glass, weight once a day, and a fasting timer that keeps every fast.
 
 ## Offline by default
-A USDA catalogue ships inside the app, so searching and logging work with the signal off. Nothing is fetched to read your diary.
+A 9 MB USDA catalogue ships inside the app. Search, scan, log: no network, no account, no analytics, no ads. Export the diary to a JSON file whenever you like.
 
-## Online search, if you want it
-Off until you turn it on. The disclosure names the three things a lookup sends — your words, a barcode, a food id — and what stays: meals, weight, fasts, water, history. The proxy holding the Fat Secret token is open source in `api/` and writes no request logs.
+## Online search, if you ask
+One row in Settings, off until you accept its disclosure. It asks Fat Secret through a small open-source proxy we run: it sees your search text, nothing else, and keeps no request logs, no stored IPs, no identifiers. The app carries no Fat Secret credentials.
 
 ## Nothing else
-No account, no analytics, no ads. MIT, one public repo.
+Everything else stays on the phone. MIT, one public repo.
