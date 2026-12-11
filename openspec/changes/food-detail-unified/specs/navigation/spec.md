@@ -18,14 +18,23 @@ list rather than a form under a heading.
 - **AND** each row is at least three grid units tall with a centred label at quick-add size
 - **AND** the first row starts at least one grid unit below the title bar
 
-### Requirement: The selected option carries a small unfilled circle beside its label
+### Requirement: The selection mark sits beside its label
 
 The current option SHALL be marked by an unfilled circle sitting immediately after its label, in the
-same row and on the same baseline, separated from the last glyph of the label by no more than a third
-of a grid unit. The mark SHALL be clearly smaller than the app's navigation glyphs — punctuation
-beside the word, not an icon at the row's edge — and it SHALL NOT sit at the trailing edge of the row.
-The selected row's label SHALL be brighter than the others; no bullet, dot or filled shape SHALL mark
-it.
+same row and on the same baseline, no more than a third of a grid unit from the label's last glyph. It
+SHALL NOT sit at the trailing edge of the row.
+
+#### Scenario: where the mark is drawn
+
+- **WHEN** the picker opens on a value
+- **THEN** that row's label is followed immediately by an unfilled circle
+- **AND** nothing is drawn at the row's trailing edge
+
+### Requirement: The selection mark is small
+
+The mark SHALL be clearly smaller than the app's navigation glyphs — punctuation beside the word, not
+an icon. The selected row's label SHALL be brighter than the others, and no bullet, dot or filled
+shape SHALL mark it.
 
 #### Scenario: reading the selected option
 
