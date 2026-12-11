@@ -222,7 +222,15 @@ class DiaryScreen(
                                     ) { viewModel.refresh() }
                                 },
                                 onEntry = { entryId ->
-                                    navigateTo({ EntryEditScreen(it, entryId) })
+                                    navigateTo(
+                                        {
+                                            EntryEditScreen(
+                                                it,
+                                                entryId,
+                                                state.history.push(Panel.ENTRY_EDIT),
+                                            )
+                                        },
+                                    )
                                 },
                                 onSkip = { viewModel.toggleSkip(meal) },
                             )

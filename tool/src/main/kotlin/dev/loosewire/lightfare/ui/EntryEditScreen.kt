@@ -280,6 +280,7 @@ class EntryEditViewModel(
 class EntryEditScreen(
     sealedActivity: SealedLightActivity,
     private val entryId: Long,
+    private val history: PanelHistory,
 ) : LightScreen<Unit, EntryEditViewModel>(sealedActivity) {
 
     private val database = Databases.user(lightContext)
@@ -326,7 +327,7 @@ class EntryEditScreen(
                 PanelTopBar(
                     title = "FOOD",
                     onBack = { goBack() },
-                    onMenu = { openPanel(Panel.MENU, Panel.ENTRY_EDIT, PanelHistory.ROOT) },
+                    onMenu = { openPanel(Panel.MENU, Panel.ENTRY_EDIT, history) },
                 )
 
                 val entry = state.entry
