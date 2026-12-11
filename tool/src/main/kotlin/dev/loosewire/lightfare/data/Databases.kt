@@ -284,12 +284,15 @@ object Databases {
 
     fun foods(context: SealedLightContext): FoodDatabase =
         foodDatabase ?: synchronized(this) {
-            foodDatabase ?: context.buildDatabase(
-                FoodDatabase::class.java,
-                "foods.db",
-            ) {
-                createFromAsset("foods.db")
-                addMigrations(FOOD_MIGRATION_1_2)
-            }.also { foodDatabase = it }
+            foodDatabase ?: run {
+                val catalogue = CatalogueAssets.ensureInstalled(context)
+                context.buildDatabase(
+                    FoodDatabase::class.java,
+                    CatalogueAssets.DATABASE_NAME,
+                ) {
+                    createFromFile(catalogue)
+                    addMigrations(FOOD_MIGRATION_1_2)
+                }.also { foodDatabase = it }
+            }
         }
 }

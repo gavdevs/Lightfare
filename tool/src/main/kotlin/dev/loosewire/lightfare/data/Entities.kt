@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 
 import dev.loosewire.lightfare.domain.Water
 
-/** Read-only food data copied from assets/foods.db. */
+/** Read-only food data assembled from the shipped `assets/foods/` parts. */
 @Entity(tableName = "foods")
 data class FoodEntity(
     @PrimaryKey val id: Long,
