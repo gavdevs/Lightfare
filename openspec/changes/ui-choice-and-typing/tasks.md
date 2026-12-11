@@ -47,62 +47,62 @@ Seven cards, in this order. P1 unblocks the rest; P2–P4 are the owner's three 
 
 ## Card P4 — the diary's plus goes straight to search
 
-- [ ] P4.1 `ui/DiaryScreen.kt`: delete the inline chooser (`MealChoice`, `chooserMeal`,
+- [x] P4.1 `ui/DiaryScreen.kt`: delete the inline chooser (`MealChoice`, `chooserMeal`,
       `closeChooser`, `onChooserAdd/Copy/Cancel`). A row's plus calls `rowHit(MealRowHit.Action(meal))`
       and that action navigates straight to `AddScreen(today, meal, history)`.
-- [ ] P4.2 The chevron moves to the leading edge of the meal row, before the meal name; the plus stays
+- [x] P4.2 The chevron moves to the leading edge of the meal row, before the meal name; the plus stays
       trailing. Their hit areas are separated by at least one grid unit; the toggle target is the
       chevron and the meal name, the action target is the plus only.
-- [ ] P4.3 `ui/AddScreen.kt`: a `COPY FROM YESTERDAY` row appears when yesterday's same meal has at
+- [x] P4.3 `ui/AddScreen.kt`: a `COPY FROM YESTERDAY` row appears when yesterday's same meal has at
       least one entry (`DiaryAccordion.copyOffered`), and opens the existing `CopyScreen` for that day
       and meal. Nothing renders when it is empty.
-- [ ] P4.4 Tests: `DiaryAccordion.hit` still returns an action for `Action`; a plus tap produces no
+- [x] P4.4 Tests: `DiaryAccordion.hit` still returns an action for `Action`; a plus tap produces no
       toggle; copy offered only when the previous day has entries; no chooser state remains.
 
 ## Card P5 — fasting page stops squashing
 
-- [ ] P5.1 `ui/FastScreen.kt`: lay the page out inside `FareScroll` at the panel's normal type sizes
+- [x] P5.1 `ui/FastScreen.kt`: lay the page out inside `FareScroll` at the panel's normal type sizes
       and spacing; remove whatever compresses type, glyphs, heights or spacing to fit one screen.
-- [ ] P5.2 The window choice (`PRESET_HOURS` row at `FastScreen.kt:436`) becomes the P1 picker,
+- [x] P5.2 The window choice (`PRESET_HOURS` row at `FastScreen.kt:436`) becomes the P1 picker,
       labelled by `Fasting.windowLabel(preset)`, current one marked.
-- [ ] P5.3 The active-fast view, history and start/stop behaviour are unchanged.
+- [x] P5.3 The active-fast view, history and start/stop behaviour are unchanged.
 - [ ] P5.4 Tests: presets list and selection mapping; the page's content is not clipped (structure
       test on the composable tree is not available — assert the pure layout model if P5.1 introduces
       one, otherwise record the emulator check in the verdict).
 
 ## Card P6 — fasting as a feature switch
 
-- [ ] P6.1 `SettingsEntity`: add `fastingFeatureOn: Boolean = true`, with the Room migration or
+- [x] P6.1 `SettingsEntity`: add `fastingFeatureOn: Boolean = true`, with the Room migration or
       defaulted column that keeps existing installs reading `true`. Keep `fastingEnabled` as the alarm
       switch and say so in its name or its doc comment.
-- [ ] P6.2 Settings panel: a `FASTING` row above `FAST ALARM`; the alarm row is drawn only while the
+- [x] P6.2 Settings panel: a `FASTING` row above `FAST ALARM`; the alarm row is drawn only while the
       feature is on. Turning the feature off cancels any scheduled fast alert.
-- [ ] P6.3 `ui/Footer.kt`: `footerSlots(panel, fastingFeatureOn)` — four slots (home, diary, quick add,
+- [x] P6.3 `ui/Footer.kt`: `footerSlots(panel, fastingFeatureOn)` — four slots (home, diary, quick add,
       settings) when off, five when on; four slots spread evenly across the bar at unchanged glyph
       size and bar height.
-- [ ] P6.4 Every route into the fasting page closes while it is off: footer slot, `Panel.FAST`
+- [x] P6.4 Every route into the fasting page closes while it is off: footer slot, `Panel.FAST`
       navigation, and the home fasting block (hide it entirely).
 - [ ] P6.5 Tests: slots four/five, home block hidden, no FAST route, toggling re-composes without a
       restart, an install from before the switch reads on.
-- [ ] P6.6 Note: `openspec/changes/wheel-and-fasting-off` specified the four-slot bar and was never
+- [x] P6.6 Note: `openspec/changes/wheel-and-fasting-off` specified the four-slot bar and was never
       implemented — this card implements it, with the even spacing and the second switch added.
 
 ## Card P7 — quick add grows
 
-- [ ] P7.1 Rows at least three grid units tall; leading glyph at least two grid units; label one type
+- [x] P7.1 Rows at least three grid units tall; leading glyph at least two grid units; label one type
       size up (`LightTextVariant.Subheading` or the closest existing size that keeps one line).
-- [ ] P7.2 Four meal rows in clock order plus the weight row; the clock's preselection unchanged; no
+- [x] P7.2 Four meal rows in clock order plus the weight row; the clock's preselection unchanged; no
       explanatory copy added.
 - [ ] P7.3 Record measured row height and glyph size on the emulator in the verdict.
 
 ## Card P8 — sweep and guard
 
-- [ ] P8.1 `grep -rn "fun cycle" tool/src/main/kotlin` returns nothing; every remaining set-valued
+- [x] P8.1 `grep -rn "fun cycle" tool/src/main/kotlin` returns nothing; every remaining set-valued
       control opens the P1 picker.
-- [ ] P8.2 `grep -rn "LightScrollBarPosition" tool/src` returns nothing; `sdk/` untouched
+- [x] P8.2 `grep -rn "LightScrollBarPosition" tool/src` returns nothing; `sdk/` untouched
       (`bash scripts/check-sdk-pristine.sh`).
-- [ ] P8.3 No new dependency, permission or network call; no Material3; no rounded corner.
-- [ ] P8.4 `AGENTS.md`: record the picker as the one way to choose from a set (`ui/PickerScreen.kt`)
+- [x] P8.3 No new dependency, permission or network call; no Material3; no rounded corner.
+- [x] P8.4 `AGENTS.md`: record the picker as the one way to choose from a set (`ui/PickerScreen.kt`)
       and typing as the default way to enter an amount, so the next round does not reintroduce
       cycling.
 

@@ -35,6 +35,9 @@ stays free of Android imports.
   Material3 components, no cards, no rounded corners. Icons are permitted — and preferred — for
   navigation and section anchors where a glyph reads faster than a word (owner decision 2026-12-10);
   body copy and row labels stay textual.
+- **Choose from a set with the picker; type amounts.** Choosing one value from a fixed set goes
+  through the shared full-page picker (`ui/PickerScreen.kt`) — never a control that cycles on repeated
+  taps. An amount is entered by typing it through the SDK text entry, with `−`/`+` as the alternate.
 
 ## SDK constraints that shape the code (verified against v0.4.2)
 
