@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -199,14 +198,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
-            ) {
-                // Home is the root: no back at the left and no control at the right. Settings is
-                // the footer's fifth slot on every panel, so a gear here would draw it twice.
-                LightTopBar(center = LightTopBarCenter.Text("LIGHTFARE"))
+            PanelScaffold(onAdd = { quickAdd(PanelHistory.ROOT) }) {
+                // Home is the root: no back at the left. The ellipsis at the right opens the menu.
+                LightTopBar(
+                    center = LightTopBarCenter.Text("LIGHTFARE"),
+                    rightButton = menuBarButton {
+                        openPanel(Panel.MENU, Panel.HOME, PanelHistory.ROOT)
+                    },
+                )
 
                 if (!state.loaded) {
                     LoadingPane(modifier = Modifier.weight(1f))
@@ -219,11 +218,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                         modifier = Modifier.weight(1f),
                     )
                 }
-
-                Footer(
-                    panel = Panel.HOME,
-                    onOpen = { openPanel(it, Panel.HOME, PanelHistory.ROOT) },
-                )
             }
         }
     }
@@ -332,7 +326,7 @@ private fun HomePanel(
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
         }
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
     }
 }
 
