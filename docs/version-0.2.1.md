@@ -1,17 +1,14 @@
-# Lightfare 0.2.1
+# Build 0.2.1
 
-Version code 3, built against Light SDK 0.4.2. A food diary for the Light Phone III: open it, log, close it.
+The first Lightfare build Light's builder accepts. Code 3, Light SDK 0.4.2.
 
-## What it does
-- calories remaining, macros, each one's share
-- meals as drill-down accordions; edit, delete, or copy a past day or meal forward
-- water, weight, height, and a fasting timer with alerts and history
-- a USDA catalogue on the phone, so a day works with no connection
-- barcodes, scanned once and remembered
-- everything exports to one JSON file, and imports back
+## What it is
+A food diary for the Light Phone III: calories left, macros and their share, meals as accordions with edit, delete and copy-forward, water, weight, and a fasting timer with history. The USDA catalogue ships inside the app, so logging works offline. No account, no analytics, no ads.
 
-## What leaves the phone
-Online search is off until turned on, and the disclosure names the three things a lookup sends — search words, a barcode, a food id — and what never leaves: meals, weight, fasts, water, history. The proxy holding the API token is open source in api/, and keeps no request logs, no stored IPs, no identifiers.
+## What changed in this build
+- The catalogue ships as two `.dat` parts plus a `parts.json` manifest: their builder refuses `.db` assets and any file over 5 MiB. The app assembles them once, checks the SHA-256, then opens the database.
+- No Fat Secret id or secret is in the APK; lookups use the open-source proxy, which keeps no request logs.
+- Online search is off until its disclosure is accepted.
 
-## Nothing else
-No account, no analytics, no ads. MIT, one public repo.
+## Unchanged
+No screen, string or colour differs from 0.2.0. 200 unit tests pass, the dependency gate passes, and it ran on an LP3 emulator.
