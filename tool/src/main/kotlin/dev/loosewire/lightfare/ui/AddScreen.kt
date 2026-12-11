@@ -93,6 +93,9 @@ data class AddState(
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     /** The library opens with the search field focused; consuming it stops a second focus. */
     val focusOnOpen: Boolean = false,
+    /** The day a copy would read from, and how many entries that day has for this meal. */
+    val previousDate: String? = null,
+    val previousItems: Int = 0,
 ) {
     /** The amount under consideration; it is a draft and never part of the day's totals. */
     val pending: NutrientAmounts?
@@ -132,6 +135,7 @@ class AddViewModel(
         }
         // The library has no weigh-in row; quick add still opens with today's value.
         if (!library) refreshWeight()
+        refreshCopy()
     }
 
     fun consumeFocusOnOpen() {
@@ -155,6 +159,24 @@ class AddViewModel(
 
     fun selectMeal(meal: String) {
         _state.update { it.copy(meal = meal) }
+        refreshCopy()
+    }
+
+    /** The copy row's only input: the previous day and how many entries this meal has there. */
+    fun refreshCopy() {
+        val meal = _state.value.meal
+        val previous = DayKey.shift(date, -1)
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                runCatching { if (meal == null) 0 else diary.entries(previous, meal).size }
+                    .getOrDefault(0)
+            }
+            _state.update { current ->
+                // A meal chosen while the read ran owns the row now; do not publish a stale count.
+                if (current.meal != meal) current
+                else current.copy(previousDate = previous, previousItems = items)
+            }
+        }
     }
 
     fun search(text: String) {
@@ -519,6 +541,19 @@ class AddScreen(
         val openBarcode = {
             navigateTo({ BarcodeScreen(it) }) { code -> viewModel.onBarcode(code) }
         }
+        // Copying lives on the add screen, under the search field; it needs a meal to copy into.
+        val copyFrom = state.previousDate
+            ?.takeIf { targetMeal != null && DiaryAccordion.copyOffered(state.previousItems) }
+        val copyLabel = copyFrom?.let {
+            "${DayKey.shortLabel(it)} · ${state.previousItems} ITEMS"
+        }
+        val openCopy: (() -> Unit)? = copyFrom?.let { fromDate ->
+            {
+                navigateTo(
+                    { CopyScreen(it, date, fromDate, history.push(Panel.COPY), targetMeal) },
+                ) { viewModel.refreshCopy() }
+            }
+        }
 
         LightTheme(colors = LightThemeColors.Dark) {
             Column(
@@ -577,6 +612,8 @@ class AddScreen(
                         onSearch = viewModel::search,
                         onSelect = viewModel::select,
                         editText = searchEditor,
+                        copyLabel = copyLabel,
+                        onCopy = openCopy,
                     )
 
                     else -> ServingPanel(
@@ -792,6 +829,9 @@ private fun SearchPanel(
     editText: (String, String, (LightTextEditResult) -> Unit) -> Unit,
     /** The library carries the scanner as a row of its own; quick add uses its action bar. */
     onBarcode: (() -> Unit)? = null,
+    /** The copy row is offered only when the previous day has entries for the chosen meal. */
+    copyLabel: String? = null,
+    onCopy: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -818,6 +858,25 @@ private fun SearchPanel(
                 }
             },
         )
+
+        if (copyLabel != null && onCopy != null) {
+            // Directly under the field, before the scanner and any notice: the same row kind.
+            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+            QuickAddActionRow(
+                glyph = Glyph.WEEK,
+                label = "COPY FROM YESTERDAY",
+                variant = LightTextVariant.Detail,
+                onClick = onCopy,
+                trailing = {
+                    LightText(
+                        text = copyLabel,
+                        variant = LightTextVariant.Detail,
+                        lighten = true,
+                    )
+                },
+            )
+            Hairline()
+        }
 
         onBarcode?.let { scan ->
             // The scanner sits on its own row, clear of the field's rule.
