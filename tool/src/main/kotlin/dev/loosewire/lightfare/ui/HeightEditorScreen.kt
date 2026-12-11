@@ -19,8 +19,6 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightScrollBarPosition
-import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTextField
@@ -126,8 +124,7 @@ class HeightEditorScreen(
             ) {
                 PanelTopBar(title = "HEIGHT", onBack = { goBack() })
 
-                LightScrollView(
-                    scrollBarPosition = LightScrollBarPosition.None,
+                FareScroll(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
