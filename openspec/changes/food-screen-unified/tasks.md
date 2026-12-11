@@ -1,6 +1,6 @@
 # food-screen-unified — tasks
 
-Card G3 (`t_cdd51d78`). Blocked until the owner says go.
+Card G3 on the `lightfare` board. Owner said go on 2026-12-11.
 
 ## 1. One panel
 
@@ -13,10 +13,11 @@ Card G3 (`t_cdd51d78`). Blocked until the owner says go.
       `changeQuantity` / `setQuantity` exist once.
 - [ ] 1.4 A JVM or source guard fails if a second food panel composable appears.
 
-## 2. Settle the weight stepper
+## 2. Settle the weight stepper — decided by the owner
 
-- [ ] 2.1 Owner decision: route `WeightEntryScreen`'s `-`/`+` through the amount band, or write the
-      band's "only stepper" rule as a food-screen rule. Record the answer in this change.
+- [ ] 2.1 **Decided (owner, 2026-12-11):** the weight screen's text `-`/`+` moves onto the amount band.
+      There is one stepper in the app and it is the band: drawn marks of equal length and stroke, the
+      middle of the band opens the keyboard. No screen keeps a text-glyph stepper.
 
 ## Gates
 
