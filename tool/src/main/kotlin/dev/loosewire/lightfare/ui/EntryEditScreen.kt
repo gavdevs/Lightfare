@@ -1,27 +1,19 @@
 package dev.loosewire.lightfare.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.gridUnitsAsDp
-import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
 import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
@@ -29,16 +21,15 @@ import dev.loosewire.lightfare.data.FoodRepository
 import dev.loosewire.lightfare.data.RemoteFoodCache
 import dev.loosewire.lightfare.data.amounts
 import dev.loosewire.lightfare.data.unitSystem
-import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.ChoiceSet
 import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.EntryDetail
 import dev.loosewire.lightfare.domain.EntryUnit
 import dev.loosewire.lightfare.domain.FoodPortion
-import dev.loosewire.lightfare.domain.FoodSource
+import dev.loosewire.lightfare.domain.FoodRoute
+import dev.loosewire.lightfare.domain.foodChrome
 import dev.loosewire.lightfare.domain.NutrientAmounts
-import dev.loosewire.lightfare.domain.NutrientStatus
-import dev.loosewire.lightfare.domain.ServingEdit
+import dev.loosewire.lightfare.domain.QuantityDraft
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,20 +55,18 @@ fun itemWrite(control: ItemControl, armed: Boolean): ItemWrite? = when (control)
 
 data class EntryEditState(
     val entry: EntryEntity? = null,
-    val quantity: Double = 1.0,
-    val unit: EntryUnit = EntryUnit.Serving,
-    /** Grams, ounces, the food's serving, then its USDA portions. */
-    val units: List<EntryUnit> = EntryDetail.standardUnits,
-    val grams: Double = 0.0,
+    /** The amount, unit, offered units, canonical grams and notice, all in one draft. */
+    val draft: QuantityDraft = QuantityDraft(),
     val servingGrams: Double = 100.0,
     /** The whole food's 100 g vector: shipped data, or a custom entry's snapshot scaled up. */
     val per100g: NutrientAmounts = NutrientAmounts(),
     val source: String = EntryDetail.BUNDLED_SOURCE,
+    /** The loaded food's browse category, when it carries one; the logged entry never adds one. */
+    val category: String? = null,
     val loaded: Boolean = false,
     val confirmDelete: Boolean = false,
     val saved: Boolean = false,
     val deleted: Boolean = false,
-    val error: String? = null,
 )
 
 private data class EntrySnapshot(
@@ -85,6 +74,7 @@ private data class EntrySnapshot(
     val unitSystem: Units.UnitSystem,
     val per100g: NutrientAmounts,
     val portions: List<FoodPortion>,
+    val category: String?,
 )
 
 class EntryEditViewModel(
@@ -120,13 +110,20 @@ class EntryEditViewModel(
                         }
                         else -> emptyList()
                     }
-                    EntrySnapshot(stored, unitSystem, per100g, portions)
+                    EntrySnapshot(
+                        entry = stored,
+                        unitSystem = unitSystem,
+                        per100g = per100g,
+                        portions = portions,
+                        category = food?.category?.takeIf { it.isNotBlank() },
+                    )
                 }
             }
             result.onSuccess { snapshot ->
                 val stored = snapshot.entry
                 if (stored == null) {
-                    _state.update { it.copy(loaded = true, error = "Entry not found") }
+                    refuse("ENTRY NOT FOUND")
+                    _state.update { it.copy(loaded = true) }
                 } else {
                     val servingGrams = stored.servingGrams.takeIf { serving -> serving > 0.0 } ?: 100.0
                     val units = EntryDetail.unitChoices(servingGrams, snapshot.portions)
@@ -144,101 +141,69 @@ class EntryEditViewModel(
                     _state.update {
                         it.copy(
                             entry = stored,
-                            quantity = ServingEdit.round2(unit.countFor(stored.grams, servingGrams)),
-                            unit = unit,
-                            units = units,
-                            grams = stored.grams,
+                            draft = QuantityDraft.of(
+                                grams = stored.grams,
+                                unit = unit,
+                                units = units,
+                                servingGrams = servingGrams,
+                            ),
                             servingGrams = servingGrams,
                             per100g = snapshot.per100g,
                             source = EntryDetail.source(stored.foodId, stored.remoteFoodId),
+                            category = snapshot.category,
                             loaded = true,
-                            error = null,
                         )
                     }
                 }
             }.onFailure { error ->
-                _state.update {
-                    it.copy(loaded = true, error = error.message ?: "Could not read the entry")
-                }
+                refuse(error.message ?: "COULD NOT READ THE ENTRY")
+                _state.update { it.copy(loaded = true) }
             }
         }
     }
 
-    fun changeQuantity(delta: Double) {
-        _state.update { current ->
-            val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
-            current.copy(
-                quantity = quantity,
-                grams = ServingEdit.round2(current.unit.gramsFor(quantity, current.servingGrams)),
-                error = null,
-            )
-        }
+    fun stepQuantity(delta: Double) {
+        _state.update { it.copy(draft = it.draft.changeQuantity(delta)) }
     }
 
-    /** A typed amount replaces the count in the current unit and re-derives the canonical grams. */
-    fun setQuantity(value: Double) {
-        _state.update { current ->
-            current.copy(
-                quantity = ServingEdit.round2(value),
-                grams = ServingEdit.round2(current.unit.gramsFor(value, current.servingGrams)),
-                error = null,
-            )
-        }
+    fun typeQuantity(value: Double) {
+        _state.update { it.copy(draft = it.draft.setQuantity(value)) }
     }
 
     fun reportError(message: String) {
-        _state.update { it.copy(error = message) }
+        refuse(message)
     }
 
-    /**
-     * Grams, ounces and servings keep the canonical grams and re-express the count. A USDA portion
-     * starts at one measure, so its gram weight is the portion's own weight.
-     */
     fun chooseUnit(unit: EntryUnit) {
-        _state.update { current ->
-            if (unit is EntryUnit.Portion) {
-                current.copy(
-                    unit = unit,
-                    quantity = 1.0,
-                    grams = ServingEdit.round2(unit.gramsFor(1.0, current.servingGrams)),
-                    error = null,
-                )
-            } else {
-                current.copy(
-                    unit = unit,
-                    quantity = ServingEdit.round2(unit.countFor(current.grams, current.servingGrams)),
-                    error = null,
-                )
-            }
-        }
+        _state.update { it.copy(draft = it.draft.chooseUnit(unit)) }
+    }
+
+    /** A refusal lands in the one draft; the next amount edit clears it. */
+    private fun refuse(notice: String) {
+        _state.update { it.copy(draft = it.draft.refuse(notice)) }
     }
 
     fun save() {
         val current = _state.value
         val entry = current.entry ?: return
+        val draft = current.draft
         // The action row is the only save control now, so this is the one gate before a write:
         // a unit that is no longer offered, or an amount the field could not have produced,
         // is refused here and the panel keeps the reason.
-        when {
-            current.unit !in current.units -> {
-                _state.update { it.copy(error = "CHOOSE A UNIT") }
-                return
-            }
-
-            !current.quantity.isFinite() || current.quantity <= 0.0 ||
-                !current.grams.isFinite() || current.grams <= 0.0 -> {
-                _state.update { it.copy(error = "ENTER AN AMOUNT ABOVE ZERO") }
-                return
-            }
+        if (draft.unit !in draft.units) return refuse("CHOOSE A UNIT")
+        if (!draft.quantity.isFinite() || draft.quantity <= 0.0 ||
+            !draft.grams.isFinite() || draft.grams <= 0.0
+        ) {
+            return refuse("ENTER AN AMOUNT ABOVE ZERO")
         }
         // Storage stays grams: a chosen USDA portion saves as its gram weight, never as a count.
-        val portion = current.unit is EntryUnit.Portion
+        val portion = draft.unit is EntryUnit.Portion
         val unit = when {
-            portion || current.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
-            current.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
+            portion || draft.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
+            draft.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
             else -> Units.ServingUnit.SERVING
         }
-        val quantity = if (portion) current.grams else current.quantity
+        val quantity = if (portion) draft.grams else draft.quantity
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -246,13 +211,13 @@ class EntryEditViewModel(
                         id = entry.id,
                         quantity = quantity,
                         unit = unit,
-                        grams = current.grams,
+                        grams = draft.grams,
                     )
                 }
             }
             result.onSuccess { _state.update { it.copy(saved = true) } }
                 .onFailure { error ->
-                    _state.update { it.copy(error = error.message ?: "Could not save the entry") }
+                    refuse(error.message ?: "COULD NOT SAVE THE ENTRY")
                 }
         }
     }
@@ -269,9 +234,8 @@ class EntryEditViewModel(
             }
             result.onSuccess { _state.update { it.copy(deleted = true) } }
                 .onFailure { error ->
-                    _state.update {
-                        it.copy(confirmDelete = false, error = error.message ?: "Could not delete the entry")
-                    }
+                    _state.update { it.copy(confirmDelete = false) }
+                    refuse(error.message ?: "COULD NOT DELETE THE ENTRY")
                 }
         }
     }
@@ -307,20 +271,19 @@ class EntryEditScreen(
     @Composable
     override fun Content() {
         val state by viewModel.state.collectAsState()
+        val chrome = foodChrome(FoodRoute.LOGGED)
 
         LightTheme(colors = LightThemeColors.Dark) {
             PanelScaffold(
                 actions = {
-                    EntryActions(
-                        onTrash = {
-                            when (itemWrite(ItemControl.TRASH, state.confirmDelete)) {
-                                ItemWrite.DELETE -> viewModel.delete()
-                                ItemWrite.ARM -> viewModel.requestDelete()
-                                ItemWrite.SAVE, null -> Unit
-                            }
-                        },
-                        onCheck = viewModel::save,
+                    FoodFooterBar(
+                        footer = chrome.footer,
                         confirmingDelete = state.confirmDelete,
+                        addLabel = "SAVE",
+                        onAdd = {},
+                        onArmDelete = viewModel::requestDelete,
+                        onDelete = viewModel::delete,
+                        onSave = viewModel::save,
                     )
                 },
             ) {
@@ -344,32 +307,44 @@ class EntryEditScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         RoleText(
-                            text = (state.error ?: "ENTRY NOT FOUND").uppercase(Locale.US),
+                            text = (state.draft.notice ?: "ENTRY NOT FOUND").uppercase(Locale.US),
                             role = Role.BODY,
                             lighten = true,
                         )
                     }
 
-                    else -> DetailPanel(
-                        state = state,
-                        entry = entry,
+                    else -> FoodPanel(
+                        content = FoodContent(
+                            name = entry.name,
+                            meal = entry.meal,
+                            date = entry.date,
+                            category = state.category,
+                            per100g = state.per100g,
+                            source = state.source,
+                            servingGrams = state.servingGrams,
+                            confirmingDelete = state.confirmDelete,
+                        ),
+                        draft = state.draft,
+                        chrome = chrome,
                         modifier = Modifier.weight(1f),
-                        onQuantity = viewModel::changeQuantity,
+                        reservesQuickAdd = false,
+                        onStep = viewModel::stepQuantity,
                         onEditAmount = {
                             editAmount(
                                 title = "AMOUNT",
-                                current = viewModel.state.value.quantity,
-                                onAccepted = viewModel::setQuantity,
+                                current = viewModel.state.value.draft.quantity,
+                                onAccepted = viewModel::typeQuantity,
                                 onRefused = viewModel::reportError,
                             )
                         },
                         onChooseUnit = {
+                            val units = state.draft.units
                             pick(
                                 "UNIT",
                                 ChoiceSet(
-                                    values = state.units,
-                                    labels = state.units.map(Choices::entryLabel),
-                                    selectedIndex = state.units.indexOf(state.unit),
+                                    values = units,
+                                    labels = units.map(Choices::entryLabel),
+                                    selectedIndex = units.indexOf(state.draft.unit),
                                 ),
                             ) { viewModel.chooseUnit(it) }
                         },
@@ -384,204 +359,3 @@ class EntryEditScreen(
     }
 }
 
-@Composable
-private fun DetailPanel(
-    state: EntryEditState,
-    entry: EntryEntity,
-    modifier: Modifier,
-    onQuantity: (Double) -> Unit,
-    onEditAmount: () -> Unit,
-    onChooseUnit: () -> Unit,
-) {
-    val ratio = if (entry.grams > 0.0) state.grams / entry.grams else 1.0
-    val amounts = entry.amounts().scaledBy(ratio)
-    val step = EntryDetail.stepFor(state.unit)
-    val equivalents = EntryDetail.standardUnits
-        .filter { it != state.unit }
-        .map { unit ->
-            val quantity = ServingEdit.round2(unit.countFor(state.grams, state.servingGrams))
-            "${Format.quantity(quantity)} ${unit.label}"
-        }
-
-    FareScroll(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-    ) {
-        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        RoleText(entry.name, role = Role.TITLE, maxLines = 3)
-        Kicker(
-            "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
-                amountText(state.quantity, state.unit),
-            figures = true,
-        )
-        if (state.confirmDelete) {
-            RoleText(
-                text = "CONFIRM DELETE · PRESS TRASH AGAIN",
-                role = Role.BODY,
-                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
-            )
-        }
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Hairline()
-
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        RoleText(
-            text = "${amounts.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
-            role = Role.HERO,
-            figures = true,
-        )
-        RoleText(
-            text = listOf(
-                macro("P", amounts.proteinG),
-                macro("C", amounts.carbohydrateG),
-                macro("F", amounts.fatG),
-            ).joinToString(" · "),
-            role = Role.BODY,
-            lighten = true,
-            figures = true,
-        )
-
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Hairline()
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-
-        RoleText(
-            text = "AMOUNT",
-            role = Role.KICKER,
-        )
-        AmountBand(
-            value = amountText(state.quantity, state.unit),
-            onMinus = { onQuantity(-step) },
-            onPlus = { onQuantity(step) },
-            onEdit = onEditAmount,
-            modifier = Modifier.padding(vertical = 0.5f.gridUnitsAsDp()),
-        )
-
-        if (equivalents.isNotEmpty()) {
-            RoleText(
-                text = "= ${equivalents.joinToString(" · ")}",
-                role = Role.CAPTION,
-                figures = true,
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoleText(
-                text = "UNIT",
-                role = Role.BODY,
-                lighten = true,
-                modifier = Modifier.weight(1f),
-            )
-            RoleText(
-                text = Choices.entryLabel(state.unit) + " ▾",
-                role = Role.BODY,
-                modifier = Modifier.lightClickable(onClick = onChooseUnit),
-            )
-        }
-
-        Hairline()
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-
-        Kicker("NUTRITION · PER 100 G", figures = true)
-        Spacer(modifier = Modifier.height(0.25f.gridUnitsAsDp()))
-        EntryDetail.table(state.per100g).forEachIndexed { index, status ->
-            if (index > 0) Spacer(modifier = Modifier.height(0.15f.gridUnitsAsDp()))
-            NutrientRow(status)
-        }
-
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Hairline()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Kicker("SOURCE", modifier = Modifier.weight(1f))
-            RoleText(state.source, role = Role.BODY)
-        }
-        if (entry.remoteFoodId != null) {
-            RoleText(
-                text = FoodSource.FAT_SECRET_CREDIT,
-                role = Role.CAPTION,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
-            )
-        }
-        if (state.servingGrams > 0.0) {
-            RoleText(
-                text = "1 SVC = ${Format.grams(state.servingGrams)} G",
-                role = Role.CAPTION,
-                figures = true,
-            )
-        }
-
-        state.error?.let {
-            RoleText(
-                text = it.uppercase(Locale.US),
-                role = Role.BODY,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-            )
-        }
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-    }
-}
-
-/** A macro in the entry's own portion; a missing value reads unknown, never zero. */
-private fun macro(label: String, value: Double?): String =
-    if (value == null) "$label UNKNOWN" else "$label ${Format.grams(value)} G"
-
-/**
- * The current count and unit, keeping the count distinct from a portion's own name. The label
- * comes from [Choices] so the add screen and the logged item never drift.
- */
-private fun amountText(quantity: Double, unit: EntryUnit): String =
-    if (unit is EntryUnit.Portion) {
-        if (quantity == 1.0) {
-            Choices.entryLabel(unit)
-        } else {
-            "${Format.quantity(quantity)} × ${Choices.entryLabel(unit)}"
-        }
-    } else {
-        "${Format.quantity(quantity)} ${Choices.entryLabel(unit)}"
-    }
-
-@Composable
-private fun NutrientRow(status: NutrientStatus) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        RoleText(
-            text = status.definition.label.uppercase(Locale.US),
-            role = Role.BODY,
-            lighten = true,
-            maxLines = 1,
-            modifier = Modifier.weight(1.2f),
-        )
-        RoleText(
-            text = Format.nutrientValue(status),
-            role = Role.BODY,
-            figures = true,
-            align = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        RoleText(
-            text = Format.percent(status),
-            role = Role.BODY,
-            align = TextAlign.End,
-            lighten = true,
-            figures = true,
-            maxLines = 1,
-            modifier = Modifier.width(4f.gridUnitsAsDp()),
-        )
-    }
-}

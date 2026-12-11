@@ -22,8 +22,6 @@ import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.textentry.LightTextEditResult
-import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTheme
@@ -47,15 +45,15 @@ import dev.loosewire.lightfare.data.remote.RemoteResult
 import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.ChoiceSet
 import dev.loosewire.lightfare.domain.DayKey
-import dev.loosewire.lightfare.domain.DayLedger
 import dev.loosewire.lightfare.domain.EntryDetail
 import dev.loosewire.lightfare.domain.EntryUnit
 import dev.loosewire.lightfare.domain.FoodPortion
+import dev.loosewire.lightfare.domain.FoodRoute
 import dev.loosewire.lightfare.domain.FoodSource
-import dev.loosewire.lightfare.domain.NutrientAmounts
+import dev.loosewire.lightfare.domain.foodChrome
+import dev.loosewire.lightfare.domain.QuantityDraft
 import dev.loosewire.lightfare.domain.RemoteFailure
 import dev.loosewire.lightfare.domain.SearchChrome
-import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,19 +71,13 @@ data class AddState(
     val results: List<FoodChoice> = emptyList(),
     val searching: Boolean = false,
     val selected: FoodChoice? = null,
-    val quantity: Double = 1.0,
-    val unit: EntryUnit = EntryUnit.Serving,
-    /** Grams, ounces, the food's serving, then every household portion the food has. */
-    val units: List<EntryUnit> = EntryDetail.standardUnits,
-    val portions: List<FoodPortion> = emptyList(),
-    val grams: Double = 0.0,
-    val servingIndex: Int = 0,
+    /** The amount, unit, offered units, canonical grams and notice, all in one draft. */
+    val draft: QuantityDraft = QuantityDraft(),
     val linkingBarcode: String? = null,
     val knownBarcode: String? = null,
     val remoteConfigured: Boolean = false,
     val remoteNotice: String? = null,
     val savedId: Long? = null,
-    val error: String? = null,
     /** Today's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
     val todayWeightKg: Double? = null,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
@@ -94,19 +86,7 @@ data class AddState(
     /** The day a copy would read from, and how many entries that day has for this meal. */
     val previousDate: String? = null,
     val previousItems: Int = 0,
-) {
-    /** The amount under consideration; it is a draft and never part of the day's totals. */
-    val pending: NutrientAmounts?
-        get() = selected?.per100g?.forGrams(grams)
-
-    val kcal: Double?
-        get() = pending?.let { DayLedger(pending = it).preview.energyKcal }
-
-    /** The chosen named serving, or the food's single default when the provider sent none. */
-    fun servingOf(choice: FoodChoice): FoodServing =
-        choice.servings.getOrNull(servingIndex)
-            ?: FoodServing(choice.servingLabel, choice.servingGrams)
-}
+)
 
 class AddViewModel(
     private val diary: DiaryRepository,
@@ -187,7 +167,6 @@ class AddViewModel(
                 selected = null,
                 knownBarcode = null,
                 remoteNotice = null,
-                error = null,
             )
         }
         if (query.isEmpty()) {
@@ -221,8 +200,7 @@ class AddViewModel(
                 _state.update {
                     it.copy(
                         searching = false,
-                        remoteNotice = null,
-                        error = error.message ?: "Search failed",
+                        remoteNotice = (error.message ?: "SEARCH FAILED").uppercase(Locale.US),
                     )
                 }
             }
@@ -234,7 +212,7 @@ class AddViewModel(
             applySelection(choice)
             return
         }
-        _state.update { it.copy(searching = true, error = null) }
+        _state.update { it.copy(searching = true, remoteNotice = null) }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { remote?.resolve(choice) } }
             result.onSuccess { resolved ->
@@ -256,7 +234,10 @@ class AddViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(searching = false, error = error.message ?: "Could not load the food")
+                    it.copy(
+                        searching = false,
+                        remoteNotice = (error.message ?: "COULD NOT LOAD THE FOOD").uppercase(Locale.US),
+                    )
                 }
             }
         }
@@ -265,13 +246,17 @@ class AddViewModel(
     private fun applySelection(choice: FoodChoice) {
         viewModelScope.launch {
             // Portions live with the food, so they are read once here, not on every recomposition.
+            // A bundled food's named servings join its USDA measures so none disappears from the
+            // unit picker now that the separate SERVING row is gone.
             val portions = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (choice.foodId != null) {
+                    val stored = if (choice.foodId != null) {
                         foods.portions(choice.foodId)
                     } else {
-                        choice.servings.map { FoodPortion(label = it.label, grams = it.grams) }
+                        emptyList()
                     }
+                    (stored + choice.servings.map { FoodPortion(label = it.label, grams = it.grams) })
+                        .distinctBy { it.label to it.grams }
                 }.getOrDefault(emptyList())
             }
             val serving = choice.servings.firstOrNull()
@@ -286,90 +271,32 @@ class AddViewModel(
             _state.update {
                 it.copy(
                     selected = choice,
-                    servingIndex = 0,
-                    units = units,
-                    portions = portions,
-                    unit = unit,
-                    grams = serving.grams,
-                    quantity = ServingEdit.round2(unit.countFor(serving.grams, serving.grams)),
+                    draft = QuantityDraft.of(
+                        grams = serving.grams,
+                        unit = unit,
+                        units = units,
+                        servingGrams = serving.grams,
+                    ),
                     remoteNotice = null,
-                    error = null,
                 )
             }
         }
     }
 
-    fun changeQuantity(delta: Double) {
-        _state.update { current ->
-            val choice = current.selected
-            val servingGrams = choice?.let { current.servingOf(it).grams } ?: 0.0
-            val quantity = ServingEdit.stepperQuantity(current.quantity, delta)
-            current.copy(
-                quantity = quantity,
-                grams = ServingEdit.round2(current.unit.gramsFor(quantity, servingGrams)),
-                error = null,
-            )
-        }
+    fun stepQuantity(delta: Double) {
+        _state.update { it.copy(draft = it.draft.changeQuantity(delta)) }
     }
 
-    /** A typed amount replaces the count in the current unit and re-derives the canonical grams. */
-    fun setQuantity(value: Double) {
-        _state.update { current ->
-            val choice = current.selected ?: return@update current
-            val servingGrams = current.servingOf(choice).grams
-            current.copy(
-                quantity = ServingEdit.round2(value),
-                grams = ServingEdit.round2(current.unit.gramsFor(value, servingGrams)),
-                error = null,
-            )
-        }
+    fun typeQuantity(value: Double) {
+        _state.update { it.copy(draft = it.draft.setQuantity(value)) }
+    }
+
+    fun chooseUnit(unit: EntryUnit) {
+        _state.update { it.copy(draft = it.draft.chooseUnit(unit)) }
     }
 
     fun reportError(message: String) {
-        _state.update { it.copy(error = message) }
-    }
-
-    /**
-     * Grams, ounces and servings keep the canonical grams and re-express the count. A household
-     * portion starts at one measure and its own gram weight.
-     */
-    fun chooseUnit(unit: EntryUnit) {
-        _state.update { current ->
-            val choice = current.selected ?: return@update current
-            val servingGrams = current.servingOf(choice).grams
-            if (unit is EntryUnit.Portion) {
-                current.copy(
-                    unit = unit,
-                    quantity = 1.0,
-                    grams = ServingEdit.round2(unit.gramsFor(1.0, servingGrams)),
-                    error = null,
-                )
-            } else {
-                current.copy(
-                    unit = unit,
-                    quantity = ServingEdit.round2(unit.countFor(current.grams, servingGrams)),
-                    error = null,
-                )
-            }
-        }
-    }
-
-    /** Picking another named serving keeps the displayed servings count, not the gram value. */
-    fun chooseServing(index: Int) {
-        _state.update { current ->
-            val choice = current.selected ?: return@update current
-            val serving = choice.servings.getOrNull(index) ?: return@update current
-            val grams = if (current.unit == EntryUnit.Serving) {
-                ServingEdit.round2(current.quantity * serving.grams)
-            } else {
-                current.grams
-            }
-            current.copy(
-                servingIndex = index,
-                grams = grams,
-                quantity = ServingEdit.round2(current.unit.countFor(grams, serving.grams)),
-            )
-        }
+        _state.update { it.copy(draft = it.draft.refuse(message)) }
     }
 
     fun onBarcode(raw: String) {
@@ -411,12 +338,15 @@ class AddViewModel(
                             query = "",
                             results = emptyList(),
                             remoteNotice = failure?.let(FoodSource::notice),
-                            error = null,
                         )
                     }
                 }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Could not read the barcode") }
+                _state.update {
+                    it.copy(
+                        remoteNotice = (error.message ?: "COULD NOT READ THE BARCODE").uppercase(Locale.US),
+                    )
+                }
             }
         }
     }
@@ -425,20 +355,22 @@ class AddViewModel(
         val current = _state.value
         val choice = current.selected ?: return
         val meal = current.meal ?: return
-        val serving = current.servingOf(choice)
+        val draft = current.draft
+        val serving = choice.servings.firstOrNull()
+            ?: FoodServing(choice.servingLabel, choice.servingGrams)
         val chosen = choice.copy(
-            servingGrams = serving.grams,
+            servingGrams = draft.servingGrams,
             servingLabel = serving.label,
         )
         val code = current.linkingBarcode
         // Storage stays canonical grams: a chosen household portion logs as its gram weight.
-        val portion = current.unit is EntryUnit.Portion
+        val portion = draft.unit is EntryUnit.Portion
         val storedUnit = when {
-            portion || current.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
-            current.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
+            portion || draft.unit == EntryUnit.Gram -> Units.ServingUnit.GRAM
+            draft.unit == EntryUnit.Ounce -> Units.ServingUnit.OUNCE
             else -> Units.ServingUnit.SERVING
         }
-        val storedQuantity = if (portion) current.grams else current.quantity
+        val storedQuantity = if (portion) draft.grams else draft.quantity
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -454,20 +386,24 @@ class AddViewModel(
                         meal = meal,
                         quantity = storedQuantity,
                         unit = storedUnit,
-                        gramsOverride = current.grams,
+                        gramsOverride = draft.grams,
                     )
                 }
             }
             result.onSuccess { id -> _state.update { it.copy(savedId = id) } }
                 .onFailure { error ->
-                    _state.update { it.copy(error = error.message ?: "Could not save the entry") }
+                    _state.update {
+                        it.copy(
+                            draft = it.draft.refuse(error.message ?: "COULD NOT SAVE THE ENTRY"),
+                        )
+                    }
                 }
         }
     }
 
     /** Drop the preview; called when the add flow is left without saving. */
     fun discardDraft() {
-        _state.update { it.copy(selected = null, grams = 0.0) }
+        _state.update { it.copy(selected = null, draft = QuantityDraft()) }
     }
 
     /** Leaving or cancelling the add flow discards the draft; nothing was ever committed. */
@@ -555,6 +491,7 @@ class AddScreen(
 
         val selected = state.selected
         val panel = if (library) Panel.LIBRARY else Panel.ADD
+        val chrome = foodChrome(FoodRoute.ADD)
 
         LightTheme(colors = LightThemeColors.Dark) {
             PanelScaffold(
@@ -562,13 +499,14 @@ class AddScreen(
                 actions = {
                     // The bar carries this step's action only; leaving the flow is the top bar's job.
                     if (selected != null && targetMeal != null) {
-                        LightBottomBar(
-                            items = listOf(
-                                LightBarButton.Text(
-                                    text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
-                                    onClick = viewModel::save,
-                                ),
-                            ),
+                        FoodFooterBar(
+                            footer = chrome.footer,
+                            confirmingDelete = false,
+                            addLabel = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
+                            onAdd = viewModel::save,
+                            onArmDelete = {},
+                            onDelete = {},
+                            onSave = {},
                         )
                     }
                 },
@@ -633,43 +571,40 @@ class AddScreen(
                         reservesQuickAdd = carriesQuickAdd(panel),
                     )
 
-                    else -> ServingPanel(
-                        state = state,
-                        choice = selected,
+                    else -> FoodPanel(
+                        content = FoodContent(
+                            name = selected.name,
+                            meal = targetMeal,
+                            date = date,
+                            category = selected.category.takeIf { it.isNotBlank() },
+                            per100g = selected.per100g,
+                            source = selected.source,
+                            servingGrams = state.draft.servingGrams,
+                            barcodeNote = state.knownBarcode?.let { "BARCODE $it · LINKED" }
+                                ?: state.linkingBarcode?.let {
+                                    "BARCODE $it · LINK TO THIS FOOD ON SAVE"
+                                },
+                        ),
+                        draft = state.draft,
+                        chrome = chrome,
                         modifier = Modifier.weight(1f),
-                        onQuantity = viewModel::changeQuantity,
+                        reservesQuickAdd = carriesQuickAdd(panel),
+                        onStep = viewModel::stepQuantity,
                         onEditAmount = {
                             editAmount(
                                 title = "AMOUNT",
-                                current = viewModel.state.value.quantity,
-                                onAccepted = viewModel::setQuantity,
+                                current = viewModel.state.value.draft.quantity,
+                                onAccepted = viewModel::typeQuantity,
                                 onRefused = viewModel::reportError,
                             )
                         },
                         onChooseUnit = {
-                            val set = Choices.entryUnits(
-                                state.servingOf(selected).grams,
-                                state.portions,
-                            )
+                            val units = state.draft.units
                             pick(
                                 "UNIT",
-                                ChoiceSet(set.values, set.labels, set.values.indexOf(state.unit)),
+                                ChoiceSet(units, units.map(Choices::entryLabel), units.indexOf(state.draft.unit)),
                             ) { viewModel.chooseUnit(it) }
                         },
-                        onChooseServing = {
-                            val labels = selected.servings.map { it.label.uppercase(Locale.US) }
-                            navigateTo(
-                                {
-                                    PickerScreen(
-                                        it,
-                                        "SERVING",
-                                        labels,
-                                        state.servingIndex,
-                                    )
-                                },
-                            ) { index -> viewModel.chooseServing(index) }
-                        },
-                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
                 }
             }
@@ -906,15 +841,6 @@ private fun SearchPanel(
             }
         }
 
-        state.error?.let { error ->
-            RoleText(
-                text = error.uppercase(),
-                role = Role.BODY,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
-            )
-        }
-
         state.remoteNotice?.let { notice ->
             RoleText(
                 text = notice,
@@ -1020,149 +946,3 @@ private fun SearchRow(choice: FoodChoice, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun ServingPanel(
-    state: AddState,
-    choice: FoodChoice,
-    modifier: Modifier,
-    onQuantity: (Double) -> Unit,
-    onEditAmount: () -> Unit,
-    onChooseUnit: () -> Unit,
-    onChooseServing: () -> Unit,
-    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
-    reservesQuickAdd: Boolean = false,
-) {
-    val serving = state.servingOf(choice)
-    val amounts = choice.per100g.forGrams(state.grams)
-    FareScroll(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-    ) {
-        Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        RoleText(choice.name, role = Role.TITLE, maxLines = 3)
-        Kicker(
-            listOf(
-                choice.category,
-                choice.per100g.energyKcal
-                    ?.let { "${Format.integer(it)} KCAL / 100 G" } ?: "UNKNOWN KCAL / 100 G",
-            ).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
-            figures = true,
-        )
-        state.knownBarcode?.let { code ->
-            RoleText(
-                text = "BARCODE $code · LINKED",
-                role = Role.CAPTION,
-                lighten = true,
-                figures = true,
-                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
-            )
-        }
-        state.linkingBarcode?.let { code ->
-            RoleText(
-                text = "BARCODE $code · LINK TO THIS FOOD ON SAVE",
-                role = Role.CAPTION,
-                figures = true,
-                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
-            )
-        }
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        Hairline()
-
-        RoleText(
-            text = "AMOUNT",
-            role = Role.KICKER,
-            modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
-        )
-        AmountBand(
-            value = Format.quantity(state.quantity),
-            onMinus = { onQuantity(-state.unit.step) },
-            onPlus = { onQuantity(state.unit.step) },
-            onEdit = onEditAmount,
-            modifier = Modifier.padding(vertical = 0.75f.gridUnitsAsDp()),
-        )
-
-        Hairline()
-
-        if (choice.servings.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 0.75f.gridUnitsAsDp()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoleText(
-                    text = "SERVING",
-                    role = Role.BODY,
-                    lighten = true,
-                    modifier = Modifier.weight(1f),
-                )
-                RoleText(
-                    text = serving.label.uppercase(Locale.US),
-                    role = Role.BODY,
-                    figures = true,
-                    modifier = Modifier.lightClickable(onClick = onChooseServing),
-                )
-            }
-
-            Hairline()
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 0.75f.gridUnitsAsDp()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoleText("UNIT", role = Role.BODY, lighten = true, modifier = Modifier.weight(1f))
-            RoleText(
-                text = Choices.entryLabel(state.unit),
-                role = Role.BODY,
-                modifier = Modifier.lightClickable(onClick = onChooseUnit),
-            )
-        }
-
-        Hairline()
-        Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-
-        RoleText(
-            text = "${Format.grams(state.grams)} G · ${state.kcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
-            role = Role.BODY,
-            figures = true,
-        )
-        RoleText(
-            text = "P ${Format.grams(amounts.proteinG)} G · C ${Format.grams(amounts.carbohydrateG)} G · F ${Format.grams(amounts.fatG)} G",
-            role = Role.BODY,
-            lighten = true,
-            figures = true,
-        )
-        if (state.unit == EntryUnit.Serving) {
-            RoleText(
-                text = "1 SERVING = ${Format.grams(serving.grams)} G (${serving.label})",
-                role = Role.CAPTION,
-                lighten = true,
-                figures = true,
-                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
-            )
-        }
-        if (choice.remoteId != null) {
-            RoleText(
-                text = FoodSource.FAT_SECRET_CREDIT,
-                role = Role.CAPTION,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
-            )
-        }
-        state.error?.let {
-            RoleText(
-                text = it.uppercase(),
-                role = Role.BODY,
-                lighten = true,
-                modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
-            )
-        }
-        if (reservesQuickAdd) {
-            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
-        }
-    }
-}
