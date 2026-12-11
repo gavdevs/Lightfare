@@ -144,7 +144,10 @@ The release check is their command, with their four flags — run it before ever
   before gradle by the asset policy; `0.2.1` failed to compile against their unpatched SDK. `0.2.2 / 4`
   is the first build to survive their server: submitted as ref `v0.2.2` and built signed on 2026-12-11.
   Its tag is immutable — the next submission is a new `versionCode`, never a re-push of `v0.2.2`. `0.3.0 / 5` is the interaction round (pickers, typed amounts, every
-  portion, the fasting switch).
+  portion, the fasting switch). `0.4.0 / 6` is the one-place round: adding and editing a food are one
+  panel, the five-door footer becomes an ellipsis menu with a floating quick add, every screen sits on
+  one scaffold, the amount band is the app's only stepper, screens name type roles, and a diary can be
+  synced to a server the owner hosts.
 - The listing text lives in `docs/listing-description.md` (1,000-character limit, markdown accepted)
   and `docs/version-0.3.0.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
   table true — it maps each listing claim to the file that proves it.

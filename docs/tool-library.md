@@ -16,14 +16,14 @@ Health · Food & Drink · Lifestyle · Offline · Open Source · Privacy
 
 ## Screenshots
 
-In `docs/screenshots/`, captured from `0.2.0` on a Light Phone III at 1080×1240. **These predate
-0.3.0's interaction round** — the meal chevron moved to the leading edge, quick add's rows grew, and the
-pickers did not exist — so recapture them from 0.3.0 before submitting the listing:
+In `docs/screenshots/`, captured from `0.4.0` on a Light Phone III (`LP3LHMA551300516`) at 1080×1240,
+installed from the release APK. Recapture them whenever a round changes the layout, before submitting:
 
 | file | what it shows |
 |---|---|
 | `01-diary.png` | a day's meals as accordions, lunch expanded to its nine entries |
 | `02-home.png` | calories left, the three macro rows, and each macro's share of the day |
+| `05-menu.png` | the ellipsis menu: the app's places as rows, TODAY marked |
 | `03-fasting.png` | the current fast, the window control and completed-fast history |
 | `04-settings.png` | units, body, and `FAT SECRET SEARCH` off with its one-line explanation |
 
@@ -42,3 +42,8 @@ pickers did not exist — so recapture them from 0.3.0 before submitting the lis
 | amounts are typed, `−`/`+` only nudge | `ui/AmountEdit.kt`, `domain/AmountEdit.kt`, `domain/Portions.kt` (5 g / 0.5 oz / 0.5 serving / 1 portion) |
 | every household portion is offered | `domain/EntryDetail.unitChoices`, `data/Daos.kt#portions` |
 | fasting can be switched off entirely | `data/FastingFeature.kt`, `ui/Footer.kt#footerSlots`, `ui/SettingsScreen.kt` |
+| one panel for adding and for editing a logged food | `ui/EntryEditScreen.kt` (the single panel), `ui/FoodPanelGuardTest.kt` (fails if a second one appears) |
+| the footer's five doors are a menu | `ui/MenuScreen.kt`, `ui/Footer.kt` (item action row only) |
+| one stepper, drawn, used by weight too | `ui/AmountEdit.kt`, `ui/WeightEntryScreen.kt` |
+| type roles, never raw variants | `ui/Typography.kt`; `grep -rn LightTextVariant tool/src/main/kotlin | grep -v ui/Typography.kt` is empty |
+| syncing is opt-in to a server you host | `ui/SettingsScreen.kt` (`SELF-HOSTED SYNC`), `docs/sync-protocol.md`, `docs/self-hosting.md` |

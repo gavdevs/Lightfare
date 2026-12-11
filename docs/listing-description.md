@@ -1,18 +1,15 @@
-# Lightfare 0.3.0
+# Lightfare 0.4.0
 
 A food diary that fits one panel.
 
 ## The day
-Calories left, macros as thin vertical lines you read at a glance. Meals open as accordions: edit, delete, copy forward. Water by the glass, weight daily, a fasting timer — and fasting is yours to switch off.
+Calories left, macros as thin vertical lines you read at a glance. Meals open as accordions: edit, delete, copy forward. Water by the glass, weight daily, a fasting timer you can switch off.
 
-## Amounts you type
-Tap an amount and type it: 250 g, one steak, two eggs. Tap the unit for a full-page list — grams, ounces, serving, every household measure the food has. `−` and `+` stay for nudges.
+## Adding food
+Search the 9 MB USDA catalogue or scan a barcode, then one panel takes the amount: tap the number and type it, then pick the unit — grams, ounces, or the food's own measures, every steak and pork chop by name and weight. Opening a food you already logged uses that same panel.
 
 ## Offline by default
-A 9 MB USDA catalogue ships inside the app. Search, scan, log: no network, no account, no analytics, no ads. Export the diary to a JSON file whenever you like.
+No network, no account, no analytics, no ads. Export the diary to JSON whenever you like, or sync it to a server you host yourself. Everything else stays on the phone. MIT, public repo.
 
 ## Online search, if you ask
-Off until you accept its disclosure. It asks Fat Secret through a small open-source proxy we run: it sees your search text, nothing else, and keeps no request logs, no stored IPs, no identifiers. The app carries no Fat Secret credentials.
-
-## Nothing else
-Everything else stays on the phone. MIT, public repo.
+Off until you accept its disclosure. It asks Fat Secret through a small open-source proxy we run: it sees your search text only, and keeps no logs, IPs or identifiers. The app carries no Fat Secret credentials.
