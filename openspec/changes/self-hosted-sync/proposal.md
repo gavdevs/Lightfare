@@ -1,7 +1,8 @@
 # self-hosted-sync
 
-Status: **draft** — awaiting three owner decisions (D1 packaging, D2 the workouts gap, D3 auth).
-Nothing is dispatched until they are answered; the cards exist and stay blocked.
+Status: **draft** — scope answered by the owner 2026-12-11 (see `design.md` § Owner decisions).
+Three repos touched: Lightfare (phone), HealthForge (the owner's own server), `lightfare-server`
+(the small one other people self-host).
 
 ## Why
 
@@ -30,19 +31,28 @@ client-supplied key, so a phone that retries a batch after a dropped response wr
 - **One wire contract, written down**: `docs/sync-protocol.md` in this repo, versioned, with the
   exact procedures, payloads and failure semantics. HealthForge's implementation and Lightfare's
   client are both tested against it; that document is the definition of "the same API".
-- **Self-hosting is documented in this repo**, next to the contract, so someone who wants a diary
-  database of their own has one page to follow (decision D1 picks the packaging).
-- **`healthforge/apps/light-phone` is retired** once sync is verified on the device — its nutrition
-  and water surfaces are then duplicated by Lightfare, and the duplicate is the thing that rots
-  (decision D2 covers what happens to its workout screens).
+- **Self-hosting has its own small repo**, `lightfare-server`: nutrition only, same contract, one
+  command to run. HealthForge keeps serving `device.*` too, because that is what the owner's phone
+  talks to; the standalone server is for everyone else (decision D1).
+- **`healthforge/apps/light-phone` stays.** The owner is building a workout app next and will connect
+  it to HealthForge afterwards; nothing is deleted here (decision D2).
 
-## Why not a fork
+## Why two servers is still one API
 
-The earlier idea was a Lightfare fork talking to a bespoke backend. A fork splits the same schema
-across two maintenance lines, so every future diary change lands twice or lands in one. Here the
-phone stays Lightfare, the server stays HealthForge, and only a thin router is added. If the owner
-later wants a standalone nutrition-only server, that is a packaging exercise over the same router
-(`device` has no dependency on workouts, coach or progress), not a second implementation.
+A second implementation is normally how an API drifts. The guard here is that the contract is a
+checked-in document (`docs/sync-protocol.md`) plus one fixture set both servers are tested against,
+and the surface is four procedures over five columns — small enough to keep in step by reading. The
+alternative the owner rejected was folding self-hosting into HealthForge, which makes every
+self-hoster clone a full app with workouts and a coach to keep a food diary.
+
+## Offline-first
+
+The reason the queue exists is the owner's actual use: log on the phone on a train, see the day's
+numbers with no signal, and have it land on the server when there is signal again. So the local
+database is never a cache — it is the source of truth, the pending marks survive a crash or a week
+off, one sync is attempted on each foreground when something is queued, and a pull reconciles the
+open day plus six so a web or Coach-side edit reaches the phone. `design.md` § Offline queue and
+reconnect has the algorithm and why no connectivity callback is possible under the SDK.
 
 ## Out of scope for v1
 

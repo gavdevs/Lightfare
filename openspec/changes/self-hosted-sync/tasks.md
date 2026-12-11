@@ -20,19 +20,24 @@ Two cards, two repos, in this order:
 
 - [ ] `sync_marks` table + migration in `Databases.kt` (new table only; no `ALTER` on existing entities)
 - [ ] `clientRef` assigned in `DiaryRepository.log` and in quick add, stored with the entry
+- [ ] every local mutation — log, edit, delete, water, weight — writes or bumps its mark in the same
+      transaction, `at` = the row's `clientUpdatedAt`
 - [ ] Backfill rule for pre-existing rows: `lf:<id>:<created_at>`, computed on demand, never stored twice
 - [ ] `deleteEntry` writes a `tombstone` mark in the same transaction
-- [ ] Pure JVM tests for ref derivation, pending selection, tombstone pruning
+- [ ] `rejected` state survives a restart and clears when the row is edited
+- [ ] Pure JVM tests for ref derivation, pending selection, tombstone pruning, rejected handling
 
 ## 3. Phone: client
 
 - [ ] `data/remote/SyncClient.kt` on `HttpURLConnection` — no Ktor, no new dependency
 - [ ] `normalizeServerUrl` ported from the LP3 client's proven rule (origin only, no path/query/credentials)
 - [ ] `handshake` before the first push; protocol ≠ 1 refuses with the number named
-- [ ] `push` with the batch built from pending marks; response applied in one Room transaction
-- [ ] `state` read applied to `TargetEntity` with `source = "server"`
-- [ ] Cancellation on `onAppPause`; no ticker, no retry loop
-- [ ] JVM tests over a stub server: accepted, duplicate, rejected, 401, protocol mismatch, timeout
+- [ ] `push` with the batch built from queued marks; accepted/stale/rejected applied in one Room transaction
+- [ ] `days` pull over the open day + six, merged by the five reconcile rules in the contract
+- [ ] `state` read applied to `TargetEntity` with `source = "server"`, cached for offline rendering
+- [ ] the two triggers (button, single foreground attempt) and cancellation on `onAppPause`
+- [ ] JVM tests over a stub server: accepted, stale, rejected, 401, protocol mismatch, timeout,
+      reconcile-adopt, reconcile-delete, local-wins-while-queued
 
 ## 4. Phone: Settings
 
@@ -46,7 +51,11 @@ Two cards, two repos, in this order:
 
 - [ ] Emulator against a local HealthForge: log three entries, `SYNC NOW`, web diary shows them
 - [ ] `SYNC NOW` twice: count unchanged
-- [ ] Delete a synced entry, `SYNC NOW`: gone from the web diary
+- [ ] **Airplane mode**: log two entries, close the app, reopen with no network — both are there and
+      counted; restore the network, reopen — both land on the server with no duplicate
+- [ ] Edit a pushed entry's grams, sync: the web shows the new grams
+- [ ] Delete a synced entry, sync: gone from the web diary
+- [ ] Entry added on the web for today, sync: appears on the phone
 - [ ] Stop the server: every screen still reads, row says unreachable with the count
 - [ ] Device pass on the LP3: layout, wheel focus order, no request while the panel is dark
 - [ ] Screenshot **and** `uiautomator` dump for each new screen
