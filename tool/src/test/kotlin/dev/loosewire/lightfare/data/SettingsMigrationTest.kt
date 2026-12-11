@@ -83,4 +83,33 @@ class SettingsMigrationTest {
 
         assertEquals("0|1|IMPERIAL|18", output)
     }
+
+    @Test
+    fun aVersionNineRowReadsTheFastingFeatureOnAndKeepsAlarmAndWindow() {
+        val script = """
+            import sqlite3, sys
+            db = sqlite3.connect(':memory:')
+            db.execute(
+                'CREATE TABLE settings (id INTEGER PRIMARY KEY NOT NULL, '
+                'fasting_preset_hours INTEGER NOT NULL, '
+                'fasting_enabled INTEGER NOT NULL DEFAULT 0, '
+                'fatsecret_enabled INTEGER NOT NULL DEFAULT 0)')
+            db.execute('INSERT INTO settings VALUES (1, 18, 1, 0)')
+            db.execute(sys.argv[1])
+            row = db.execute('SELECT fasting_feature_on, fasting_enabled, '
+                             'fasting_preset_hours FROM settings WHERE id = 1').fetchone()
+            print('|'.join('NULL' if value is None else str(value) for value in row))
+        """.trimIndent()
+
+        val process = ProcessBuilder(
+            "python3",
+            "-c",
+            script,
+            FastingFeatureMigrationV10.ADD_FASTING_FEATURE_ON,
+        ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        assertEquals(0, process.waitFor(), output)
+
+        assertEquals("1|1|18", output)
+    }
 }

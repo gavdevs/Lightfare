@@ -65,6 +65,7 @@ class BackupCodecTest {
             fastingEnabled = true,
             netCarbCeilingG = 45.0,
             fatSecretEnabled = true,
+            fastingFeatureOn = false,
         ),
     )
 
@@ -94,6 +95,7 @@ class BackupCodecTest {
         assertTrue(settings.fastingEnabled)
         assertEquals(45.0, settings.netCarbCeilingG)
         assertTrue(settings.fatSecretEnabled)
+        assertFalse(settings.fastingFeatureOn)
         assertEquals(document.settings, settings.toBackup())
 
         val skip = document.skips.single().toEntity()
@@ -120,6 +122,24 @@ class BackupCodecTest {
         """.trimIndent()
         val settings = BackupCodec.decode(legacy).settings!!.toEntity()
         assertFalse(settings.fatSecretEnabled)
+        assertTrue(settings.fastingEnabled)
+        // A backup made before the feature switch existed restores with fasting on.
+        assertTrue(settings.fastingFeatureOn)
+    }
+
+    @Test
+    fun aBackupWithoutTheFastingFeatureFieldRestoresItOn() {
+        val legacy = """
+            {"schema":5,"exportedAt":1,"settings":{
+              "unitSystem":"METRIC","heightCm":178.0,"weightKg":75.0,"age":30,
+              "sex":"MALE","activity":"MODERATE","goalWeightKg":70.0,
+              "goalRateKgPerWeek":-0.25,"dietPreset":"KETO","waterGoalMl":2500.0,
+              "fastingPresetHours":18,"defaultUnit":"SERVING","updatedAt":1,
+              "fastingEnabled":true,"fatSecretEnabled":false}}
+        """.trimIndent()
+        val settings = BackupCodec.decode(legacy).settings!!.toEntity()
+        assertTrue(settings.fastingFeatureOn)
+        assertEquals(18, settings.fastingPresetHours)
         assertTrue(settings.fastingEnabled)
     }
 
@@ -162,6 +182,7 @@ class BackupCodecTest {
         val settings = SettingsDefaults.settings
         assertFalse(settings.fastingEnabled)
         assertFalse(settings.fatSecretEnabled)
+        assertTrue(settings.fastingFeatureOn)
         assertNull(settings.netCarbCeilingG)
     }
 

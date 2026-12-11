@@ -156,6 +156,10 @@ class SettingsViewModel(
         update { it.copy(dietPreset = value.name) }
     }
 
+    fun toggleFastingFeature() {
+        update { it.copy(fastingFeatureOn = !it.fastingFeatureOn) }
+    }
+
     fun toggleFasting() {
         update { it.copy(fastingEnabled = !it.fastingEnabled) }
     }
@@ -467,6 +471,7 @@ class SettingsScreen(
                                 ),
                             ) { viewModel.chooseGoalRateMagnitude(it) }
                         },
+                        onFastingFeatureToggle = viewModel::toggleFastingFeature,
                         onFastingToggle = {
                             val enabling = !state.settings.fastingEnabled
                             viewModel.toggleFasting()
@@ -605,6 +610,7 @@ private fun SettingsPanel(
     onDietPreset: () -> Unit,
     onGoalDirection: (GoalDirection) -> Unit,
     onGoalRate: () -> Unit,
+    onFastingFeatureToggle: () -> Unit,
     onFastingToggle: () -> Unit,
     onFastingPreset: () -> Unit,
     onFastingHours: () -> Unit,
@@ -716,17 +722,24 @@ private fun SettingsPanel(
             onWaterContainer,
         )
         SettingRow("CONTAINER SIZE", "TAP TO ENTER ML", onWaterContainerEdit)
-        SettingRow("FAST ALARM", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
-        if (settings.fastingEnabled) {
-            SettingRow(
-                "WINDOW",
-                FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
-                    ?: "${settings.fastingPresetHours}H",
-                onFastingPreset,
-            )
-            SettingRow("SET WINDOW", "TAP TO ENTER", onFastingHours)
-            if (!state.alertsAllowed) {
-                Note("NOTIFICATIONS OFF · NO ALERT")
+        SettingRow(
+            "FASTING",
+            if (settings.fastingFeatureOn) "ON" else "OFF",
+            onFastingFeatureToggle,
+        )
+        if (settings.fastingFeatureOn) {
+            SettingRow("FAST ALARM", if (settings.fastingEnabled) "ON" else "OFF", onFastingToggle)
+            if (settings.fastingEnabled) {
+                SettingRow(
+                    "WINDOW",
+                    FastingPreset.entries.firstOrNull { it.hours == settings.fastingPresetHours }?.label
+                        ?: "${settings.fastingPresetHours}H",
+                    onFastingPreset,
+                )
+                SettingRow("SET WINDOW", "TAP TO ENTER", onFastingHours)
+                if (!state.alertsAllowed) {
+                    Note("NOTIFICATIONS OFF · NO ALERT")
+                }
             }
         }
 

@@ -166,7 +166,11 @@ data class SettingsEntity(
     @ColumnInfo(name = "fasting_preset_hours") val fastingPresetHours: Int,
     @ColumnInfo(name = "default_unit", defaultValue = "SERVING") val defaultUnit: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** The completion alarm for the open fast; whether fasting exists at all is [fastingFeatureOn]. */
     @ColumnInfo(name = "fasting_enabled", defaultValue = "0") val fastingEnabled: Boolean = false,
+    /** The whole fasting feature; the alarm switch below it is only meaningful while this is on. */
+    @ColumnInfo(name = "fasting_feature_on", defaultValue = "1")
+    val fastingFeatureOn: Boolean = true,
     @ColumnInfo(name = "net_carb_ceiling_g") val netCarbCeilingG: Double? = null,
     /** Off on a fresh install and after a wipe: no search leaves the phone until it is turned on. */
     @ColumnInfo(name = "fatsecret_enabled", defaultValue = "0")
