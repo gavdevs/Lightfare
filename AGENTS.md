@@ -11,18 +11,28 @@ stays free of Android imports.
 
 ## Non-negotiables
 
-- **Network only for food lookup, and only when the owner turns it on (owner decision 2026-12-10).**
-  The single permitted network path is Fat Secret: search, food detail and barcode, over `INTERNET`.
-  A fresh install makes **no** request: `FAT SECRET SEARCH` in Settings is off by default, and turning
-  it on requires passing a disclosure panel that names exactly what leaves the phone (search words, a
-  barcode, a food id) and what never does (meals, weight, fasts, water, history). Fat Secret's token
-  is minted server-side, so the app calls the open-source proxy in `api/`
-  (`https://lightfare.loosewire.dev`) and the APK carries **no** client id or secret — never put one
-  back in the build. Every fetched food is cached locally before it can be logged, so the app never
-  needs the network to *read* a diary. No accounts, no analytics, no telemetry, no other host. Every
-  failure (offline, rate limit, rejected key, unauthorised network) degrades to the bundled catalogue
-  with a visible, specific notice — never a dead screen, never a silent empty result. This rule
-  supersedes the earlier "no network in v1".
+- **Network only where the owner turns it on (owner decisions 2026-12-10, 2026-12-11).** There are
+  exactly two permitted network paths, both off on a fresh install, each behind its own disclosure.
+  Nothing else may leave the phone: no accounts, no analytics, no telemetry, no third host.
+  1. **Fat Secret food lookup.** Search, food detail and barcode, over `INTERNET`. Turning
+     `FAT SECRET SEARCH` on requires a disclosure naming exactly what leaves the phone (search words,
+     a barcode, a food id) and what never does (meals, weight, fasts, water, history). Fat Secret's
+     token is minted server-side, so the app calls the open-source proxy in `api/`
+     (`https://lightfare.loosewire.dev`) and the APK carries **no** client id or secret — never put
+     one back in the build. Every fetched food is cached locally before it can be logged, so the app
+     never needs the network to *read* a diary. Every failure (offline, rate limit, rejected key,
+     unauthorised network) degrades to the bundled catalogue with a visible, specific notice — never
+     a dead screen, never a silent empty result.
+  2. **A self-hosted diary server the owner names.** Off until the owner types an origin and passes
+     the disclosure in Settings; the disclosure names what leaves (food entries with grams and
+     nutrients, water totals, weigh-ins) and what never does (the food catalogue, Fat Secret cache
+     rows, fasts, meal skips, custom foods). The server list is one origin, never a directory of
+     hosts. The contract is `docs/sync-protocol.md`; self-hosting is `docs/self-hosting.md`. Sync
+     never gates a local write: the local database stays the truth, the server is a copy, and a
+     missing server is one line in Settings and nothing else.
+
+  This rule supersedes the earlier "no network in v1", and the Fat Secret paragraph supersedes the
+  earlier "the single permitted network path".
 - **Canonical units in storage.** Grams and millilitres only. Every display unit (oz, lb, fl oz,
   cup, serving) is a conversion at render time through `domain/Units.kt`. No stored value is ever
   imperial.
