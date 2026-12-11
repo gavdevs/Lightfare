@@ -5,8 +5,9 @@ import kotlin.test.assertEquals
 
 /**
  * Room cannot run on a JVM test, so this applies the migration's own SQL to a real SQLite
- * database (the same way [dev.loosewire.lightfare.domain.SeedDatabaseTest] reads foods.db) and
- * checks that a v3 settings row survives with fasting off and no custom ceiling.
+ * database (the same way [dev.loosewire.lightfare.domain.SeedDatabaseTest] reads the shipped
+ * catalogue's parts) and checks that a v3 settings row survives with fasting off and no custom
+ * ceiling.
  */
 class SettingsMigrationTest {
     @Test

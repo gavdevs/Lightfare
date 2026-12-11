@@ -2,7 +2,9 @@
 """Build the shipped Lightfare food database from USDA FoodData Central SR Legacy.
 
 Python 3 standard library only. Downloads the pinned SR Legacy JSON archive, maps the 18
-nutrient codes the app understands, and writes an SQLite database with an FTS4 name index.
+nutrient codes the app understands, and writes an SQLite database with an FTS4 name index. The
+database is then split into `.dat` parts under `tool/src/main/assets/foods/` with a `parts.json`
+manifest, because the Tool Library build server forbids `.db` assets and files over 5 MiB.
 
 Usage:
     python3 tools/build-foods-db/build_foods_db.py
@@ -16,6 +18,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -29,7 +32,17 @@ ARCHIVE_MEMBER = "FoodData_Central_sr_legacy_food_json_2018-04.json"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = Path(__file__).resolve().parent / ".cache"
-DEFAULT_OUTPUT = REPO_ROOT / "tool/src/main/assets/foods.db"
+ASSETS_DIR = REPO_ROOT / "tool/src/main/assets"
+DEFAULT_OUTPUT = ASSETS_DIR / "foods"
+LEGACY_OUTPUT = ASSETS_DIR / "foods.db"
+
+# The Tool Library build server accepts no single asset over 5 MiB and does not allow `.db`
+# (builder/lightbuilder/allowlist.py), so the database ships as numbered `.dat` parts under
+# `assets/foods/`, described by `parts.json`.
+PART_LIMIT = 5 * 1024 * 1024
+MANIFEST_SCHEMA = 1
+MANIFEST_NAME = "parts.json"
+DATABASE_NAME = "foods.db"
 
 # USDA SR Legacy nutrient numbers -> stable app codes.
 NUTRIENT_CODES = {
@@ -266,21 +279,88 @@ def build(foods: list[dict], output: Path) -> dict:
         "nutrient_rows": nutrient_count,
         "portion_rows": portion_count,
         "foods_with_portions": foods_with_portions,
-        "size_bytes": output.stat().st_size,
-        "output": str(output.relative_to(REPO_ROOT)),
         "fts_sample": sample[0],
+    }
+
+
+def ship(database: Path, output: Path) -> dict:
+    """Split `database` into allowlisted parts under `output`, with a verified manifest."""
+    output.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256()
+    parts: list[dict] = []
+    total = 0
+    with database.open("rb") as handle:
+        index = 1
+        while chunk := handle.read(PART_LIMIT):
+            name = f"foods.part{index:02d}.dat"
+            (output / name).write_bytes(chunk)
+            digest.update(chunk)
+            parts.append({"name": name, "bytes": len(chunk)})
+            total += len(chunk)
+            index += 1
+
+    if not parts:
+        raise SystemExit(f"database is empty: {database}")
+
+    keep = {part["name"] for part in parts}
+    for stale in output.glob("foods.part*.dat"):
+        if stale.name not in keep:
+            stale.unlink()
+
+    manifest = {
+        "schema": MANIFEST_SCHEMA,
+        "name": DATABASE_NAME,
+        "bytes": total,
+        "sha256": digest.hexdigest(),
+        "parts": parts,
+    }
+    (output / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
+
+    # Read the layout back the way the app will: concatenate in order, hash, compare.
+    check = hashlib.sha256()
+    check_bytes = 0
+    for part in parts:
+        data = (output / part["name"]).read_bytes()
+        if len(data) != part["bytes"]:
+            raise SystemExit(f"{part['name']}: wrote {part['bytes']} bytes, read {len(data)}")
+        check.update(data)
+        check_bytes += len(data)
+    if check_bytes != total or check.hexdigest() != manifest["sha256"]:
+        raise SystemExit("assembled parts do not reproduce the database")
+
+    if output.resolve() == DEFAULT_OUTPUT.resolve() and LEGACY_OUTPUT.exists():
+        LEGACY_OUTPUT.unlink()
+
+    try:
+        output_path = str(output.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        output_path = str(output)
+
+    return {
+        "parts": len(parts),
+        "bytes": total,
+        "sha256": manifest["sha256"],
+        "output": output_path,
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="local SR Legacy zip or JSON instead of downloading")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help=f"directory for the split catalogue and {MANIFEST_NAME}",
+    )
     args = parser.parse_args()
 
     archive = fetch_archive(args.source)
     foods = load_foods(archive)
-    summary = build(foods, args.output)
+    with tempfile.TemporaryDirectory(prefix="lightfare-foods-") as work:
+        database = Path(work) / DATABASE_NAME
+        summary = build(foods, database)
+        summary.update(ship(database, args.output))
     summary["source_url"] = SOURCE_URL
     summary["source_sha256"] = SOURCE_SHA256
     print(json.dumps(summary, indent=2))

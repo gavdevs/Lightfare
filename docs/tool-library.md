@@ -29,7 +29,7 @@ In `docs/screenshots/`, captured from `0.2.0` on a Light Phone III at 1080×1240
 
 | claim | where |
 |---|---|
-| a USDA catalogue ships in the app | `tools/build-foods-db/`, `foods.db` asset |
+| a USDA catalogue ships in the app | `tools/build-foods-db/`, `foods/parts.json` asset |
 | no network request until opt-in | `data/remote/RemoteFoodSearch.kt`, gated by `fatSecretEnabled` |
 | the disclosure names what leaves | `ui/SettingsScreen.kt`, `BEFORE YOU TURN THIS ON` |
 | no credential in the build | `tool/build.gradle.kts` writes empty id and secret; `api/` holds them as Worker secrets |

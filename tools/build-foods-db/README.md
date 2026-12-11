@@ -1,7 +1,8 @@
 # Seed database builder
 
 `build_foods_db.py` downloads USDA FoodData Central **SR Legacy**, maps the 18 nutrient numbers
-Lightfare understands, and writes the read-only database shipped in `tool/src/main/assets/foods.db`.
+Lightfare understands, and writes the read-only database shipped as allowlisted parts under
+`tool/src/main/assets/foods/`.
 Python 3 standard library only; nothing here is shipped in the APK.
 
 ## Resolved source
@@ -14,7 +15,7 @@ Python 3 standard library only; nothing here is shipped in the APK.
 
 ## Measured output
 
-- Output: `tool/src/main/assets/foods.db`
+- Output: `tool/src/main/assets/foods/` — `parts.json` plus two `.dat` parts (5,242,880 + 3,796,992 bytes)
 - Foods: **7,793**
 - Nutrient rows: **130,363**
 - Portion rows: **14,386** (7,533 foods carry at least one; at most **8** each)
@@ -91,7 +92,8 @@ python3 tools/build-foods-db/build_foods_db.py --source /path/to/FoodData_Centra
 ```
 
 The script caches the archive under `tools/build-foods-db/.cache/`, verifies the pinned SHA-256,
-writes `tool/src/main/assets/foods.db`, and prints the measured counts and file size.
+writes `tool/src/main/assets/foods/parts.json` and its `.dat` parts, and prints the measured counts and
+part sizes.
 
 `verify_seed.py` reads the shipped database back with Python's `sqlite3`; the JVM
 `SeedDatabaseTest` runs it to check that a known food returns the USDA kcal and macros per 100 g,

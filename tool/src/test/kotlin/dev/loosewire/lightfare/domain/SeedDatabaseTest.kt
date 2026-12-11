@@ -4,11 +4,17 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 /**
  * Reads the committed asset back with the converter's own SQLite reader. Room cannot run on a
- * JVM test, so this exercises the shipped file itself: schema lookup, nutrient rows and the FTS4
- * index, against USDA values for a known food.
+ * JVM test, so this exercises the shipped catalogue itself: the parts are joined byte for byte,
+ * then schema lookup, nutrient rows and the FTS4 index are checked against USDA values for a
+ * known food.
  */
 class SeedDatabaseTest {
     @Test
@@ -55,12 +61,30 @@ class SeedDatabaseTest {
 
     private fun findDatabase(): File {
         val candidates = listOf(
-            File("src/main/assets/foods.db"),
-            File("tool/src/main/assets/foods.db"),
-            File("../tool/src/main/assets/foods.db"),
+            File("src/main/assets/foods"),
+            File("tool/src/main/assets/foods"),
+            File("../tool/src/main/assets/foods"),
         )
-        return candidates.firstOrNull { it.isFile }
-            ?: error("foods.db not found; looked in ${candidates.joinToString { it.path }}")
+        val root = candidates.firstOrNull { File(it, "parts.json").isFile }
+            ?: error("foods/parts.json not found; looked in ${candidates.joinToString { it.path }}")
+        return assemble(root)
+    }
+
+    /** Joins the allowlisted parts in manifest order into a temporary database for the verifier. */
+    private fun assemble(root: File): File {
+        val manifest = Json.parseToJsonElement(File(root, "parts.json").readText()).jsonObject
+        val database = File.createTempFile("lightfare-foods", ".db")
+        database.deleteOnExit()
+        database.outputStream().use { output ->
+            manifest.getValue("parts").jsonArray.forEach { entry ->
+                val part = entry.jsonObject
+                val name = part.getValue("name").jsonPrimitive.content
+                val bytes = File(root, name).readBytes()
+                assertEquals(part.getValue("bytes").jsonPrimitive.long, bytes.size.toLong(), "$name length")
+                output.write(bytes)
+            }
+        }
+        return database
     }
 
     private fun callVerifier(database: File, food: String): List<String> {
