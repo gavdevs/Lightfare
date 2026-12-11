@@ -1,9 +1,6 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,7 +20,6 @@ import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.loosewire.lightfare.domain.Units
 import java.util.Locale
@@ -115,12 +111,21 @@ class HeightEditorScreen(
         }
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                actions = {
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
+                            LightBarButton.Text(text = "SAVE", onClick = { save() }),
+                        ),
+                    )
+                },
             ) {
-                PanelTopBar(title = "HEIGHT", onBack = { goBack() })
+                PanelTopBar(
+                    title = "HEIGHT",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.HEIGHT, history) },
+                )
 
                 FareScroll(
                     modifier = Modifier
@@ -175,18 +180,6 @@ class HeightEditorScreen(
 
                     Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
                 }
-
-                LightBottomBar(
-                    items = listOf(
-                        LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                        LightBarButton.Text(text = "SAVE", onClick = { save() }),
-                    ),
-                )
-
-                Footer(
-                    panel = Panel.HEIGHT,
-                    onOpen = { openPanel(it, Panel.HEIGHT, history) },
-                )
             }
         }
     }

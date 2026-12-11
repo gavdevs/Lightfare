@@ -1,11 +1,8 @@
 package dev.loosewire.lightfare.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,7 +22,6 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
-import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.loosewire.lightfare.data.Databases
@@ -158,12 +154,25 @@ class WaterCustomScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
+            PanelScaffold(
+                onAdd = { quickAdd(history) },
+                actions = {
+                    LightBottomBar(
+                        items = listOf(
+                            LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
+                            LightBarButton.Text(
+                                text = "LOG ${Units.formatWaterAmount(state.amountMl, state.unitSystem).uppercase(Locale.US)}",
+                                onClick = { viewModel.log { goBack() } },
+                            ),
+                        ),
+                    )
+                },
             ) {
-                PanelTopBar(title = "WATER · CUSTOM", onBack = { goBack() })
+                PanelTopBar(
+                    title = "WATER · CUSTOM",
+                    onBack = { goBack() },
+                    onMenu = { openPanel(Panel.MENU, Panel.WATER, history) },
+                )
 
                 if (!state.loaded) {
                     Box(
@@ -195,21 +204,6 @@ class WaterCustomScreen(
                         },
                     )
                 }
-
-                LightBottomBar(
-                    items = listOf(
-                        LightBarButton.Text(text = "CANCEL", onClick = { goBack() }),
-                        LightBarButton.Text(
-                            text = "LOG ${Units.formatWaterAmount(state.amountMl, state.unitSystem).uppercase(Locale.US)}",
-                            onClick = { viewModel.log { goBack() } },
-                        ),
-                    ),
-                )
-
-                Footer(
-                    panel = Panel.WATER,
-                    onOpen = { openPanel(it, Panel.WATER, history) },
-                )
             }
         }
     }
@@ -299,7 +293,7 @@ private fun WaterCustomPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
     }
 }
 
