@@ -59,6 +59,7 @@ import dev.loosewire.lightfare.domain.FoodPortion
 import dev.loosewire.lightfare.domain.FoodSource
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.RemoteFailure
+import dev.loosewire.lightfare.domain.SearchChrome
 import dev.loosewire.lightfare.domain.ServingEdit
 import dev.loosewire.lightfare.domain.Units
 import kotlinx.coroutines.Dispatchers
@@ -614,6 +615,7 @@ class AddScreen(
                         onSearch = viewModel::search,
                         onSelect = viewModel::select,
                         editText = searchEditor,
+                        onBarcode = openBarcode,
                         copyLabel = copyLabel,
                         onCopy = openCopy,
                     )
@@ -665,12 +667,6 @@ class AddScreen(
                                 text = if (state.linkingBarcode != null) "LINK & ADD" else "SAVE",
                                 onClick = viewModel::save,
                             ),
-                        ),
-                    )
-                } else if (!library && targetMeal != null) {
-                    LightBottomBar(
-                        items = listOf(
-                            LightBarButton.Text(text = "BARCODE", onClick = openBarcode),
                         ),
                     )
                 }
@@ -871,14 +867,22 @@ private fun SearchPanel(
             },
         )
 
-        if (copyLabel != null && onCopy != null) {
-            // Directly under the field, before the scanner and any notice: the same row kind.
+        // The field owns the full width, so the only rows below it are the copy message and,
+        // while the query is empty, the scanner. A typed query starts its results here.
+        val copyAction = onCopy.takeIf { copyLabel != null }
+        val chrome = SearchChrome.rows(
+            query = state.query,
+            copyAvailable = copyAction != null,
+            scannerAvailable = onBarcode != null,
+        )
+
+        if (SearchChrome.COPY_YESTERDAY in chrome && copyLabel != null && copyAction != null) {
             Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
             QuickAddActionRow(
                 glyph = Glyph.WEEK,
                 label = "COPY FROM YESTERDAY",
                 variant = LightTextVariant.Detail,
-                onClick = onCopy,
+                onClick = copyAction,
                 trailing = {
                     LightText(
                         text = copyLabel,
@@ -890,16 +894,18 @@ private fun SearchPanel(
             Hairline()
         }
 
-        onBarcode?.let { scan ->
-            // The scanner sits on its own row, clear of the field's rule.
-            Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
-            QuickAddActionRow(
-                glyph = Glyph.BARCODE,
-                label = "BARCODE",
-                variant = LightTextVariant.Detail,
-                onClick = scan,
-            )
-            Hairline()
+        if (SearchChrome.BARCODE in chrome) {
+            onBarcode?.let { scan ->
+                // The scanner sits on its own row, clear of the field's rule.
+                Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+                QuickAddActionRow(
+                    glyph = Glyph.BARCODE,
+                    label = "BARCODE",
+                    variant = LightTextVariant.Detail,
+                    onClick = scan,
+                )
+                Hairline()
+            }
         }
 
         state.error?.let { error ->
