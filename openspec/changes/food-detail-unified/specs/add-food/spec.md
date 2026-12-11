@@ -28,22 +28,23 @@ Tapping it SHALL open the scanner. With a query present that row SHALL be gone.
 #### Scenario: returning from the scanner
 
 - **WHEN** a barcode resolves to a food
-- **THEN** that food opens on the one food screen
+- **THEN** that food's panel opens with an add action
 - **AND** the search screen's query stays as it was
 
-### Requirement: The add flow lands on the one food screen
+### Requirement: The add flow lands on its food panel
 
-Choosing a food from search, or from the barcode scanner, SHALL open the single food screen described
-in `food-details`, with the meal the flow was started for as its target. The flow SHALL NOT draw its
-own copy of the food detail.
+Choosing a food from search, or from the barcode scanner, SHALL open that food's panel with the meal
+the flow was started for as its target, and the panel's add action SHALL store the entry in that meal.
+Whether that panel is the same composable the diary opens is `food-screen-unified`'s requirement, not
+this one's: today the add flow draws its own panel.
 
 #### Scenario: adding from search
 
 - **WHEN** a result is tapped
-- **THEN** the food screen opens with an add action
+- **THEN** the food's panel opens with an add action
 - **AND** the add action stores the entry in the target meal
 
 #### Scenario: adding from a barcode
 
 - **WHEN** a barcode resolves to a food
-- **THEN** the same food screen opens with the same add action
+- **THEN** the same panel opens with the same add action

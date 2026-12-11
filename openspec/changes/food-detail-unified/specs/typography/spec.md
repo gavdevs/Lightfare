@@ -75,9 +75,10 @@ highlighted. State SHALL be carried by ink — brighter for the current thing �
 ### Requirement: Kickers are the only grey caps
 
 Uppercase SHALL be reserved for `KICKER` and for labels the copy already carries in caps, and a
-`KICKER` SHALL be the only grey caps in a panel's body. Tracking is the SDK's, not the app's: `BODY`
-(`Fine`) and `ITEM` (`Copy`) carry the variants' own letter spacing, `KICKER` (`Detail`) carries none.
-The app SHALL NOT set tracking anywhere, because a letter-spacing literal is a size the map forbids.
+`KICKER` SHALL be the only grey caps that names a section — row labels and nutrient names are `BODY`
+and may be caps too. Tracking is the SDK's, not the app's: of the six roles only `BODY` (`Fine`) carries
+letter spacing; `KICKER` (`Detail`) and `ITEM` (`Copy`) carry none. The app SHALL NOT set tracking
+anywhere, because a letter-spacing literal is a size the map forbids.
 
 #### Scenario: a section label
 

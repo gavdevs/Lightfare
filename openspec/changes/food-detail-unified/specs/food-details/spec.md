@@ -32,7 +32,7 @@ of clearance from each mark.
 
 Each mark SHALL have a touch target of at least two grid units per side, at the panel's gutters. No
 food screen SHALL carry a second increment or decrement control: the band is the only one. The weight
-screen's own typed stepper is older than this change, is out of scope here, and is recorded in
+screen's own `-`/`+` text stepper is older than this change, is out of scope here, and is recorded in
 `food-screen-unified` as an open question.
 
 #### Scenario: nudging

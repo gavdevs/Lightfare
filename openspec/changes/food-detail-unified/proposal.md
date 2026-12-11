@@ -39,7 +39,7 @@ its own copy of the food detail, which is why the owner can see the same food la
 - **The amount row is rebuilt around a typing target, not a glyph.** A drawn minus and a drawn plus:
   same length, same stroke, drawn geometry rather than text, so they cannot differ. The whole middle
   band between them is one control that opens the number editor; the number sits centred in it, clear
-  of both marks. No other stepper exists in the app.
+  of both marks. No other stepper exists on a food screen.
 - **One food screen — deferred.** The owner approved one layout for both uses, and that is still the
   intent: adding from search and opening a logged entry must render the same file. That work is card
   G3 and carries its own change, `food-screen-unified`; it is **not** in this change, and this change

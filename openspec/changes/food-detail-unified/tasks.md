@@ -24,26 +24,15 @@ Five cards. The owner is testing on the phone between cards, so each one leaves 
 - [ ] G2.3 The band between them becomes one clickable region spanning the full content width; tapping
       anywhere in it — including above and below the number — opens the number editor. The number stays
       centred with at least one grid unit of clearance from each mark.
-- [ ] G2.4 Confirm no other stepper exists: `grep -rn "changeQuantity\|StepGlyph" tool/src/main/kotlin`
-      names only the one food screen.
+- [ ] G2.4 Confirm no food screen carries a second increment control: the amount band is the only one
+      there, and no `StepGlyph` or second `changeQuantity` sits beside it.
 - [ ] G2.5 Tests: the band's hit region covers the whole width (pure layout model or a fraction helper
       in `domain/`), and the two marks' dimensions are equal by construction — one constant pair.
 
-## Card G3 — one food screen
+## Card G3 — deferred
 
-- [ ] G3.1 Extract the entry detail panel into one composable used by both flows, with the food, the
-      amount state, the unit list and two callbacks only: `onAdd` and `onSave`/`onDelete`.
-- [ ] G3.2 The add flow navigates to that screen with the target meal, and its footer carries the add
-      action; the diary's entry route opens the same screen with trash and save. Kickers differ; nothing
-      else may.
-- [ ] G3.3 Delete the duplicate panel from `ui/AddScreen.kt`; the file keeps search, barcode, meal
-      choice and custom foods, and no food rendering of its own.
-- [ ] G3.4 One view model for the screen's amount/unit state, so both flows share the parse, the steps
-      and the notices. `ui/AmountEdit.kt` stays the only amount editor.
-- [ ] G3.5 Tests: a pure `FoodScreenUse` (add vs edit) that decides the kicker and the footer, and that
-      refuses any third combination; both flows produce the same unit list for the same food.
-- [ ] G3.6 Emulator: add a food from search, then open the same entry from the diary, and screenshot
-      both — they must be the same layout, differing only in footer and kicker.
+G3 (one food screen) is not in this change. Its requirements and its task list moved to change
+`food-screen-unified`; card `t_cdd51d78` stays blocked until the owner says go.
 
 ## Card G4 — search gives its width to results
 
