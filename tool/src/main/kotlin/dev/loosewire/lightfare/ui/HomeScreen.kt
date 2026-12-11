@@ -40,8 +40,6 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -265,7 +263,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
     @Composable
     private fun LoadingPane(modifier: Modifier = Modifier) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LightText("READING THE DIARY", variant = LightTextVariant.Detail, lighten = true)
+            RoleText("READING THE DIARY", role = Role.BODY, lighten = true)
         }
     }
 }
@@ -327,9 +325,9 @@ private fun HomePanel(
         }
 
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
@@ -352,15 +350,16 @@ private fun RemainingSection(
         SectionHeader(glyph = Glyph.FLAME, label = "TODAY · ${DayKey.shortLabel(today)}")
         Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
         Row(verticalAlignment = Alignment.Bottom) {
-            LightText(
+            RoleText(
                 text = remainingKcal?.let { Format.integer(it) } ?: "unknown",
-                variant = LightTextVariant.Heading,
+                role = Role.HERO,
+                figures = true,
                 maxLines = 1,
             )
             Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-            LightText(
+            RoleText(
                 text = "KCAL LEFT",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
             )
@@ -374,16 +373,18 @@ private fun RemainingSection(
         )
         Spacer(modifier = Modifier.height(2f.gridUnitsAsDp()))
         Row(modifier = Modifier.fillMaxWidth()) {
-            LightText(
+            RoleText(
                 text = consumedKcal?.let { "${Format.integer(it)} IN" } ?: "INTAKE UNKNOWN",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
             )
             Spacer(modifier = Modifier.weight(1f))
-            LightText(
+            RoleText(
                 text = if (goalKcal > 0.0) "OF ${Format.integer(goalKcal)} KCAL" else "NO GOAL",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
             )
         }
     }
@@ -421,10 +422,11 @@ private fun MacrosSection(totals: NutrientAmounts, targets: DailyTargets?) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
+            RoleText(
                 text = "NET CARBS $netCarbAmount$netCarbState",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
@@ -459,22 +461,24 @@ private fun MacroLine(
                 .background(shade.contentColor()),
         )
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        LightText(
+        RoleText(
             text = label,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = Format.grams(amount),
-            variant = LightTextVariant.Paragraph,
+            role = Role.BODY,
+            figures = true,
             maxLines = 1,
         )
-        LightText(
+        RoleText(
             text = if (target != null) " / ${Format.grams(target)} G" else " G",
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
             maxLines = 1,
         )
     }
@@ -495,15 +499,17 @@ private fun WaterSection(
             glyph = Glyph.DROP,
             label = "WATER",
             trailing = {
-                LightText(
+                RoleText(
                     text = Units.formatVolume(waterMl, unitSystem),
-                    variant = LightTextVariant.Paragraph,
+                    role = Role.BODY,
+                    figures = true,
                     maxLines = 1,
                 )
-                LightText(
+                RoleText(
                     text = " / ${Units.formatVolume(goalMl, unitSystem)}",
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
+                    figures = true,
                     maxLines = 1,
                 )
             },
@@ -530,9 +536,10 @@ private fun WaterSection(
             }
             if (scale.overflow > 0) {
                 Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-                LightText(
+                RoleText(
                     text = "+${scale.overflow}",
-                    variant = LightTextVariant.Copy,
+                    role = Role.BODY,
+                    figures = true,
                     maxLines = 1,
                 )
             }
@@ -544,17 +551,18 @@ private fun WaterSection(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
+            RoleText(
                 text = "${scale.blocks.size} × ${Units.formatVolume(containerMl, unitSystem)} · " +
                     "TAP SETS · WHEEL ADDS",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            LightText(
+            RoleText(
                 text = "CUSTOM",
-                variant = LightTextVariant.Detail,
+                role = Role.ITEM,
                 modifier = Modifier
                     .lightClickable(onClick = onCustom)
                     .semantics { contentDescription = Water.CUSTOM_HOLD_DESCRIPTION }
@@ -656,27 +664,29 @@ private fun MicronutrientRow(status: NutrientStatus) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom,
         ) {
-            LightText(
+            RoleText(
                 text = status.definition.label.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 maxLines = 1,
                 modifier = Modifier.weight(1.2f),
             )
-            LightText(
+            RoleText(
                 text = Format.microValue(status),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
+                figures = true,
                 align = TextAlign.End,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            LightText(
+            RoleText(
                 text = Format.percent(status),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 align = TextAlign.End,
                 lighten = true,
+                figures = true,
                 maxLines = 1,
-                modifier = Modifier.width(2.5f.gridUnitsAsDp()),
+                modifier = Modifier.width(3f.gridUnitsAsDp()),
             )
         }
         Spacer(modifier = Modifier.height(0.05f.gridUnitsAsDp()))
@@ -692,16 +702,18 @@ private fun WeekSection(points: List<SparkPoint>, goalKcal: Double, today: Strin
         SparklineChart(points = points, goalKcal = goalKcal, today = today)
         Spacer(modifier = Modifier.height(0.6f.gridUnitsAsDp()))
         Row(modifier = Modifier.fillMaxWidth()) {
-            LightText(
+            RoleText(
                 text = if (goalKcal > 0.0) "GOAL ${Format.integer(goalKcal)}" else "NO GOAL",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
             )
             Spacer(modifier = Modifier.weight(1f))
-            LightText(
+            RoleText(
                 text = "${points.count { it.kcal != null }} OF 7 DAYS",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
+                figures = true,
             )
         }
     }

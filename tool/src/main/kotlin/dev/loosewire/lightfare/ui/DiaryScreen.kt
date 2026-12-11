@@ -23,8 +23,6 @@ import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -199,7 +197,7 @@ class DiaryScreen(
 
                 if (!state.loaded) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        LightText("READING THE DAY", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING THE DAY", role = Role.BODY, lighten = true)
                     }
                 } else {
                     FareScroll(
@@ -236,9 +234,9 @@ class DiaryScreen(
                             )
                         }
                         state.error?.let {
-                            LightText(
+                            RoleText(
                                 text = it.uppercase(),
-                                variant = LightTextVariant.Detail,
+                                role = Role.BODY,
                                 lighten = true,
                                 modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
                             )
@@ -279,9 +277,9 @@ private fun DayNav(
             modifier = Modifier.align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
+            RoleText(
                 text = "‹",
-                variant = LightTextVariant.Heading,
+                role = Role.ITEM,
                 modifier = Modifier
                     .lightClickable(onClick = onPrevious)
                     .padding(horizontal = 0.5f.gridUnitsAsDp()),
@@ -296,9 +294,9 @@ private fun DayNav(
                     .lightClickable(onClick = onToday)
                     .padding(horizontal = 0.5f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),
             )
-            LightText(
+            RoleText(
                 text = "›",
-                variant = LightTextVariant.Heading,
+                role = Role.ITEM,
                 modifier = Modifier
                     .lightClickable(onClick = onNext)
                     .padding(horizontal = 0.5f.gridUnitsAsDp()),
@@ -351,23 +349,24 @@ private fun MealSection(
                 Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
                 GlyphIcon(mealGlyph(meal))
                 Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-                LightText(
+                RoleText(
                     text = Meals.label(meal).uppercase(),
-                    variant = LightTextVariant.Fine,
+                    role = Role.ITEM,
                     modifier = Modifier.weight(1f),
                 )
-                LightText(
+                RoleText(
                     text = "${entries.size} · ${Format.integer(kcal)} KCAL",
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
+                    figures = true,
                 )
             }
             if (editable) {
                 // The separator belongs to neither target; the plus opens the add screen only.
                 Spacer(modifier = Modifier.width(1f.gridUnitsAsDp()))
-                LightText(
+                RoleText(
                     text = "+",
-                    variant = LightTextVariant.Heading,
+                    role = Role.ITEM,
                     modifier = Modifier
                         .semantics {
                             contentDescription = "Add food to ${Meals.label(meal)}"
@@ -386,9 +385,9 @@ private fun MealSection(
         if (open) {
             Hairline()
             DiaryAccordion.emptyLabel(entries.size, skipped)?.let { label ->
-                LightText(
+                RoleText(
                     text = label,
-                    variant = LightTextVariant.Detail,
+                    role = Role.BODY,
                     lighten = true,
                     modifier = Modifier.padding(vertical = 0.75f.gridUnitsAsDp()),
                 )
@@ -406,9 +405,9 @@ private fun MealSection(
                     .padding(vertical = 0.75f.gridUnitsAsDp()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LightText(
+                RoleText(
                     text = if (skipped) "UNSKIP" else "SKIP",
-                    variant = LightTextVariant.Detail,
+                    role = Role.ITEM,
                     modifier = Modifier.lightClickable(onClick = onSkip),
                 )
             }
@@ -436,24 +435,25 @@ private fun EntryRow(
             .padding(vertical = 0.6f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LightText(
+        RoleText(
             text = entry.name,
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        LightText(
+        RoleText(
             text = "${Format.quantity(shown.amount)} ${shown.label.uppercase()} · " +
                 (entry.energyKcal?.let { "${Format.integer(it)} KCAL" } ?: "UNKNOWN"),
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
         )
         Spacer(modifier = Modifier.width(0.5f.gridUnitsAsDp()))
-        LightText(
+        RoleText(
             text = "›",
-            variant = LightTextVariant.Detail,
+            role = Role.ITEM,
             lighten = true,
         )
     }

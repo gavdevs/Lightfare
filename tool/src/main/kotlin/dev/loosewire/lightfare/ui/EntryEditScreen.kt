@@ -21,8 +21,6 @@ import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeColors
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -327,16 +325,16 @@ class EntryEditScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText("READING THE FOOD", variant = LightTextVariant.Detail, lighten = true)
+                        RoleText("READING THE FOOD", role = Role.BODY, lighten = true)
                     }
 
                     entry == null -> Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LightText(
+                        RoleText(
                             text = (state.error ?: "ENTRY NOT FOUND").uppercase(Locale.US),
-                            variant = LightTextVariant.Detail,
+                            role = Role.BODY,
                             lighten = true,
                         )
                     }
@@ -413,15 +411,15 @@ private fun DetailPanel(
             .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
     ) {
         Spacer(modifier = Modifier.height(0.5f.gridUnitsAsDp()))
-        LightText(entry.name, variant = LightTextVariant.Heading, maxLines = 3)
+        RoleText(entry.name, role = Role.TITLE, maxLines = 3)
         Kicker(
             "${Meals.label(entry.meal).uppercase(Locale.US)} · ${DayKey.shortLabel(entry.date)} · " +
                 amountText(state.quantity, state.unit),
         )
         if (state.confirmDelete) {
-            LightText(
+            RoleText(
                 text = "CONFIRM DELETE · PRESS TRASH AGAIN",
-                variant = LightTextVariant.Copy,
+                role = Role.BODY,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
@@ -429,28 +427,29 @@ private fun DetailPanel(
         Hairline()
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
-        LightText(
+        RoleText(
             text = "${amounts.energyKcal?.let { Format.integer(it) } ?: "UNKNOWN"} KCAL",
-            variant = LightTextVariant.Subheading,
+            role = Role.HERO,
+            figures = true,
         )
-        LightText(
+        RoleText(
             text = listOf(
                 macro("P", amounts.proteinG),
                 macro("C", amounts.carbohydrateG),
                 macro("F", amounts.fatG),
             ).joinToString(" · "),
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
+            figures = true,
         )
 
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
         Hairline()
         Spacer(modifier = Modifier.height(0.75f.gridUnitsAsDp()))
 
-        LightText(
+        RoleText(
             text = "AMOUNT",
-            variant = LightTextVariant.Detail,
-            lighten = true,
+            role = Role.KICKER,
         )
         AmountBand(
             value = amountText(state.quantity, state.unit),
@@ -461,7 +460,11 @@ private fun DetailPanel(
         )
 
         if (equivalents.isNotEmpty()) {
-            Kicker("= ${equivalents.joinToString(" · ")}")
+            RoleText(
+                text = "= ${equivalents.joinToString(" · ")}",
+                role = Role.CAPTION,
+                figures = true,
+            )
         }
 
         Row(
@@ -470,15 +473,15 @@ private fun DetailPanel(
                 .padding(vertical = 0.75f.gridUnitsAsDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(
+            RoleText(
                 text = "UNIT",
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.weight(1f),
             )
-            LightText(
+            RoleText(
                 text = Choices.entryLabel(state.unit) + " ▾",
-                variant = LightTextVariant.Copy,
+                role = Role.BODY,
                 modifier = Modifier.lightClickable(onClick = onChooseUnit),
             )
         }
@@ -502,24 +505,28 @@ private fun DetailPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Kicker("SOURCE", modifier = Modifier.weight(1f))
-            LightText(state.source, variant = LightTextVariant.Detail)
+            RoleText(state.source, role = Role.BODY)
         }
         if (entry.remoteFoodId != null) {
-            LightText(
+            RoleText(
                 text = FoodSource.FAT_SECRET_CREDIT,
-                variant = LightTextVariant.Detail,
+                role = Role.CAPTION,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
             )
         }
         if (state.servingGrams > 0.0) {
-            Kicker("1 SVC = ${Format.grams(state.servingGrams)} G")
+            RoleText(
+                text = "1 SVC = ${Format.grams(state.servingGrams)} G",
+                role = Role.CAPTION,
+                figures = true,
+            )
         }
 
         state.error?.let {
-            LightText(
+            RoleText(
                 text = it.uppercase(Locale.US),
-                variant = LightTextVariant.Detail,
+                role = Role.BODY,
                 lighten = true,
                 modifier = Modifier.padding(top = 0.75f.gridUnitsAsDp()),
             )
@@ -553,27 +560,29 @@ private fun NutrientRow(status: NutrientStatus) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
     ) {
-        LightText(
+        RoleText(
             text = status.definition.label.uppercase(Locale.US),
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             lighten = true,
             maxLines = 1,
             modifier = Modifier.weight(1.2f),
         )
-        LightText(
+        RoleText(
             text = Format.nutrientValue(status),
-            variant = LightTextVariant.Copy,
+            role = Role.BODY,
+            figures = true,
             align = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        LightText(
+        RoleText(
             text = Format.percent(status),
-            variant = LightTextVariant.Detail,
+            role = Role.BODY,
             align = TextAlign.End,
             lighten = true,
+            figures = true,
             maxLines = 1,
-            modifier = Modifier.width(2.5f.gridUnitsAsDp()),
+            modifier = Modifier.width(3f.gridUnitsAsDp()),
         )
     }
 }
