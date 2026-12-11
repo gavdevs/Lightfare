@@ -595,6 +595,7 @@ class AddScreen(
                         onSelect = viewModel::select,
                         editText = searchEditor,
                         onBarcode = openBarcode,
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
 
                     // A chosen food asks for its meal before the amount.
@@ -603,6 +604,7 @@ class AddScreen(
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
                         onWeight = {},
+                        reservesQuickAdd = carriesQuickAdd(panel),
                         showWeight = false,
                     )
 
@@ -615,6 +617,7 @@ class AddScreen(
                                 { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
                             ) { viewModel.refreshWeight() }
                         },
+                        reservesQuickAdd = carriesQuickAdd(panel),
                         showHeading = false,
                     )
 
@@ -627,6 +630,7 @@ class AddScreen(
                         onBarcode = openBarcode,
                         copyLabel = copyLabel,
                         onCopy = openCopy,
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
 
                     else -> ServingPanel(
@@ -665,6 +669,7 @@ class AddScreen(
                                 },
                             ) { index -> viewModel.chooseServing(index) }
                         },
+                        reservesQuickAdd = carriesQuickAdd(panel),
                     )
                 }
             }
@@ -693,6 +698,8 @@ private fun MealPickerPanel(
     modifier: Modifier,
     onMeal: (String) -> Unit,
     onWeight: () -> Unit,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
     /** Quick add carries today's weigh-in; the library's meal step only chooses a meal. */
     showWeight: Boolean = true,
     /**
@@ -730,7 +737,9 @@ private fun MealPickerPanel(
             }
             Hairline()
         }
-        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }
 
@@ -826,6 +835,8 @@ private fun SearchPanel(
     /** The copy row is offered only when the previous day has entries for the chosen meal. */
     copyLabel: String? = null,
     onCopy: (() -> Unit)? = null,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -964,7 +975,9 @@ private fun SearchPanel(
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
-        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }
 
@@ -1016,6 +1029,8 @@ private fun ServingPanel(
     onEditAmount: () -> Unit,
     onChooseUnit: () -> Unit,
     onChooseServing: () -> Unit,
+    /** The library draws the plus; the plain add flow does not, so it reserves nothing. */
+    reservesQuickAdd: Boolean = false,
 ) {
     val serving = state.servingOf(choice)
     val amounts = choice.per100g.forGrams(state.grams)
@@ -1146,6 +1161,8 @@ private fun ServingPanel(
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }
-        Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        if (reservesQuickAdd) {
+            Spacer(modifier = Modifier.height(QUICK_ADD_RESERVE_UNITS.gridUnitsAsDp()))
+        }
     }
 }
