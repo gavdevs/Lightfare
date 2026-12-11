@@ -44,7 +44,7 @@ class FooterNavigationTest {
     fun theDiarySlotIsADestinationOnToday() {
         val door = diaryDoor()
 
-        assertEquals(Panel.DIARY, footerTarget(FooterSlot.DIARY))
+        assertEquals(Panel.DIARY, footerTarget(FooterSlot.DIARY, fastingFeatureOn = true))
         assertEquals(listOf(Panel.DIARY), door.history.panels)
         assertEquals(DayKey.today(), door.date)
     }

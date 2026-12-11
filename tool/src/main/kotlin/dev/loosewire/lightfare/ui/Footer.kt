@@ -102,7 +102,7 @@ fun routeAllowed(target: Panel, fastingFeatureOn: Boolean): Boolean =
     fastingFeatureOn || target != Panel.FAST
 
 /** The panel a navigation slot opens; the item view's two controls open none. */
-fun footerTarget(slot: FooterSlot, fastingFeatureOn: Boolean = true): Panel? {
+fun footerTarget(slot: FooterSlot, fastingFeatureOn: Boolean): Panel? {
     val target = when (slot) {
         FooterSlot.HOME -> Panel.HOME
         FooterSlot.DIARY -> Panel.DIARY
