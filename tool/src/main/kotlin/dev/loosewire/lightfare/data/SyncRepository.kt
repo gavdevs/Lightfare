@@ -89,6 +89,7 @@ internal fun ServerEntry.toEntryEntity(): EntryEntity? {
 
 /** Adopting the server's row keeps the local id, so any later mark still points at the row. */
 internal fun EntryEntity.adopt(entry: ServerEntry): EntryEntity = copy(
+    meal = SyncMeals.fromWire(entry.meal) ?: meal,
     name = entry.name,
     grams = entry.grams,
     quantity = entry.grams,
