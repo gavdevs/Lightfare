@@ -21,12 +21,11 @@ This change is card G3 on the `lightfare` board (`t_cdd51d78`, blocked awaiting 
 - `AddScreen` and `EntryEditScreen` keep their own view models for search and for the entry, but the
   panel itself is one composable and one geometry.
 
-## Open question, recorded
+## Settled: one stepper for the whole app
 
-`WeightEntryScreen` draws its own `-` / `+` as text. That predates the amount band and it is not this
-change's to settle: either the weight stepper moves onto the band, or the band's "only stepper" rule is
-written as a food-screen rule. The owner decides; until then the food-details delta claims only the
-food screens.
+`WeightEntryScreen` still draws its own `-` / `+` as text, from before the amount band existed. The
+owner settled it on 2026-12-11: those marks move onto the band too, so the band is the app's only
+stepper — equal drawn marks, and the middle of the band opens the keyboard.
 
 ## Out of scope
 
