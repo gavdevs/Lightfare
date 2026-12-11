@@ -23,9 +23,7 @@ class SyncQueueTest {
 
     @Test
     fun anEditAlwaysQueuesTheRowAgain() {
-        assertEquals(SyncState.QUEUED, SyncQueue.edited(SyncState.REJECTED))
-        assertEquals(SyncState.QUEUED, SyncQueue.edited(SyncState.PUSHED))
-        assertEquals(SyncState.QUEUED, SyncQueue.edited(SyncState.QUEUED))
+        assertEquals(SyncState.QUEUED, SyncQueue.edited())
     }
 
     @Test

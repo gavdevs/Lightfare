@@ -91,10 +91,9 @@ object SyncQueue {
 
     /**
      * Any local edit queues the row again. A rejection is final only until the row is edited;
-     * editing a pushed row is also a new client change. The old state never survives.
+     * editing a pushed row is also a new client change. The prior state is deliberately discarded.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun edited(state: SyncState): SyncState = SyncState.QUEUED
+    fun edited(): SyncState = SyncState.QUEUED
 }
 
 /** The wire vocabulary is lowercase and `SNACKS` is `snack`; an unknown value is never guessed. */
