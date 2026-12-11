@@ -65,10 +65,14 @@ import dev.loosewire.lightfare.domain.NutrientStatus
 import dev.loosewire.lightfare.domain.Nutrients
 import dev.loosewire.lightfare.domain.SparkPoint
 import dev.loosewire.lightfare.domain.Sparkline
+import dev.loosewire.lightfare.domain.SyncForeground
+import dev.loosewire.lightfare.domain.SyncGate
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
 import dev.loosewire.lightfare.domain.WaterBlock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +93,7 @@ data class HomeState(
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val weekKcal: Map<String, Double?> = emptyMap(),
     val hasEntries: Boolean = false,
+    val targetsFromServer: Boolean = false,
     val error: String? = null,
 )
 
@@ -97,6 +102,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
     val state: StateFlow<HomeState> = _state.asStateFlow()
     private var generation = 0
     private val waterWrites = Mutex()
+    private var syncJob: Job? = null
 
     /** Sensor notches banked until a full detent; the Pixart sensor emits two per detent. */
     private var wheelNotches = 0
@@ -107,7 +113,53 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
 
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         refresh()
+        syncIfDue()
     }
+
+    override fun onAppPause() {
+        syncJob?.cancel()
+        syncJob = null
+    }
+
+    /**
+     * The same single foreground attempt Settings runs. Both share the process debounce, so
+     * opening one then the other in the same minute issues one request, not two.
+     */
+    private fun syncIfDue() {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val gate = withContext(Dispatchers.IO) {
+                val config = repository.config()
+                Gate(
+                    enabled = config.enabled,
+                    hasOrigin = config.origin != null,
+                    pending = repository.pendingCount(),
+                    lastAttemptAt = repository.syncLastAttemptAt(),
+                )
+            }
+            if (!SyncGate.shouldAttempt(gate.enabled, gate.hasOrigin, gate.pending, gate.lastAttemptAt, now)) {
+                return@launch
+            }
+            if (!SyncGate.shouldStartAfterRecentAttempt(gate.lastAttemptAt, now)) return@launch
+            if (!SyncForeground.start(now)) return@launch
+            try {
+                withContext(Dispatchers.IO) { repository.syncEngine().run() }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The queue and its row text are the report; home stays readable either way.
+            }
+            refresh()
+        }
+    }
+
+    private data class Gate(
+        val enabled: Boolean,
+        val hasOrigin: Boolean,
+        val pending: Int,
+        val lastAttemptAt: Long?,
+    )
 
     fun refresh() {
         val request = ++generation
@@ -179,6 +231,7 @@ class HomeViewModel(private val repository: DiaryRepository) : LightViewModel<Un
             unitSystem = settings.unitSystem(),
             weekKcal = repository.kcalByDay(Sparkline.datesEnding(today)),
             hasEntries = ledger.hasEntries,
+            targetsFromServer = repository.syncTargetsFromServer(),
         )
     }
 }
@@ -298,6 +351,7 @@ private fun HomePanel(
                     consumedKcal = consumed,
                     goalKcal = goalKcal,
                     rail = rail,
+                    targetsFromServer = state.targetsFromServer,
                     onOpen = onDiary,
                 )
 
@@ -343,6 +397,7 @@ private fun RemainingSection(
     consumedKcal: Double?,
     goalKcal: Double,
     rail: GaugeReading?,
+    targetsFromServer: Boolean,
     onOpen: () -> Unit,
 ) {
     // The block draws exactly as before; only its touch makes it the diary's door.
@@ -386,6 +441,10 @@ private fun RemainingSection(
                 lighten = true,
                 figures = true,
             )
+        }
+        if (targetsFromServer) {
+            Spacer(modifier = Modifier.height(0.4f.gridUnitsAsDp()))
+            Kicker("TARGETS FROM SERVER")
         }
     }
 }

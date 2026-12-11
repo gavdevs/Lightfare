@@ -53,10 +53,15 @@ import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
 import dev.loosewire.lightfare.domain.GoalDirection
 import dev.loosewire.lightfare.domain.GoalRate
+import dev.loosewire.lightfare.domain.ServerOrigin
 import dev.loosewire.lightfare.domain.Sex
+import dev.loosewire.lightfare.domain.SyncForeground
+import dev.loosewire.lightfare.domain.SyncGate
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +75,10 @@ private data class LoadedSettings(
     val targets: DailyTargets,
     val files: List<String>,
     val alertsAllowed: Boolean,
+    val syncOrigin: String?,
+    val syncOn: Boolean,
+    val syncTokenSet: Boolean,
+    val syncStatus: String,
 )
 
 data class SettingsState(
@@ -81,8 +90,15 @@ data class SettingsState(
     val confirmClear: Boolean = false,
     val importFile: String? = null,
     val importPreview: ImportPreview? = null,
-    /** The disclosure panel replaced the list: only its TURN ON stores the setting. */
+    /** The Fat Secret disclosure replaced the list: only its TURN ON stores the setting. */
     val disclosureOpen: Boolean = false,
+    val syncOrigin: String? = null,
+    val syncOn: Boolean = false,
+    val syncTokenSet: Boolean = false,
+    val syncStatus: String = "OFF",
+    val syncBusy: Boolean = false,
+    /** The self-hosted sync disclosure; it closes before the Fat Secret one on back. */
+    val syncDisclosureOpen: Boolean = false,
     val message: String? = null,
     val error: String? = null,
 )
@@ -99,19 +115,33 @@ class SettingsViewModel(
         refresh()
     }
 
+    private var syncJob: Job? = null
+
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         refresh()
+        syncIfDue()
+    }
+
+    override fun onAppPause() {
+        syncJob?.cancel()
+        syncJob = null
+        _state.update { it.copy(syncBusy = false) }
     }
 
     fun refresh() {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    val config = diary.config()
                     LoadedSettings(
                         settings = diary.settings(),
                         targets = diary.targets(),
                         files = files.list(),
                         alertsAllowed = diary.alertsAvailable(),
+                        syncOrigin = config.origin,
+                        syncOn = config.enabled,
+                        syncTokenSet = config.token != null,
+                        syncStatus = diary.syncStatusLine(System.currentTimeMillis()),
                     )
                 }
             }
@@ -123,6 +153,10 @@ class SettingsViewModel(
                         targets = loaded.targets,
                         alertsAllowed = loaded.alertsAllowed,
                         files = loaded.files,
+                        syncOrigin = loaded.syncOrigin,
+                        syncOn = loaded.syncOn,
+                        syncTokenSet = loaded.syncTokenSet,
+                        syncStatus = loaded.syncStatus,
                         error = null,
                     )
                 }
@@ -133,6 +167,131 @@ class SettingsViewModel(
             }
         }
     }
+
+    /**
+     * The section's only setters. Normalisation happens before anything is stored: a refusal
+     * changes no row and the exact message is the one line the entry screen shows.
+     */
+    fun saveSyncOrigin(raw: String) {
+        val origin = try {
+            ServerOrigin.normalize(raw)
+        } catch (error: IllegalArgumentException) {
+            reportError(error.message ?: "Enter an http:// or https:// server origin.")
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { diary.saveSyncOrigin(origin) }
+            }
+            result.onSuccess {
+                _state.update {
+                    it.copy(
+                        syncOrigin = origin,
+                        syncDisclosureOpen = true,
+                        message = null,
+                        error = null,
+                    )
+                }
+            }.onFailure { reportError(it.message ?: "Could not save the server origin") }
+        }
+    }
+
+    fun saveSyncToken(raw: String) {
+        val token = raw.trim().ifEmpty { null }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { diary.saveSyncToken(token) }
+            }
+            result.onSuccess {
+                _state.update { it.copy(syncTokenSet = token != null, error = null) }
+            }.onFailure { reportError(it.message ?: "Could not save the token") }
+        }
+    }
+
+    fun openSyncDisclosure() {
+        _state.update { it.copy(syncDisclosureOpen = true, message = null, error = null) }
+    }
+
+    fun cancelSyncDisclosure() {
+        _state.update { it.copy(syncDisclosureOpen = false) }
+    }
+
+    fun enableSync() {
+        _state.update { it.copy(syncDisclosureOpen = false) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { diary.saveSyncEnabled(true) }
+            }
+            result.onSuccess {
+                _state.update { it.copy(syncOn = true, syncStatus = "ON", error = null) }
+            }.onFailure { reportError(it.message ?: "Could not turn sync on") }
+        }
+    }
+
+    /** Turning it off is immediate and keeps the origin: turning it back on needs no retyping. */
+    fun disableSync() {
+        syncJob?.cancel()
+        syncJob = null
+        _state.update { it.copy(syncBusy = false) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { diary.saveSyncEnabled(false) }
+            }
+            result.onSuccess {
+                _state.update { it.copy(syncOn = false, syncStatus = "OFF", error = null) }
+            }.onFailure { reportError(it.message ?: "Could not turn sync off") }
+        }
+    }
+
+    /** The explicit trigger: one attempt, regardless of the foreground hour gate. */
+    fun syncNow() {
+        if (!_state.value.syncOn) return
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch { runSync() }
+    }
+
+    private fun syncIfDue() {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val gate = withContext(Dispatchers.IO) {
+                val config = diary.config()
+                SyncGateInput(
+                    enabled = config.enabled,
+                    hasOrigin = config.origin != null,
+                    pending = diary.pendingCount(),
+                    lastAttemptAt = diary.syncLastAttemptAt(),
+                )
+            }
+            if (!SyncGate.shouldAttempt(gate.enabled, gate.hasOrigin, gate.pending, gate.lastAttemptAt, now)) {
+                return@launch
+            }
+            if (!SyncGate.shouldStartAfterRecentAttempt(gate.lastAttemptAt, now)) return@launch
+            if (!SyncForeground.start(now)) return@launch
+            runSync()
+        }
+    }
+
+    private suspend fun runSync() {
+        _state.update { it.copy(syncBusy = true) }
+        try {
+            withContext(Dispatchers.IO) { diary.syncEngine().run() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // The failure is already a row text; no dialog, no local rollback.
+        } finally {
+            _state.update { it.copy(syncBusy = false) }
+        }
+        refresh()
+    }
+
+    private data class SyncGateInput(
+        val enabled: Boolean,
+        val hasOrigin: Boolean,
+        val pending: Int,
+        val lastAttemptAt: Long?,
+    )
 
     fun chooseUnitSystem(value: Units.UnitSystem) {
         update { it.copy(unitSystem = value.name) }
@@ -413,7 +572,11 @@ class SettingsScreen(
                 PanelTopBar(
                     title = "SETTINGS",
                     onBack = {
-                        if (state.disclosureOpen) viewModel.cancelFatSecretDisclosure() else goBack()
+                        when {
+                            state.syncDisclosureOpen -> viewModel.cancelSyncDisclosure()
+                            state.disclosureOpen -> viewModel.cancelFatSecretDisclosure()
+                            else -> goBack()
+                        }
                     },
                 )
 
@@ -424,6 +587,13 @@ class SettingsScreen(
                     ) {
                         RoleText("READING SETTINGS", role = Role.BODY, lighten = true)
                     }
+                } else if (state.syncDisclosureOpen) {
+                    SyncDisclosure(
+                        state = state,
+                        modifier = Modifier.weight(1f),
+                        onToken = ::editSyncToken,
+                        onTurnOn = viewModel::enableSync,
+                    )
                 } else if (state.disclosureOpen) {
                     FatSecretDisclosure(
                         modifier = Modifier.weight(1f),
@@ -549,6 +719,15 @@ class SettingsScreen(
                                 state.settings.waterContainerMl,
                             ) { value -> viewModel.setWaterContainerMl(value) }
                         },
+                        onSyncOrigin = ::editSyncOrigin,
+                        onSyncRow = {
+                            when {
+                                state.syncOn -> viewModel.disableSync()
+                                state.syncOrigin == null -> editSyncOrigin()
+                                else -> viewModel.openSyncDisclosure()
+                            }
+                        },
+                        onSyncNow = viewModel::syncNow,
                         onExport = viewModel::export,
                         onImport = viewModel::previewImport,
                         onClearRequest = viewModel::requestClear,
@@ -557,7 +736,7 @@ class SettingsScreen(
                     )
                 }
 
-                if (state.importPreview != null && !state.disclosureOpen) {
+                if (state.importPreview != null && !state.disclosureOpen && !state.syncDisclosureOpen) {
                     LightBottomBar(
                         items = listOf(
                             LightBarButton.Text(text = "CANCEL", onClick = viewModel::cancelImport),
@@ -578,6 +757,29 @@ class SettingsScreen(
     private fun <T> pick(title: String, set: ChoiceSet<T>, apply: (T) -> Unit) {
         navigateTo({ PickerScreen(it, title, set.labels, set.selectedIndex) }) { index ->
             set.values.getOrNull(index)?.let(apply)
+        }
+    }
+
+    private fun editSyncOrigin() {
+        editText(
+            title = "Server origin",
+            text = viewModel.state.value.syncOrigin ?: "http://",
+            singleLine = true,
+            submitLabel = "SAVE",
+        ) { result ->
+            if (result is LightTextEditResult.Submitted) viewModel.saveSyncOrigin(result.text)
+        }
+    }
+
+    private fun editSyncToken() {
+        editText(
+            title = "Server token",
+            text = "",
+            singleLine = true,
+            password = true,
+            submitLabel = "SAVE",
+        ) { result ->
+            if (result is LightTextEditResult.Submitted) viewModel.saveSyncToken(result.text)
         }
     }
 
@@ -621,6 +823,9 @@ private fun SettingsPanel(
     onWaterGoal: () -> Unit,
     onWaterContainer: () -> Unit,
     onWaterContainerEdit: () -> Unit,
+    onSyncOrigin: () -> Unit,
+    onSyncRow: () -> Unit,
+    onSyncNow: () -> Unit,
     onExport: () -> Unit,
     onImport: (String) -> Unit,
     onClearRequest: () -> Unit,
@@ -741,7 +946,7 @@ private fun SettingsPanel(
             }
         }
 
-        GroupTitle("DATA")
+        GroupTitle("NETWORK")
         SettingRow(
             label = "FAT SECRET SEARCH",
             value = if (settings.fatSecretEnabled) "ON" else "OFF",
@@ -754,6 +959,32 @@ private fun SettingsPanel(
                 "Searches only the foods on this phone."
             },
         )
+
+        GroupTitle("SELF-HOSTED SYNC")
+        SettingRow(
+            label = "SERVER",
+            value = state.syncOrigin ?: "NOT SET",
+            onClick = onSyncOrigin,
+        )
+        SettingRow(
+            label = "SYNC",
+            value = if (state.syncOn) "ON" else "OFF",
+            onClick = onSyncRow,
+        )
+        SettingRow(
+            label = "SYNC NOW",
+            value = when {
+                state.syncBusy -> "SYNCING"
+                !state.syncOn -> "OFF"
+                else -> state.syncStatus
+            },
+            onClick = if (state.syncOn) onSyncNow else null,
+        )
+        if (!state.syncOn) {
+            Note("Nothing leaves the phone while this is off.")
+        }
+
+        GroupTitle("DATA")
         SettingRow("EXPORT JSON", "TAP TO WRITE", onExport)
         if (state.files.isEmpty()) {
             SettingRow("IMPORT JSON", "NO EXPORT FILES YET", null)
@@ -848,6 +1079,52 @@ private fun FatSecretDisclosure(modifier: Modifier, onTurnOn: () -> Unit) {
         DisclosureLine(
             "Your meals, weight, fasts, water and history stay on this phone and are never sent.",
         )
+
+        Spacer(modifier = Modifier.height(1.5f.gridUnitsAsDp()))
+        SettingRow(label = "TURN ON", value = "", onClick = onTurnOn)
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+    }
+}
+
+/**
+ * The same promise shape as the Fat Secret panel: one heading, one line per thing that leaves,
+ * one line for what never does, then the single control that stores the opt-in.
+ */
+@Composable
+private fun SyncDisclosure(
+    state: SettingsState,
+    modifier: Modifier,
+    onToken: () -> Unit,
+    onTurnOn: () -> Unit,
+) {
+    FareScroll(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
+    ) {
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        LightText(text = "BEFORE YOU TURN THIS ON", variant = LightTextVariant.Copy)
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "Food entries leave with their grams and nutrients: what you ate, on which day and at which meal.",
+        )
+        DisclosureLine("Water totals leave with the day they belong to.")
+        DisclosureLine("Weigh-ins leave with the day they were taken.")
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        DisclosureLine(
+            "The food catalogue, Fat Secret cache rows, fasts, meal skips and custom foods never leave this phone.",
+        )
+        DisclosureLine("They go only to the server you named, and nowhere else.")
+
+        Spacer(modifier = Modifier.height(1f.gridUnitsAsDp()))
+        SettingRow(
+            label = "TOKEN",
+            value = if (state.syncTokenSet) "SET · TAP TO CHANGE" else "NOT SET",
+            onClick = onToken,
+        )
+        Note("Only if your server asks for one.")
 
         Spacer(modifier = Modifier.height(1.5f.gridUnitsAsDp()))
         SettingRow(label = "TURN ON", value = "", onClick = onTurnOn)
