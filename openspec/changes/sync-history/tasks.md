@@ -5,24 +5,24 @@ phone can ask for 31 days today, but a past day is only visible once the server 
 
 ## 1. Window
 
-- [ ] `SYNC NOW` pulls 31 days (`from = today − 30`); the automatic foreground attempt keeps 7
-- [ ] one request, not 31; the day list arrives in a single `device.days` response
-- [ ] unit test: window constants per trigger, and that the automatic path never exceeds 7
+- [x] `SYNC NOW` pulls 31 days (`from = today − 30`); the automatic foreground attempt keeps 7
+- [x] one request, not 31; the day list arrives in a single `device.days` response
+- [x] unit test: window constants per trigger, and that the automatic path never exceeds 7
 
 ## 2. Day pull
 
-- [ ] `SYNC DAY` on the diary day bar: drawn only when sync is on and the open day has no entries
-- [ ] reads `device.days` with `from = to = the open date`, applies the same five reconcile rules
-- [ ] reads `SYNCING` while in flight; one failure line on the existing sync row, no dialog
-- [ ] the control disappears once the day holds entries
-- [ ] wheel focus order: the day bar action is reachable and does not steal the date's press
+- [x] `SYNC DAY` on the diary day bar: drawn only when sync is on and the open day has no entries
+- [x] reads `device.days` with `from = to = the open date`, applies the same five reconcile rules
+- [x] reads `SYNCING` while in flight; one failure line on the existing sync row, no dialog
+- [x] the control disappears once the day holds entries
+- [x] wheel focus order: the day bar action is reachable and does not steal the date's press
 
 ## 3. Adopted rows
 
-- [ ] derive the per-100 g vector from totals and grams once, on adopt (`totals / grams * 100`)
-- [ ] store it so the entry's edit screen can recompute on a new quantity
-- [ ] `foodId` stays null; nothing looks the row up in the catalogue
-- [ ] test: adopt 30 g → edit to 45 g → nutrients scale, one queued push on the same ref
+- [x] derive the per-100 g vector from totals and grams once, on adopt (`totals / grams * 100`)
+- [x] store it so the entry's edit screen can recompute on a new quantity
+- [x] `foodId` stays null; nothing looks the row up in the catalogue
+- [x] test: adopt 30 g → edit to 45 g → nutrients scale, one queued push on the same ref
 
 ## 4. Verification
 

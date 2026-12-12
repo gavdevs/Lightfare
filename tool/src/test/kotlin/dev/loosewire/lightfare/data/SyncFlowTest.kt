@@ -20,6 +20,7 @@ import dev.loosewire.lightfare.domain.SyncStatusLine
 import dev.loosewire.lightfare.domain.SyncStatusView
 import dev.loosewire.lightfare.domain.SyncStore
 import dev.loosewire.lightfare.domain.SyncTotals
+import dev.loosewire.lightfare.domain.SyncTrigger
 import dev.loosewire.lightfare.domain.WaterWrite
 import dev.loosewire.lightfare.domain.WeightWrite
 import kotlinx.coroutines.runBlocking
@@ -48,6 +49,9 @@ import kotlin.test.assertTrue
 
 private const val TODAY = "2026-12-11"
 private const val NOW = 1_765_468_800_000L
+
+private val RANGE_FROM = Regex("\"from\":\"([0-9-]{10})\"")
+private val RANGE_TO = Regex("\"to\":\"([0-9-]{10})\"")
 
 class SyncFlowTest {
     @Test
@@ -169,6 +173,111 @@ class SyncFlowTest {
             assertEquals("SYNCED $TODAY", report.status)
             assertTrue(stub.paths.any { it.startsWith("/trpc/device.days") })
             assertTrue(stub.paths.any { it.startsWith("/trpc/device.state") })
+        }
+    }
+
+    @Test
+    fun anExplicitSyncAsksForThirtyOneDaysInOneRequest() = runBlocking {
+        ContractStub().use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(
+                store,
+                SyncClient(stub.baseUrl),
+                clock = { NOW },
+                today = { TODAY },
+            )
+
+            val report = engine.run(SyncTrigger.EXPLICIT)
+
+            assertEquals("SYNCED $TODAY", report.status)
+            assertTrue(report.ok)
+            val reads = stub.paths.filter { it.startsWith("/trpc/device.days") }
+            assertEquals(1, reads.size, "one request, never 31")
+            val input = URLDecoder.decode(reads.single(), "UTF-8")
+            assertTrue(input.contains("\"from\":\"2026-11-11\""), input)
+            assertTrue(input.contains("\"to\":\"$TODAY\""), input)
+        }
+    }
+
+    @Test
+    fun theAutomaticAttemptStillAsksForSevenDays() = runBlocking {
+        ContractStub().use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(
+                store,
+                SyncClient(stub.baseUrl),
+                clock = { NOW },
+                today = { TODAY },
+            )
+
+            engine.run()
+
+            val reads = stub.paths.filter { it.startsWith("/trpc/device.days") }
+            assertEquals(1, reads.size)
+            val input = URLDecoder.decode(reads.single(), "UTF-8")
+            assertTrue(input.contains("\"from\":\"2026-12-05\""), input)
+            assertTrue(input.contains("\"to\":\"$TODAY\""), input)
+        }
+    }
+
+    @Test
+    fun theDayPullReadsOneDateAndLeavesTheQueueAlone() = runBlocking {
+        ContractStub().use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(
+                store,
+                SyncClient(stub.baseUrl),
+                clock = { NOW },
+                today = { TODAY },
+            )
+            store.log(TODAY, "BREAKFAST", "Oats", 60.0, NOW)
+            stub.items["web-mon"] = StubItem("web-mon", "2026-12-07", "dinner", "Soup", 300.0, NOW)
+            stub.items["web-today"] = StubItem("web-today", TODAY, "lunch", "Rice", 150.0, NOW)
+
+            val report = engine.run(SyncTrigger.DAY, "2026-12-07")
+
+            assertTrue(report.ok)
+            assertTrue(store.entries.containsKey("web-mon"))
+            // The range is the one date: the other day's server row was never asked for.
+            assertFalse(store.entries.containsKey("web-today"))
+            val reads = stub.paths.filter { it.startsWith("/trpc/device.days") }
+            assertEquals(1, reads.size)
+            val input = URLDecoder.decode(reads.single(), "UTF-8")
+            assertTrue(input.contains("\"from\":\"2026-12-07\""), input)
+            assertTrue(input.contains("\"to\":\"2026-12-07\""), input)
+            // A day pull is a pull: no push and no plan read, and the queue is untouched.
+            assertFalse(stub.paths.any { it == "/trpc/device.push" })
+            assertFalse(stub.paths.any { it.startsWith("/trpc/device.state") })
+            assertEquals(1, store.pendingCount())
+        }
+    }
+
+    @Test
+    fun aDayPullThatCannotReachTheServerIsOneFailedReport() = runBlocking {
+        val stub = ContractStub()
+        val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+        val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+        stub.close()
+
+        val report = engine.run(SyncTrigger.DAY, "2026-12-07")
+
+        assertFalse(report.ok)
+        assertEquals("SERVER UNREACHABLE — 0 PENDING", report.status)
+    }
+
+    @Test
+    fun aServerWithNoHistoryReadSaysSoInsteadOfNothing() = runBlocking {
+        ContractStub().apply { capabilities = listOf("entries", "water", "weights") }.use { stub ->
+            val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+
+            val explicit = engine.run(SyncTrigger.EXPLICIT)
+            assertFalse(explicit.ok)
+            assertEquals("SERVER HAS NO HISTORY", explicit.status)
+
+            val day = engine.run(SyncTrigger.DAY, "2026-12-07")
+            assertFalse(day.ok)
+            assertEquals("SERVER HAS NO HISTORY", day.status)
         }
     }
 }
@@ -350,6 +459,7 @@ private class FakeStore(var configValue: SyncConfig) : SyncStore {
             failure = when (outcome) {
                 SyncFailureKind.Unreachable -> "unreachable"
                 SyncFailureKind.TokenRefused -> "token_refused"
+                SyncFailureKind.NoHistory -> "no_history"
                 is SyncFailureKind.Protocol -> "protocol:${outcome.reported}"
                 is SyncFailureKind.Rejected -> "rejected:${outcome.ref}"
             }
@@ -394,7 +504,7 @@ private class ContractStub : AutoCloseable {
                 },
             )
             request.path == "/trpc/device.push" -> handlePush(request.body)
-            request.path.startsWith("/trpc/device.days") -> handleDays()
+            request.path.startsWith("/trpc/device.days") -> handleDays(request.path)
             request.path == "/trpc/device.state" -> handleState()
             else -> 404 to error("No procedure found on path \"device.unknown\"")
         }
@@ -451,8 +561,15 @@ private class ContractStub : AutoCloseable {
         return 200 to envelope(data)
     }
 
-    private fun handleDays(): Pair<Int, String> {
-        val grouped = items.values.groupBy { it.date }
+    private fun handleDays(path: String): Pair<Int, String> {
+        // The stub honours `from`/`to` like the contract's range: a day pull must only see its date.
+        val input = URLDecoder.decode(path, "UTF-8")
+        val from = RANGE_FROM.find(input)?.groupValues?.get(1)
+        val to = RANGE_TO.find(input)?.groupValues?.get(1)
+        val grouped = items.values
+            .filter { from == null || it.date >= from }
+            .filter { to == null || it.date <= to }
+            .groupBy { it.date }
         val days = grouped.map { (date, entries) ->
             buildJsonObject {
                 put("date", date)

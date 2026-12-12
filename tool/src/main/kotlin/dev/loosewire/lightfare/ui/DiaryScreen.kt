@@ -30,7 +30,10 @@ import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.DayKey
+import dev.loosewire.lightfare.domain.SyncDayAction
+import dev.loosewire.lightfare.domain.SyncTrigger
 import dev.loosewire.lightfare.domain.Units
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +52,15 @@ data class DiaryState(
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     val loaded: Boolean = false,
     val error: String? = null,
-)
+    /** On: the day bar may offer `SYNC DAY` for an empty day. */
+    val syncOn: Boolean = false,
+    /** The date whose pull is in flight, so another day cannot read as busy. */
+    val syncingDay: String? = null,
+    /** One line under the day bar: a failed pull's words, or an answer with nothing in it. */
+    val syncNotice: String? = null,
+) {
+    val syncing: Boolean get() = syncingDay == date
+}
 
 private data class LoadedDay(
     val today: String,
@@ -57,6 +68,7 @@ private data class LoadedDay(
     val entries: List<EntryEntity>,
     val skipped: Set<String>,
     val unitSystem: Units.UnitSystem,
+    val syncOn: Boolean,
 )
 
 class DiaryViewModel(
@@ -84,6 +96,8 @@ class DiaryViewModel(
             it.copy(
                 date = date,
                 loaded = false,
+                // A notice belongs to the day whose pull failed; another day starts clean.
+                syncNotice = if (it.date == date) it.syncNotice else null,
                 // Open meals belong to the day they were opened on; carrying them to another
                 // date would expand a meal the user never chose there.
                 openMeals = if (it.date == date) it.openMeals else emptySet(),
@@ -135,6 +149,7 @@ class DiaryViewModel(
                         entries = repository.entries(target),
                         skipped = repository.skippedMeals(target),
                         unitSystem = repository.settings().unitSystem(),
+                        syncOn = repository.syncEnabled(),
                     )
                 }
             }
@@ -148,6 +163,7 @@ class DiaryViewModel(
                         entries = loaded.entries,
                         skipped = loaded.skipped,
                         unitSystem = loaded.unitSystem,
+                        syncOn = loaded.syncOn,
                         loaded = true,
                         error = null,
                     )
@@ -155,6 +171,39 @@ class DiaryViewModel(
             }.onFailure { error ->
                 _state.update { it.copy(loaded = true, error = error.message ?: "Could not read the day") }
             }
+        }
+    }
+
+    /**
+     * The day bar's one action: pull this date, and nothing else. A pull is not a push, so the
+     * queue is left to the next foreground attempt; a failure is one line under the day bar.
+     */
+    fun syncDay() {
+        val current = _state.value
+        if (current.syncingDay != null) return
+        if (!SyncDayAction.shown(current.loaded, current.syncOn, current.entries.size)) return
+        val date = current.date
+        _state.update { it.copy(syncingDay = date, syncNotice = null) }
+        viewModelScope.launch {
+            val notice = withContext(Dispatchers.IO) {
+                try {
+                    val report = repository.syncEngine().run(SyncTrigger.DAY, date)
+                    when {
+                        !report.ok -> report.status
+                        // An answer with nothing in it is still an answer; the day must not look
+                        // like the press did nothing.
+                        repository.entries(date).isEmpty() -> SyncDayAction.NOTHING
+                        else -> null
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // The engine words every server failure; this is a local one, named plainly.
+                    "SYNC FAILED"
+                }
+            }
+            _state.update { it.copy(syncingDay = null, syncNotice = notice) }
+            refresh()
         }
     }
 }
@@ -186,6 +235,7 @@ class DiaryScreen(
                     onPrevious = { viewModel.shift(-1) },
                     onNext = { viewModel.shift(1) },
                     onToday = viewModel::showToday,
+                    onSyncDay = viewModel::syncDay,
                 )
                 Hairline()
 
@@ -259,53 +309,100 @@ private fun DayNav(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
+    onSyncDay: () -> Unit,
 ) {
-    // Three zones: back anchored at the left, the day-and-arrows group centred on the content
-    // width, and the menu at the right. The chevrons belong to the day text, not the row edges.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            // The SDK top bar's height, so back and the menu sit in the same slots as every other
-            // panel instead of floating a few dp above them.
-            .height(3f.gridUnitsAsDp())
-            .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
-    ) {
-        BackControl(
-            onBack = onBack,
-            modifier = Modifier.align(Alignment.CenterStart),
-        )
-        MenuControl(
-            onMenu = onMenu,
-            modifier = Modifier.align(Alignment.CenterEnd),
-        )
-        Row(
-            modifier = Modifier.align(Alignment.Center),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Three zones: back anchored at the left, the day-and-arrows group centred on the content
+        // width, and the menu at the right. The chevrons belong to the day text, not the row edges.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The SDK top bar's height, so back and the menu sit in the same slots as every
+                // other panel instead of floating a few dp above them.
+                .height(3f.gridUnitsAsDp())
+                .padding(horizontal = PANEL_INSET_UNITS.gridUnitsAsDp()),
         ) {
-            RoleText(
-                text = "‹",
-                role = Role.ITEM,
-                modifier = Modifier
-                    .lightClickable(onClick = onPrevious)
-                    .padding(horizontal = 0.5f.gridUnitsAsDp()),
+            BackControl(
+                onBack = onBack,
+                modifier = Modifier.align(Alignment.CenterStart),
             )
-            Kicker(
-                DiaryAccordion.kicker(
-                    dayKicker = DayKey.kicker(state.date, state.today),
-                    showingToday = state.date == state.today,
-                    currentMeal = Meals.forClock(),
-                ),
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Drawn only for an empty day with sync on, and gone — not disabled — once the day
+                // holds a row. It is its own target beside the menu, so the date keeps its press
+                // and the bar keeps its height and its centred label.
+                if (SyncDayAction.shown(state.loaded, state.syncOn, state.entries.size)) {
+                    RoleText(
+                        text = SyncDayAction.label(state.syncing),
+                        role = Role.ITEM,
+                        modifier = Modifier
+                            .semantics {
+                                contentDescription = if (state.syncing) {
+                                    "Syncing this day"
+                                } else {
+                                    "Sync this day from the server"
+                                }
+                            }
+                            .lightClickable(enabled = !state.syncing, onClick = onSyncDay)
+                            .padding(
+                                start = 0.5f.gridUnitsAsDp(),
+                                end = 0.5f.gridUnitsAsDp(),
+                                top = 0.5f.gridUnitsAsDp(),
+                                bottom = 0.5f.gridUnitsAsDp(),
+                            ),
+                    )
+                    Spacer(modifier = Modifier.width(1f.gridUnitsAsDp()))
+                }
+                MenuControl(onMenu = onMenu)
+            }
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoleText(
+                    text = "‹",
+                    role = Role.ITEM,
+                    modifier = Modifier
+                        .lightClickable(onClick = onPrevious)
+                        .padding(horizontal = 0.5f.gridUnitsAsDp()),
+                )
+                Kicker(
+                    DiaryAccordion.kicker(
+                        dayKicker = DayKey.kicker(state.date, state.today),
+                        showingToday = state.date == state.today,
+                        currentMeal = Meals.forClock(),
+                    ),
+                    figures = true,
+                    modifier = Modifier
+                        .lightClickable(onClick = onToday)
+                        .padding(horizontal = 0.5f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),
+                )
+                RoleText(
+                    text = "›",
+                    role = Role.ITEM,
+                    modifier = Modifier
+                        .lightClickable(onClick = onNext)
+                        .padding(horizontal = 0.5f.gridUnitsAsDp()),
+                )
+            }
+        }
+        // One line, in the bar's own zone but under it: no dialog and no empty screen. It names a
+        // failed pull in the same words the sync row uses — or an answer that held no rows — and
+        // it is never the day label's row.
+        state.syncNotice?.let { notice ->
+            RoleText(
+                text = notice,
+                role = Role.BODY,
+                lighten = true,
                 figures = true,
-                modifier = Modifier
-                    .lightClickable(onClick = onToday)
-                    .padding(horizontal = 0.5f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),
-            )
-            RoleText(
-                text = "›",
-                role = Role.ITEM,
-                modifier = Modifier
-                    .lightClickable(onClick = onNext)
-                    .padding(horizontal = 0.5f.gridUnitsAsDp()),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(
+                    horizontal = PANEL_INSET_UNITS.gridUnitsAsDp(),
+                    vertical = 0.25f.gridUnitsAsDp(),
+                ),
             )
         }
     }

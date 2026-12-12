@@ -167,7 +167,9 @@ Semantics the client relies on:
 }
 ```
 
-Range is at most 31 days; the phone asks for the open day plus the previous six. Entries whose
+Range is at most 31 days. The automatic attempt on screen-open asks for the open day plus the
+previous six; `SYNC NOW` and the diary's `SYNC DAY` are the owner asking, so the first reads the
+whole 31 and the second reads the one open date (`from = to`). Entries whose
 `clientRef` is null (logged on the web before device sync existed, or by MCP without a ref) are
 **not** returned — the phone cannot merge a row it cannot key, and inventing a ref server-side would
 turn every pull into a duplicate.
@@ -179,6 +181,11 @@ Reconcile rules on the phone, in order:
 3. ref known and server `updatedAt` > local mark `at` → adopt the server row, mark `pushed`.
 4. ref listed in `deleted` and local mark is `pushed` → delete the local row.
 5. water / weight for a day with no local `queued` mark → adopt.
+
+An adopted row is the phone's own from then on: it keeps the server's totals and grams, keeps
+`foodId` empty so nothing is looked up in the catalogue, and carries a per-100 g vector derived once
+(`totals / grams * 100`) with the row. Editing its portion recomputes the totals from that vector and
+queues one push of the same `clientRef` with a newer `clientUpdatedAt`.
 
 ### `device.state` (query, no input)
 
@@ -206,6 +213,7 @@ value wins for display.
 | connect/read failure, DNS failure, 5xx | `SERVER UNREACHABLE — <n> PENDING` |
 | 401 | `TOKEN REFUSED` |
 | handshake protocol ≠ 1 | `SERVER SPEAKS PROTOCOL <n>` |
+| an explicit sync against a server advertising no `days` | `SERVER HAS NO HISTORY` |
 | any `rejected` | `<n> REJECTED — <first reason>` |
 
 Nothing in that table is a dialog, and none of it removes data from the phone.

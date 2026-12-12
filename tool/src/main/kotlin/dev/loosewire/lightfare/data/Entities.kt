@@ -75,6 +75,11 @@ data class EntryEntity(
     @ColumnInfo(name = "vitamin_d_mcg") val vitaminDMcg: Double?,
     @ColumnInfo(name = "vitamin_b12_mcg") val vitaminB12Mcg: Double?,
     @ColumnInfo(name = "folate_mcg") val folateMcg: Double?,
+    /**
+     * The per-100 g vector an adopted row's totals were derived from, as JSON. Null for a row that
+     * came from a food: its vector is the catalogue's or the cache's, and is never copied here.
+     */
+    @ColumnInfo(name = "per100g_json") val per100gJson: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 

@@ -83,6 +83,8 @@ internal fun ServerEntry.toEntryEntity(): EntryEntity? {
         vitaminDMcg = null,
         vitaminB12Mcg = null,
         folateMcg = null,
+        // Derived once from the server's totals and grams, so the row can be re-portioned here.
+        per100gJson = vectorJson(),
         createdAt = updatedAt,
     ).withAmounts(totals?.toNutrientAmounts() ?: NutrientAmounts())
 }
@@ -97,6 +99,8 @@ internal fun EntryEntity.adopt(entry: ServerEntry): EntryEntity = copy(
     servingGrams = 100.0,
     foodId = null,
     remoteFoodId = null,
+    // The server's write is a new portion, so the vector is derived again from its own totals.
+    per100gJson = entry.vectorJson(),
     createdAt = entry.updatedAt,
 ).withAmounts(entry.totals?.toNutrientAmounts() ?: NutrientAmounts())
 

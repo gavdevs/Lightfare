@@ -2,6 +2,7 @@ package dev.loosewire.lightfare.data
 
 import androidx.room.withTransaction
 import dev.loosewire.lightfare.domain.ActivityLevel
+import dev.loosewire.lightfare.domain.AdoptedRow
 import dev.loosewire.lightfare.domain.BodyStats
 import dev.loosewire.lightfare.domain.DailyTargets
 import dev.loosewire.lightfare.domain.DayKey
@@ -305,7 +306,11 @@ class DiaryRepository(
         }
     }
 
-    /** Re-derives the nutrient snapshot from the entry's own mass, never from a display unit. */
+    /**
+     * Re-derives the nutrient snapshot from the entry's own mass, never from a display unit. A row
+     * that carries a stored per-100 g vector is re-portioned from that vector, so an adopted row's
+     * numbers are the server's numbers times the new grams and never a chain of ratios.
+     */
     suspend fun updateEntry(
         id: Long,
         quantity: Double,
@@ -314,10 +319,11 @@ class DiaryRepository(
     ) {
         database.withTransaction {
             val stored = entries.byId(id) ?: return@withTransaction
-            val amounts = if (stored.grams > 0.0) {
-                stored.amounts().scaledBy(grams / stored.grams)
-            } else {
-                stored.amounts()
+            val vector = stored.per100g()
+            val amounts = when {
+                vector != null && grams > 0.0 -> AdoptedRow.totals(vector, grams)
+                stored.grams > 0.0 -> stored.amounts().scaledBy(grams / stored.grams)
+                else -> stored.amounts()
             }
             entries.update(
                 stored.withAmounts(amounts).copy(
@@ -327,7 +333,7 @@ class DiaryRepository(
                 ),
             )
             val existing = syncMarks.byRowId(id)?.toDomain()
-            val ref = existing?.ref ?: SyncRefs.derived(id, stored.createdAt)
+            val ref = SyncRefs.forEdit(existing, id, stored.createdAt)
             val now = clock()
             syncMarks.upsert(
                 SyncMark(
@@ -781,6 +787,7 @@ class DiaryRepository(
     private fun failureValue(failure: SyncFailureKind): String = when (failure) {
         SyncFailureKind.Unreachable -> "unreachable"
         SyncFailureKind.TokenRefused -> "token_refused"
+        SyncFailureKind.NoHistory -> "no_history"
         is SyncFailureKind.Protocol -> "protocol:${failure.reported}"
         is SyncFailureKind.Rejected -> "rejected:${failure.ref}"
     }
