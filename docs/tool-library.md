@@ -4,7 +4,7 @@ The text submitted with the build, kept here so the listing and the app stay in 
 
 ## Description
 
-The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 999 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
+The description lives in `docs/listing-description.md` — real markdown (headings, bullets, inline code), 996 characters against the form's 1,000 limit. Their field says "Markdown is supported", so paste that file's contents as-is.
 
 ## Tagline
 
@@ -48,3 +48,8 @@ installed from the release APK. Recapture them whenever a round changes the layo
 | one stepper, drawn, used by weight too | `ui/AmountEdit.kt`, `ui/WeightEntryScreen.kt` |
 | type roles, never raw variants | `ui/Typography.kt`; `grep -rn LightTextVariant tool/src/main/kotlin | grep -v ui/Typography.kt` is empty |
 | syncing is opt-in to a server you host | `ui/SettingsScreen.kt` (`SELF-HOSTED SYNC`), `docs/sync-protocol.md`, `docs/self-hosting.md` |
+| any day you can turn to can be logged | `ui/DiaryAccordion.kt` (`addAllowed` is `date <= today`), `ui/QuickAddButton.kt` (the add flow carries the day on screen), `ui/AddScreen.kt` (the chooser names the day it writes) |
+| a weigh-in reaches the server, including one logged before that was never sent | `data/DiaryRepository.kt` (`logWeight` writes the row and its mark in one transaction; `pendingBatch` backfills unmarked weigh-ins), `domain/Sync.kt` (`unmarkedWeights`, `orphanWeightRefs`), `domain/WeightLog.kt` |
+| one way to weigh in: the settings row opens the same screen | `ui/SettingsScreen.kt` (the `WEIGHT` row pushes `Panel.WEIGHT`), `ui/WeightEntryScreen.kt` |
+| an explicit sync asks the contract's 31 days, and a day the phone lacks says so | `domain/SyncWindow.kt`, `ui/DiaryScreen.kt` (`SYNC DAY`), `domain/AdoptedRow.kt` (an adopted web row stays editable) |
+| the menu row reads `LOG`, because the same place logs weight | `ui/MenuScreen.kt` (`menuRows`), `ui/AddScreen.kt` (`WEIGH IN`) |
