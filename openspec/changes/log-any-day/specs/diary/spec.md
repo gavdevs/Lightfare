@@ -47,3 +47,22 @@ value already stored for that date. A weigh-in logged from a past day SHALL NOT 
 - **THEN** `2026-12-11` stores 128.4 kg
 - **AND** today's weigh-in is untouched
 - **AND** Friday's diary day reads the new value
+
+### Requirement: A past day's add flow opens its chooser
+
+On a date before today, the diary's floating add control SHALL open the add flow's chooser —
+`ADD TO · <day>`, the four meals and the weigh-in row — rather than opening a meal directly, so that
+a weigh-in can be logged for that date. Selecting a meal from the chooser SHALL then open that meal's
+search as it does today. On today the control SHALL keep opening the meal the clock is in.
+
+#### Scenario: the plus on a past day
+
+- **WHEN** the diary is open on `FRI 11` and the floating add control is selected
+- **THEN** the add flow reads `ADD TO · FRI 11` and lists the four meals and `WEIGH IN`
+- **AND** selecting `WEIGH IN` opens the weigh-in screen for `2026-12-11`
+- **AND** selecting a meal opens that meal's search for `2026-12-11`
+
+#### Scenario: today is unchanged
+
+- **WHEN** the floating add control is selected on today
+- **THEN** the add flow opens the meal the clock is in, exactly as before

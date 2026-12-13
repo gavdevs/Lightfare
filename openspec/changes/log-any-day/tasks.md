@@ -62,3 +62,10 @@ npx -y @fission-ai/openspec@latest validate log-any-day --strict
       `client_updated_at` set (today all three rows carry NULL, which is the defect)
 - [ ] the menu reads `LOG`; a screenshot and `uiautomator` dump of the past-day add flow's top bar
 - [ ] report in the verdict, not in a spec file: the pinned acceptance files are frozen
+
+## 7. A past day's chooser (owner decision, 2026-12-13)
+
+- [ ] the diary's floating plus on a date before today opens the chooser (`ADD TO · <day>`), not a meal
+- [ ] the meal the clock is in still opens on today, from the diary and from every other panel
+- [ ] the rule is pure and JVM-tested (date, today, clock-meal in; meal or null out)
+- [ ] the `WEIGH IN` row is reachable on a past day and writes that date
