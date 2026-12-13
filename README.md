@@ -10,9 +10,22 @@ cached locally before it can be logged. No account, no sign-in, no analytics, no
 
 ## Screens
 
-Home · Diary · Quick add · Fasting · Settings, in a fixed five-slot footer with back at the top left on every
-page. Opening a logged entry swaps the footer for delete and save. The diary groups a day by meal in
-accordions you can drill into; water, weight and fasting each have their own entry screens.
+A title-only top bar with the ellipsis menu at the right; the menu holds the app's places — TODAY, DIARY,
+LOG FOOD, FASTING, SEARCH FOODS, SETTINGS — and back sits at the top left on every page. The plus in the
+footer row opens food from anywhere. Opening a logged entry swaps that row for delete and save. The diary
+groups a day by meal in accordions you can drill into; water, weight and fasting each have their own
+entry screens.
+
+| | | |
+|---|---|---|
+| <img src="docs/screenshots/01-diary.png" width="250" alt="A day's meals as accordions"> | <img src="docs/screenshots/02-home.png" width="250" alt="Calories left, macros as marks"> | <img src="docs/screenshots/03-fasting.png" width="250" alt="The fast, the window, the alarm"> |
+| a day, open at breakfast | calories left, macros as marks | the fast, the window, the alarm |
+| <img src="docs/screenshots/04-settings.png" width="250" alt="Units, body, network"> | <img src="docs/screenshots/05-menu.png" width="250" alt="The menu: the app's places"> | <img src="docs/screenshots/06-food.png" width="250" alt="One food panel on a logged entry"> |
+| units, body, network | the menu | one panel for a food |
+
+Captured on a Light Phone III (`LP3LHMA551300516`, 1080×1240) from the release build; every image is
+1080×1240 and lives in `docs/screenshots/`, whose README says which build each came from and what it
+shows.
 
 ## Data rules
 
@@ -87,6 +100,13 @@ A personal build may instead inject credentials at build time and talk to Fat Se
 
 Nothing leaves the device except the text of a food search, a barcode, or the id of a food the user opened.
 Diet, weight, fasting, water and history stay in the local database, which the user can back up to a file.
+
+## Where it is listed
+
+[BrightMarket](https://brightmarket.gzl.dev/) — the Light Phone III catalogue — indexes this repo's
+newest release and reads the screenshots and icon from this branch, so a release plus a commit is all a
+listing needs. `docs/brightmarket.md` records exactly what it reads and what every future release has to
+keep true.
 
 ## Status and licence
 

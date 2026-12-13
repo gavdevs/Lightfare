@@ -151,3 +151,15 @@ The release check is their command, with their four flags — run it before ever
 - The listing text lives in `docs/listing-description.md` (1,000-character limit, markdown accepted)
   and `docs/version-0.3.0.md`; screenshots in `docs/screenshots/`. Keep `docs/tool-library.md`'s claim
   table true — it maps each listing claim to the file that proves it.
+
+## BrightMarket (the catalogue on the phone)
+
+- Listed: `dev.loosewire.lightfare`, category `health`, from submission issue
+  [gi-os/brightmarket-index#185](https://github.com/gi-os/brightmarket-index/issues/185) and its PR
+  #186. The index is rebuilt hourly from GitHub — nothing is re-submitted per release.
+- It reads the **newest non-prerelease release** (one unambiguous `.apk`, versionCode out of the
+  manifest), `docs/screenshots/*` sorted by filename, `docs/icon.png`, and the repo's name and
+  description. Full contract, and what must not drift, in `docs/brightmarket.md`.
+- The catalogue pins the APK's signing certificate (`CN=LightSDK Dev`,
+  SHA-256 `b9c33e29…5f28`). A release signed with a different key is not offered as an update; a
+  certificate change needs a handover entry in their `scripts/build_index.py` first.

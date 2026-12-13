@@ -1,7 +1,9 @@
 # Screenshots
 
 Captured from `0.4.0` on a Light Phone III (`LP3LHMA551300516`), 1080×1240, installed from
-`dist/lightfare-0.4.0.apk` (versionCode 6) — the same tree the `v0.4.0` tag points at.
+`dist/lightfare-0.4.0.apk` (versionCode 6) — the same tree the `v0.4.0` tag points at. `0.4.1` (code 7)
+changed no pixels on any screen below: its only visible edits were wheel-hint lines on home, the custom
+water screen and the weight screen, and the first of those is not drawn on a home with no water logged.
 
 | file | what it shows |
 |---|---|
@@ -14,3 +16,8 @@ Captured from `0.4.0` on a Light Phone III (`LP3LHMA551300516`), 1080×1240, ins
 
 These are the images uploaded with the Tool Library listing; the copy that goes with them is in
 `docs/tool-library.md`.
+
+**What reads this folder:** BrightMarket takes every image here, sorted by filename, from the default
+branch — so the numeric prefix is the order, and `01-diary.png` is the cover. Keep a new shot in that
+naming scheme, and replace a stale one in place rather than adding a `-v2`. The contract is in
+`docs/brightmarket.md`.
