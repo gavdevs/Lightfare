@@ -7,6 +7,9 @@ sealed interface SyncFailureKind {
     data object TokenRefused : SyncFailureKind
     data class Protocol(val reported: Int) : SyncFailureKind
     data class Rejected(val ref: String, val reason: String) : SyncFailureKind
+
+    /** The server came up but advertises no history read, so there is nothing to ask it for. */
+    data object NoHistory : SyncFailureKind
 }
 
 sealed interface SyncAnswer<out T> {
@@ -35,12 +38,16 @@ interface SyncStore {
     suspend fun recordAttempt(outcome: SyncFailureKind?, today: String, protocol: Int?, now: Long)
 }
 
-data class SyncReport(val status: String)
+/** `ok` is false for every failure the status line names, so a caller can show one line itself. */
+data class SyncReport(val status: String, val ok: Boolean = true)
 
 /**
  * One attempt, in the contract's order: handshake, push the queue once, pull a bounded window,
  * read the plan, record the outcome. There is no loop, no delay and no retry: a failure ends the
  * attempt and the unchanged marks are what the next foreground sends.
+ *
+ * A [SyncTrigger.DAY] attempt is the diary's own pull: it reads the one open date and stops there.
+ * It pushes nothing and reads no plan — the next automatic attempt owns the queue.
  */
 class SyncEngine(
     private val store: SyncStore,
@@ -48,7 +55,10 @@ class SyncEngine(
     private val clock: () -> Long = System::currentTimeMillis,
     private val today: () -> String = DayKey::today,
 ) {
-    suspend fun run(): SyncReport {
+    suspend fun run(
+        trigger: SyncTrigger = SyncTrigger.AUTOMATIC,
+        openDate: String? = null,
+    ): SyncReport {
         val now = clock()
         val config = store.config()
         if (!config.enabled || config.origin.isNullOrBlank()) return SyncReport("OFF")
@@ -64,6 +74,13 @@ class SyncEngine(
             return failed(SyncFailureKind.Protocol(handshake.protocol), day, now)
         }
 
+        val capabilities = handshake.capabilities
+        val range = SyncWindow.range(trigger, day, openDate)
+
+        if (trigger == SyncTrigger.DAY) {
+            return pullSingleDay(range, capabilities, day, handshake.protocol, now)
+        }
+
         val pending = store.pendingBatch(MAX_PUSH_MARKS)
         if (!pending.isEmpty) {
             val batch = PushBatch(pending.entries, pending.water, pending.weights)
@@ -73,13 +90,14 @@ class SyncEngine(
             }
         }
 
-        val capabilities = handshake.capabilities
         if ("days" in capabilities) {
-            val days = when (val answer = remote.days(DayKey.shift(day, -6), day)) {
-                is SyncAnswer.Ok -> answer.value
+            when (val answer = remote.days(range.from, range.to)) {
+                is SyncAnswer.Ok -> store.applyDays(answer.value, now)
                 is SyncAnswer.Failed -> return failed(answer.failure, day, now)
             }
-            store.applyDays(days, now)
+        } else if (trigger == SyncTrigger.EXPLICIT) {
+            // The owner asked for history the server cannot serve; that is an answer, not a no-op.
+            return failed(SyncFailureKind.NoHistory, day, now)
         }
 
         if ("targets" in capabilities) {
@@ -95,6 +113,24 @@ class SyncEngine(
         return SyncReport(store.status(clock()))
     }
 
+    /** The diary's `SYNC DAY`: one date, one read, the same five reconcile rules. */
+    private suspend fun pullSingleDay(
+        range: SyncRange,
+        capabilities: List<String>,
+        day: String,
+        protocol: Int,
+        now: Long,
+    ): SyncReport {
+        if ("days" !in capabilities) return failed(SyncFailureKind.NoHistory, day, now)
+        val days = when (val answer = remote.days(range.from, range.to)) {
+            is SyncAnswer.Ok -> answer.value
+            is SyncAnswer.Failed -> return failed(answer.failure, day, now)
+        }
+        store.applyDays(days, now)
+        store.recordAttempt(null, day, protocol, now)
+        return SyncReport(store.status(clock()))
+    }
+
     private suspend fun failed(
         failure: SyncFailureKind,
         day: String,
@@ -102,7 +138,7 @@ class SyncEngine(
     ): SyncReport {
         val protocol = (failure as? SyncFailureKind.Protocol)?.reported
         store.recordAttempt(failure, day, protocol, now)
-        return SyncReport(store.status(clock()))
+        return SyncReport(store.status(clock()), ok = false)
     }
 
     companion object {

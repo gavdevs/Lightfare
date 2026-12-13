@@ -19,7 +19,7 @@ import dev.loosewire.lightfare.data.DiaryRepository
 import dev.loosewire.lightfare.data.EntryEntity
 import dev.loosewire.lightfare.data.FoodRepository
 import dev.loosewire.lightfare.data.RemoteFoodCache
-import dev.loosewire.lightfare.data.amounts
+import dev.loosewire.lightfare.data.per100g
 import dev.loosewire.lightfare.data.unitSystem
 import dev.loosewire.lightfare.domain.ChoiceSet
 import dev.loosewire.lightfare.domain.Choices
@@ -100,7 +100,8 @@ class EntryEditViewModel(
                     val remoteFood = stored?.remoteFoodId?.let { remote?.food(it) }
                     val per100g = remoteFood?.per100g
                         ?: food?.per100g
-                        ?: stored?.let { EntryDetail.per100g(it.amounts(), it.grams) }
+                        // An adopted row keeps its vector with the row; it has no food to look up.
+                        ?: stored?.per100g()
                         ?: NutrientAmounts()
                     val portions = when {
                         stored == null -> emptyList()

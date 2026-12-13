@@ -53,6 +53,7 @@ import dev.loosewire.lightfare.domain.ServerOrigin
 import dev.loosewire.lightfare.domain.Sex
 import dev.loosewire.lightfare.domain.SyncForeground
 import dev.loosewire.lightfare.domain.SyncGate
+import dev.loosewire.lightfare.domain.SyncTrigger
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
 import kotlinx.coroutines.CancellationException
@@ -239,11 +240,11 @@ class SettingsViewModel(
         }
     }
 
-    /** The explicit trigger: one attempt, regardless of the foreground hour gate. */
+    /** The explicit trigger: the contract's whole window, regardless of the foreground hour gate. */
     fun syncNow() {
         if (!_state.value.syncOn) return
         syncJob?.cancel()
-        syncJob = viewModelScope.launch { runSync() }
+        syncJob = viewModelScope.launch { runSync(SyncTrigger.EXPLICIT) }
     }
 
     private fun syncIfDue() {
@@ -264,14 +265,14 @@ class SettingsViewModel(
             }
             if (!SyncGate.shouldStartAfterRecentAttempt(gate.lastAttemptAt, now)) return@launch
             if (!SyncForeground.start(now)) return@launch
-            runSync()
+            runSync(SyncTrigger.AUTOMATIC)
         }
     }
 
-    private suspend fun runSync() {
+    private suspend fun runSync(trigger: SyncTrigger) {
         _state.update { it.copy(syncBusy = true) }
         try {
-            withContext(Dispatchers.IO) { diary.syncEngine().run() }
+            withContext(Dispatchers.IO) { diary.syncEngine().run(trigger) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

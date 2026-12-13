@@ -38,6 +38,13 @@ object SyncRefs {
 
     fun derived(entryId: Long, createdAt: Long): String = "lf:$entryId:$createdAt"
 
+    /**
+     * Editing a row keeps the reference it already answers to, so a re-portioned web row is pushed
+     * back on its own ref; only a row with no mark derives one from its identity.
+     */
+    fun forEdit(existing: SyncMark?, entryId: Long, createdAt: Long): String =
+        existing?.ref ?: derived(entryId, createdAt)
+
     fun newEntryRef(): String = UUID.randomUUID().toString().lowercase(Locale.US)
 
     fun water(date: String): String = "water:$date"
@@ -178,6 +185,7 @@ object SyncStatusLine {
         if (!view.enabled || view.origin.isNullOrBlank()) return "OFF"
         when (val failure = view.failure) {
             "token_refused" -> return "TOKEN REFUSED"
+            "no_history" -> return "SERVER HAS NO HISTORY"
             null -> Unit
             else -> if (failure.startsWith("protocol:")) {
                 val reported = failure.removePrefix("protocol:").toIntOrNull() ?: 0

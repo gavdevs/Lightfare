@@ -1,7 +1,13 @@
 package dev.loosewire.lightfare.data
 
+import dev.loosewire.lightfare.domain.AdoptedRow
 import dev.loosewire.lightfare.domain.NutrientAmounts
 import dev.loosewire.lightfare.domain.Nutrients
+import dev.loosewire.lightfare.domain.ServerEntry
+import dev.loosewire.lightfare.domain.toNutrientAmounts
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /** Maps the 18 stable nutrient codes shipped in foods.db onto the domain vector. */
 fun nutrientAmounts(codeToAmount: Map<String, Double>): NutrientAmounts = NutrientAmounts(
@@ -87,3 +93,28 @@ fun CustomFoodEntity.amountsPer100g(): NutrientAmounts = NutrientAmounts(
     vitaminB12Mcg = vitaminB12Mcg,
     folateMcg = folateMcg,
 )
+
+// ---- the adopted row's stored vector ----
+
+private val VECTOR_JSON = Json { ignoreUnknownKeys = true }
+
+/** The 18 nutrients as the same JSON a cached remote food keeps: nulls stay null. */
+internal fun encodeVector(vector: NutrientAmounts): String =
+    VECTOR_JSON.encodeToString(NutrientBackup.serializer(), vector.toBackup())
+
+/** A stored vector, or null when the row has none or the column cannot be read. */
+internal fun decodeVector(json: String?): NutrientAmounts? =
+    json?.let { stored ->
+        runCatching { VECTOR_JSON.decodeFromString(NutrientBackup.serializer(), stored) }
+            .getOrNull()
+            ?.toAmounts()
+    }
+
+/** The row's per-100 g vector: stored for an adopted row, derived for one that predates v12. */
+fun EntryEntity.per100g(): NutrientAmounts? =
+    decodeVector(per100gJson)
+        ?: AdoptedRow.vector(amounts(), grams)?.takeUnless { it == NutrientAmounts() }
+
+/** The vector a server row carries: `totals / grams * 100` once, null when it reports no totals. */
+internal fun ServerEntry.vectorJson(): String? =
+    totals?.let { AdoptedRow.vector(it.toNutrientAmounts(), grams) }?.let(::encodeVector)

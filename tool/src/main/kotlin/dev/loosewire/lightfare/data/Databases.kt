@@ -57,7 +57,7 @@ private val FOOD_MIGRATION_1_2 = object : Migration(1, 2) {
         RemoteBarcodeEntity::class,
         SyncMarkEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class LightfareDatabase : RoomDatabase() {
@@ -298,6 +298,24 @@ private val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(database: SupportSQLiteDatabase) = SyncMarksMigrationV11.apply(database)
 }
 
+/**
+ * v12 stores the per-100 g vector an adopted row's totals were derived from, so a web-logged row
+ * can be re-portioned on the phone. The column is additive and nullable: every existing row keeps
+ * its totals and grams, reads back as "no stored vector", and has one derived on its next edit by
+ * the same `totals / grams * 100` rule.
+ */
+internal object EntryVectorMigrationV12 {
+    const val ADD_COLUMN = "ALTER TABLE entries ADD COLUMN per100g_json TEXT"
+
+    fun apply(database: SupportSQLiteDatabase) {
+        database.execSQL(ADD_COLUMN)
+    }
+}
+
+private val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(database: SupportSQLiteDatabase) = EntryVectorMigrationV12.apply(database)
+}
+
 val LIGHTFARE_MIGRATIONS: Array<Migration> =
     arrayOf(
         MIGRATION_1_2,
@@ -310,6 +328,7 @@ val LIGHTFARE_MIGRATIONS: Array<Migration> =
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
+        MIGRATION_11_12,
     )
 
 /** Two databases, one writer each: the shipped food asset is read-only, user data is local. */
