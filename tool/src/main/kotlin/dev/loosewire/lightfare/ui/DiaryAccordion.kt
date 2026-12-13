@@ -48,8 +48,9 @@ object DiaryAccordion {
         if (showingToday) "$dayKicker · ${Meals.label(currentMeal).uppercase()}" else dayKicker
 
     /**
-     * A food is added to the day being viewed, so adding stays today-only. An entry that already
-     * exists can be opened and corrected on any date the diary can show.
+     * A food is added to the day being viewed, so any date at or before today can be added to. A
+     * date that has not happened is still refused. An entry that already exists can be opened and
+     * corrected on any date the diary can show.
      */
-    fun addAllowed(date: String, today: String): Boolean = date == today
+    fun addAllowed(date: String, today: String): Boolean = date <= today
 }

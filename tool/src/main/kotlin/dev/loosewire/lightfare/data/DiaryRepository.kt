@@ -33,6 +33,7 @@ import dev.loosewire.lightfare.domain.SyncStore
 import dev.loosewire.lightfare.domain.Targets
 import dev.loosewire.lightfare.domain.Units
 import dev.loosewire.lightfare.domain.Water
+import dev.loosewire.lightfare.domain.WeightLog
 import dev.loosewire.lightfare.domain.WeightWrite
 import dev.loosewire.lightfare.domain.WaterWrite
 
@@ -200,26 +201,27 @@ class DiaryRepository(
         }
     }
 
-    /** Today's weigh-in, or null when the day has none. Missing is not zero. */
+    /** The weigh-in stored for [date], or null when the day has none. Missing is not zero. */
     suspend fun weightKg(date: String): Double? = weights.kgForDate(date)
 
     /**
-     * Records [date]'s body weight, replacing any earlier weigh-in that day. The latest weight is
-     * also the stored body weight the targets are derived from, so settings and home read the new
-     * value on their next load. Nothing here touches entries, so calories and macros cannot move.
+     * Records [date]'s body weight, replacing any earlier weigh-in that day. The stored body weight
+     * the targets are derived from is the latest-dated weigh-in, so saving a past day never rolls
+     * it back. Nothing here touches entries, so calories and macros cannot move.
      */
     suspend fun logWeight(date: String, kilograms: Double) {
         if (!kilograms.isFinite()) return
         val now = clock()
-        database.withTransaction {
+        val latest = database.withTransaction {
             weights.set(WeightEntity(date = date, kg = kilograms, createdAt = now))
             syncMarks.upsert(
                 SyncMark(SyncRefs.weight(date), SyncKind.WEIGHT, SyncState.QUEUED, now, null)
                     .toEntity(),
             )
-        }
+            WeightLog.latestKg(weights.all().map { it.date to it.kg })
+        } ?: kilograms
         val current = settings()
-        if (current.weightKg != kilograms) saveSettings(current.copy(weightKg = kilograms))
+        if (current.weightKg != latest) saveSettings(current.copy(weightKg = latest))
     }
 
     suspend fun activeFastEntity(): FastEntity? = fasts.active()
@@ -479,8 +481,20 @@ class DiaryRepository(
         )
     }
 
+    /**
+     * A weight mark whose row is gone cannot be sent, so it is deleted before the queue is read.
+     * The returned marks exclude it, which keeps the counts and the batch in step.
+     */
+    private suspend fun liveMarks(marks: List<SyncMark>, storedDates: Set<String>): List<SyncMark> {
+        val orphans = SyncQueue.orphanWeightRefs(marks, storedDates)
+        if (orphans.isNotEmpty()) orphans.forEach { syncMarks.delete(it) }
+        return if (orphans.isEmpty()) marks else marks.filterNot { it.ref in orphans }
+    }
+
     override suspend fun pendingBatch(limit: Int): PendingBatch {
-        val pending = SyncQueue.pending(syncMarks.all().map { it.toDomain() })
+        val storedWeights = weights.all()
+        val marks = liveMarks(syncMarks.all().map { it.toDomain() }, storedWeights.map { it.date }.toSet())
+        val pending = SyncQueue.pending(marks)
             .sortedWith(compareBy({ it.at }, { it.ref }))
         val batchEntries = mutableListOf<PushEntry>()
         val batchWater = mutableListOf<WaterWrite>()
@@ -525,24 +539,42 @@ class DiaryRepository(
         }
         if (used < limit) {
             // Rows that predate sync have no mark yet: their derived ref is written when pushed.
-            syncMarks.unmarkedEntries(limit - used).forEach { entry ->
+            val backfill = syncMarks.unmarkedEntries(limit - used)
+            backfill.forEach { entry ->
                 batchEntries += entry.pushEntry(
                     SyncRefs.derived(entry.id, entry.createdAt),
                     entry.createdAt,
                 )
             }
+            used += backfill.size
+        }
+        if (used < limit) {
+            // Weigh-ins that predate sync share the leftover budget, oldest first.
+            val byDate = storedWeights.associateBy { it.date }
+            SyncQueue.unmarkedWeights(storedWeights.map { it.date }, marks, limit - used)
+                .forEach { date ->
+                    val row = byDate[date] ?: return@forEach
+                    batchWeights += WeightWrite(date = date, kg = row.kg, updatedAt = row.createdAt)
+                }
         }
         return PendingBatch(batchEntries, batchWater, batchWeights)
     }
 
-    override suspend fun pendingCount(): Int =
-        SyncQueue.pending(syncMarks.all().map { it.toDomain() }).size +
-            syncMarks.unmarkedEntryCount()
+    override suspend fun pendingCount(): Int {
+        val storedDates = weights.all().map { it.date }.toSet()
+        val marks = liveMarks(syncMarks.all().map { it.toDomain() }, storedDates)
+        return SyncQueue.pending(marks).size +
+            syncMarks.unmarkedEntryCount() +
+            SyncQueue.unmarkedWeights(storedDates.toList(), marks, Int.MAX_VALUE).size
+    }
 
     override suspend fun status(now: Long): String {
-        val marks = syncMarks.all().map { it.toDomain() }
+        val storedDates = weights.all().map { it.date }.toSet()
+        val marks = liveMarks(syncMarks.all().map { it.toDomain() }, storedDates)
         val config = configOf(marks)
-        val pending = SyncQueue.pending(marks).size + syncMarks.unmarkedEntryCount()
+        val pending = SyncQueue.pending(marks).size +
+            syncMarks.unmarkedEntryCount() +
+            SyncQueue.unmarkedWeights(storedDates.toList(), marks, Int.MAX_VALUE).size
         val success = marks.firstOrNull { it.ref == SyncRefs.SUCCESS }?.value
         val failure = marks.firstOrNull { it.ref == SyncRefs.FAILURE }?.value
         val rejected = marks.filter { it.state == SyncState.REJECTED }

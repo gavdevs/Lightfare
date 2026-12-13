@@ -19,7 +19,7 @@ class MenuRowsTest {
     private val expectedLabels = listOf(
         "TODAY",
         "DIARY",
-        "LOG FOOD",
+        "LOG",
         "FASTING",
         "SEARCH FOODS",
         "SETTINGS",

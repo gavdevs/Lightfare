@@ -45,6 +45,7 @@ import dev.loosewire.lightfare.domain.ActivityLevel
 import dev.loosewire.lightfare.domain.ChoiceSet
 import dev.loosewire.lightfare.domain.Choices
 import dev.loosewire.lightfare.domain.DailyTargets
+import dev.loosewire.lightfare.domain.DayKey
 import dev.loosewire.lightfare.domain.DietPreset
 import dev.loosewire.lightfare.domain.FastingPreset
 import dev.loosewire.lightfare.domain.GoalDirection
@@ -375,11 +376,6 @@ class SettingsViewModel(
         update { it.copy(heightCm = cm) }
     }
 
-    fun setWeightKg(kg: Double) {
-        if (kg !in 20.0..500.0) return reportError("WEIGHT MUST BE 20-500 KG")
-        update { it.copy(weightKg = kg) }
-    }
-
     fun setGoalWeightKg(kg: Double) {
         if (kg !in 20.0..500.0) return reportError("GOAL WEIGHT MUST BE 20-500 KG")
         update { it.copy(goalWeightKg = kg) }
@@ -685,12 +681,16 @@ class SettingsScreen(
                             ) { centimetres -> viewModel.setHeightCm(centimetres) }
                         },
                         onWeight = {
-                            editNumber(
-                                "Weight (${state.weightUnit()})",
-                                Units.displayWeight(state.settings.weightKg, state.settings.unitSystem()),
-                            ) { value ->
-                                viewModel.setWeightKg(Units.weightKg(value, state.settings.unitSystem()))
-                            }
+                            // One write path: the weigh-in screen stores the row and queues it.
+                            navigateTo(
+                                {
+                                    WeightEntryScreen(
+                                        it,
+                                        DayKey.today(),
+                                        history.push(Panel.WEIGHT),
+                                    )
+                                },
+                            ) { viewModel.refresh() }
                         },
                         onGoalWeight = {
                             editNumber(

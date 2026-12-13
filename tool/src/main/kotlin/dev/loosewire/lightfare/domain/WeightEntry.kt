@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
- * Today's weigh-in input: one decimal place in the unit in force, no sign, and a human range.
+ * A day's weigh-in input: one decimal place in the unit in force, no sign, and a human range.
  * The ends clamp the value; a typed value outside the range is refused with the range stated.
  * Kilograms stay canonical, so the screen converts the displayed value only when it writes.
  */

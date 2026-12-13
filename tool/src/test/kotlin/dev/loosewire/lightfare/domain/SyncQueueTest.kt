@@ -8,6 +8,9 @@ class SyncQueueTest {
     private fun mark(ref: String, state: SyncState, at: Long = 0) =
         SyncMark(ref = ref, kind = SyncKind.ENTRY, state = state, at = at, rowId = 1)
 
+    private fun weightMark(date: String, state: SyncState, at: Long = 0) =
+        SyncMark(ref = SyncRefs.weight(date), kind = SyncKind.WEIGHT, state = state, at = at, rowId = null)
+
     @Test
     fun pendingIsQueuedPlusTombstone() {
         val marks = listOf(
@@ -24,6 +27,61 @@ class SyncQueueTest {
     @Test
     fun anEditAlwaysQueuesTheRowAgain() {
         assertEquals(SyncState.QUEUED, SyncQueue.edited())
+    }
+
+    @Test
+    fun unmarkedWeightsSelectOnlyDatesWithNoMarkOfAnyStateOldestFirst() {
+        val marks = listOf(
+            weightMark("2026-12-10", SyncState.QUEUED),
+            weightMark("2026-12-11", SyncState.REJECTED),
+            weightMark("2026-12-12", SyncState.PUSHED),
+            mark("an-entry", SyncState.QUEUED),
+        )
+        val dates = listOf("2026-12-12", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-13")
+
+        assertEquals(
+            listOf("2026-12-09", "2026-12-13"),
+            SyncQueue.unmarkedWeights(dates, marks, limit = 10),
+        )
+    }
+
+    @Test
+    fun unmarkedWeightsAreBoundedAndContinueFromTheEarliest() {
+        val dates = listOf("2026-12-11", "2026-12-09", "2026-12-12", "2026-12-10")
+
+        val first = SyncQueue.unmarkedWeights(dates, emptyList(), limit = 2)
+        assertEquals(listOf("2026-12-09", "2026-12-10"), first)
+
+        // The next attempt sees the marks the first wrote and continues, skipping nothing.
+        val marks = first.map { weightMark(it, SyncState.PUSHED) }
+        assertEquals(
+            listOf("2026-12-11", "2026-12-12"),
+            SyncQueue.unmarkedWeights(dates, marks, limit = 2),
+        )
+    }
+
+    @Test
+    fun aZeroLimitSelectsNothing() {
+        assertTrue(SyncQueue.unmarkedWeights(listOf("2026-12-09"), emptyList(), limit = 0).isEmpty())
+    }
+
+    @Test
+    fun anOrphanWeightMarkIsDroppedAndAStoredOneIsKept() {
+        val marks = listOf(
+            weightMark("2026-12-09", SyncState.QUEUED),
+            weightMark("2026-12-10", SyncState.PUSHED),
+        )
+
+        assertEquals(
+            listOf("weight:2026-12-10"),
+            SyncQueue.orphanWeightRefs(marks, storedDates = setOf("2026-12-09")),
+        )
+        assertTrue(
+            SyncQueue.orphanWeightRefs(
+                marks,
+                storedDates = setOf("2026-12-09", "2026-12-10"),
+            ).isEmpty(),
+        )
     }
 
     @Test

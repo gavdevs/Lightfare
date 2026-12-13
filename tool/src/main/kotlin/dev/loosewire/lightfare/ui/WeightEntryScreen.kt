@@ -50,9 +50,9 @@ data class WeightEntryState(
 }
 
 /**
- * Today's weigh-in. The band's marks step a tenth of the unit in force; tapping the value
- * opens the same typed editor the amount fields use. Saving replaces today's row in the weight
- * log and never writes a diary entry, so the day's calories and macros cannot move.
+ * A day's weigh-in. The band's marks step a tenth of the unit in force; tapping the value opens
+ * the same typed editor the amount fields use. Saving replaces that day's row in the weight log
+ * and never writes a diary entry, so the day's calories and macros cannot move.
  */
 class WeightEntryViewModel(
     private val diary: DiaryRepository,
@@ -87,7 +87,7 @@ class WeightEntryViewModel(
                 )
             }.onFailure { error ->
                 _state.update {
-                    it.copy(loaded = true, error = error.message ?: "Could not read today's weight")
+                    it.copy(loaded = true, error = error.message ?: "Could not read the weigh-in")
                 }
             }
         }
@@ -177,7 +177,7 @@ class WeightEntryScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         RoleText(
-                            text = "READING TODAY'S WEIGHT",
+                            text = "READING WEIGHT",
                             role = Role.BODY,
                             lighten = true,
                         )
@@ -193,7 +193,7 @@ class WeightEntryScreen(
                 }
             }
 
-            // Unit is a real result so the quick-add row refreshes today's value on return.
+            // Unit is a real result so the quick-add row refreshes the day's value on return.
             LaunchedEffect(state.saved) {
                 if (state.saved) goBack(Unit)
             }

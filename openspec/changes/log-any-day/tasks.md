@@ -5,40 +5,40 @@ do not re-implement or revert them.
 
 ## 1. One weight write path
 
-- [ ] `SettingsScreen`: the `WEIGHT` row opens `WeightEntryScreen` for today instead of editing the
+- [x] `SettingsScreen`: the `WEIGHT` row opens `WeightEntryScreen` for today instead of editing the
       value inline; the inline body-weight editor is removed and the goal-weight editor stays
-- [ ] `logWeight` remains the only writer of `settings.weight_kg` (targets follow the latest weigh-in)
-- [ ] settings tests that assert the removed editor are deleted, not left failing
-- [ ] the settings screen still reads back the stored value after a save, with one line of truth
+- [x] `logWeight` remains the only writer of `settings.weight_kg` (targets follow the latest weigh-in)
+- [x] settings tests that assert the removed editor are deleted, not left failing
+- [x] the settings screen still reads back the stored value after a save, with one line of truth
 
 ## 2. Weigh-ins in the queue
 
-- [ ] a stored weigh-in with no mark is selected for push on `weight:<date>`, bounded by the batch limit
-- [ ] the selection rule is a pure function in `domain/`, covered by a JVM test (rows + marks in, dates
+- [x] a stored weigh-in with no mark is selected for push on `weight:<date>`, bounded by the batch limit
+- [x] the selection rule is a pure function in `domain/`, covered by a JVM test (rows + marks in, dates
       out), so it is testable without Room
-- [ ] `pendingCount()` counts unmarked weigh-ins, so the status line cannot report zero while one waits
-- [ ] a weight mark whose row is gone is dropped instead of being retried forever
-- [ ] `SyncStatusLine`: the queued line reads `N PENDING` (not `N ENTRIES PENDING`); test updated
-- [ ] `device.push` body is unchanged: `{ date, kg, clientUpdatedAt }` per date (already covered in
+- [x] `pendingCount()` counts unmarked weigh-ins, so the status line cannot report zero while one waits
+- [x] a weight mark whose row is gone is dropped instead of being retried forever
+- [x] `SyncStatusLine`: the queued line reads `N PENDING` (not `N ENTRIES PENDING`); test updated
+- [x] `device.push` body is unchanged: `{ date, kg, clientUpdatedAt }` per date (already covered in
       `SyncJsonTest`; do not change the wire)
 
 ## 3. Past days are loggable
 
-- [ ] `DiaryAccordion.addAllowed(date, today)` allows every date at or before today; a future date is
+- [x] `DiaryAccordion.addAllowed(date, today)` allows every date at or before today; a future date is
       still refused
-- [ ] the diary's floating plus opens the add flow for the day on screen, not for today
+- [x] the diary's floating plus opens the add flow for the day on screen, not for today
       (`QuickAddButton.quickAdd` gains the date; other panels keep today)
-- [ ] `AddScreen`'s weigh-in row writes the screen's own `date`, not `DayKey.today()`
-- [ ] the add panel's top bar carries the date when it is not today, and reads as it does now on today
-- [ ] `COPY FROM YESTERDAY` stays anchored to the viewed date (`DayKey.shift(date, -1)`)
-- [ ] tests: `addAllowed` past/today/future; a status-line and menu-label test
+- [x] `AddScreen`'s weigh-in row writes the screen's own `date`, not `DayKey.today()`
+- [x] the add panel's top bar carries the date when it is not today, and reads as it does now on today
+- [x] `COPY FROM YESTERDAY` stays anchored to the viewed date (`DayKey.shift(date, -1)`)
+- [x] tests: `addAllowed` past/today/future; a status-line and menu-label test
 
 ## 4. Labels and docs
 
-- [ ] `MenuScreen`: `LOG FOOD` → `LOG`; `MenuRowsTest` updated
-- [ ] `openspec/changes/nav-menu/specs/navigation/spec.md` label line updated to `LOG` so the repo does
+- [x] `MenuScreen`: `LOG FOOD` → `LOG`; `MenuRowsTest` updated
+- [x] `openspec/changes/nav-menu/specs/navigation/spec.md` label line updated to `LOG` so the repo does
       not carry two contradictory labels
-- [ ] `docs/tool-library.md` claim table updated if it names the old label
+- [x] `docs/tool-library.md` claim table updated if it names the old label
 
 ## 5. Gates
 

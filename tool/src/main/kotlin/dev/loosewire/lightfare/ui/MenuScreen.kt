@@ -51,7 +51,7 @@ fun menuRows(opening: Panel, fastingFeatureOn: Boolean = FastingFeature.on()): L
     val rows = listOf(
         Triple("TODAY", Panel.HOME, MenuMark.Sdk(LightIcons.ACCEPT)),
         Triple("DIARY", Panel.DIARY, MenuMark.Sdk(LightIcons.LIST)),
-        Triple("LOG FOOD", Panel.ADD, MenuMark.Local(Glyph.PLUS_IN_CIRCLE)),
+        Triple("LOG", Panel.ADD, MenuMark.Local(Glyph.PLUS_IN_CIRCLE)),
         Triple("FASTING", Panel.FAST, MenuMark.Sdk(LightIcons.ALARM)),
         Triple("SEARCH FOODS", Panel.LIBRARY, MenuMark.Sdk(LightIcons.SEARCH)),
         Triple("SETTINGS", Panel.SETTINGS, MenuMark.Sdk(LightIcons.SETTINGS)),
