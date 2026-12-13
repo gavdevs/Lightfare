@@ -35,7 +35,7 @@ class SyncStatusTest {
 
     @Test
     fun pendingCountsTheQueue() {
-        assertEquals("3 ENTRIES PENDING", SyncStatusLine.of(view(pending = 3)))
+        assertEquals("3 PENDING", SyncStatusLine.of(view(pending = 3)))
     }
 
     @Test
@@ -86,7 +86,7 @@ class SyncStatusTest {
             SyncStatusLine.of(view(rejected = 2, reason = "reason", pending = 1, success = "2026-12-11")),
         )
         assertEquals(
-            "1 ENTRIES PENDING",
+            "1 PENDING",
             SyncStatusLine.of(view(pending = 1, success = "2026-12-11")),
         )
         assertEquals("ON", SyncStatusLine.of(view()))

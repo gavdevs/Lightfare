@@ -37,9 +37,9 @@ value, and the menu itself are not destinations and carry no ellipsis.
 
 ### Requirement: The menu is one row per destination
 
-The menu MUST list exactly these destinations in this order: `TODAY`, `DIARY`, `LOG FOOD`,
+The menu MUST list exactly these destinations in this order: `TODAY`, `DIARY`, `LOG`,
 `FASTING`, `SEARCH FOODS`, `SETTINGS`. Each row MUST be 3 grid units tall, carry one mark and one
-word, and be separated by a hairline. A mark is an SDK glyph, except `LOG FOOD`, which carries the
+word, and be separated by a hairline. A mark is an SDK glyph, except `LOG`, which carries the
 app's own circled plus so the row and the floating control read as the same thing. The menu MUST NOT
 scroll while all six rows fit.
 

@@ -78,8 +78,8 @@ data class AddState(
     val remoteConfigured: Boolean = false,
     val remoteNotice: String? = null,
     val savedId: Long? = null,
-    /** Today's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
-    val todayWeightKg: Double? = null,
+    /** The viewed day's weigh-in, when one exists; the quick-add row reads it in the unit in force. */
+    val dayWeightKg: Double? = null,
     val unitSystem: Units.UnitSystem = Units.UnitSystem.METRIC,
     /** The library opens with the search field focused; consuming it stops a second focus. */
     val focusOnOpen: Boolean = false,
@@ -111,7 +111,7 @@ class AddViewModel(
         viewModelScope.launch {
             defaultUnit = withContext(Dispatchers.IO) { diary.settings().defaultEntryUnit() }
         }
-        // The library has no weigh-in row; quick add still opens with today's value.
+        // The library has no weigh-in row; quick add still opens with the viewed day's value.
         if (!library) refreshWeight()
         refreshCopy()
     }
@@ -120,17 +120,17 @@ class AddViewModel(
         _state.update { it.copy(focusOnOpen = false) }
     }
 
-    /** The quick-add WEIGHT row: today's logged value, never a stored zero for a missing day. */
+    /** The quick-add WEIGHT row: the viewed day's logged value, never a zero for a missing day. */
     fun refreshWeight() {
         viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 runCatching {
                     val settings = diary.settings()
-                    diary.weightKg(DayKey.today()) to settings.unitSystem()
+                    diary.weightKg(date) to settings.unitSystem()
                 }
             }
             loaded.onSuccess { (kilograms, system) ->
-                _state.update { it.copy(todayWeightKg = kilograms, unitSystem = system) }
+                _state.update { it.copy(dayWeightKg = kilograms, unitSystem = system) }
             }
         }
     }
@@ -462,6 +462,7 @@ class AddScreen(
     override fun Content() {
         val state by viewModel.state.collectAsState()
         val targetMeal = state.meal
+        val today = DayKey.today()
         val searchEditor: (String, String, (LightTextEditResult) -> Unit) -> Unit =
             { _, text, onResult ->
                 editText(
@@ -512,11 +513,7 @@ class AddScreen(
                 },
             ) {
                 PanelTopBar(
-                    title = when {
-                        library -> "LIBRARY"
-                        targetMeal != null -> "ADD · ${Meals.label(targetMeal).uppercase()}"
-                        else -> "ADD TO"
-                    },
+                    title = if (library) "LIBRARY" else AddChrome.title(date, today, targetMeal),
                     onBack = {
                         viewModel.discardDraft()
                         goBack()
@@ -539,6 +536,8 @@ class AddScreen(
                     // A chosen food asks for its meal before the amount.
                     library && targetMeal == null -> MealPickerPanel(
                         state = state,
+                        date = date,
+                        today = today,
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
                         onWeight = {},
@@ -548,11 +547,13 @@ class AddScreen(
 
                     !library && targetMeal == null -> MealPickerPanel(
                         state = state,
+                        date = date,
+                        today = today,
                         modifier = Modifier.weight(1f),
                         onMeal = viewModel::selectMeal,
                         onWeight = {
                             navigateTo(
-                                { WeightEntryScreen(it, DayKey.today(), history.push(Panel.WEIGHT)) },
+                                { WeightEntryScreen(it, date, history.push(Panel.WEIGHT)) },
                             ) { viewModel.refreshWeight() }
                         },
                         reservesQuickAdd = carriesQuickAdd(panel),
@@ -630,6 +631,8 @@ class AddScreen(
 @Composable
 private fun MealPickerPanel(
     state: AddState,
+    date: String,
+    today: String,
     modifier: Modifier,
     onMeal: (String) -> Unit,
     onWeight: () -> Unit,
@@ -665,8 +668,10 @@ private fun MealPickerPanel(
 
                 QuickAddRow.Weight -> WeightRow(
                     glyph = row.glyph,
-                    todayKg = state.todayWeightKg,
+                    dayKg = state.dayWeightKg,
                     system = state.unitSystem,
+                    date = date,
+                    today = today,
                     onClick = onWeight,
                 )
             }
@@ -735,8 +740,10 @@ private fun MealRow(
 @Composable
 private fun WeightRow(
     glyph: Glyph,
-    todayKg: Double?,
+    dayKg: Double?,
     system: Units.UnitSystem,
+    date: String,
+    today: String,
     onClick: () -> Unit,
 ) {
     QuickAddActionRow(
@@ -747,11 +754,9 @@ private fun WeightRow(
         glyphUnits = 2f,
         trailing = {
             RoleText(
-                text = todayKg
-                    ?.let { Units.formatWeight(it, system).uppercase(Locale.US) }
-                    ?: "LOG TODAY",
+                text = AddChrome.weightTrailing(dayKg, system, date, today),
                 role = Role.BODY,
-                lighten = todayKg == null,
+                lighten = dayKg == null,
                 figures = true,
             )
         },

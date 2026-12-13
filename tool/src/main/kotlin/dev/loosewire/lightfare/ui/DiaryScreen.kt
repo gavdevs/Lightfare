@@ -227,7 +227,7 @@ class DiaryScreen(
         val state by viewModel.state.collectAsState()
 
         LightTheme(colors = LightThemeColors.Dark) {
-            PanelScaffold(onAdd = { quickAdd(state.history) }) {
+            PanelScaffold(onAdd = { quickAdd(state.history, state.date) }) {
                 DayNav(
                     state = state,
                     onBack = { goBack() },

@@ -58,7 +58,7 @@ class SyncFlowTest {
     fun theAcceptedLoopPushesThreeEntriesReplaysSafelyAndAdoptsAPlan() = runBlocking {
         val stub = ContractStub()
         val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
-        val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+        val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW }, today = { TODAY })
 
         store.log(TODAY, "BREAKFAST", "Oats", 60.0, NOW)
         store.log(TODAY, "LUNCH", "Rice", 150.0, NOW + 1)
@@ -136,7 +136,7 @@ class SyncFlowTest {
     fun onlyAdvertisedReadsAreCalled() = runBlocking {
         ContractStub().apply { capabilities = listOf("entries") }.use { stub ->
             val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
-            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW }, today = { TODAY })
             store.log(TODAY, "BREAKFAST", "Oats", 60.0, NOW)
 
             val report = engine.run()
@@ -152,7 +152,7 @@ class SyncFlowTest {
     fun anEmptyCapabilityListAdvertisesNoReads() = runBlocking {
         ContractStub().apply { capabilities = emptyList() }.use { stub ->
             val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
-            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW }, today = { TODAY })
 
             val report = engine.run()
 
@@ -166,7 +166,7 @@ class SyncFlowTest {
     fun theFullCapabilityStubGetsBothReads() = runBlocking {
         ContractStub().use { stub ->
             val store = FakeStore(SyncConfig(origin = stub.baseUrl, enabled = true, token = null))
-            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW })
+            val engine = SyncEngine(store, SyncClient(stub.baseUrl), clock = { NOW }, today = { TODAY })
 
             val report = engine.run()
 

@@ -20,4 +20,11 @@ object QuickAdd {
      */
     val rows: List<QuickAddRow> =
         Meals.ALL.map { QuickAddRow.Meal(it) } + QuickAddRow.Weight
+
+    /**
+     * The meal the plus opens on [date]: the clock's meal on today, nothing on a day before today —
+     * there the add flow opens its chooser so a weigh-in can be logged for that date.
+     */
+    fun mealFor(date: String, today: String, clockMeal: String): String? =
+        if (date < today) null else clockMeal
 }

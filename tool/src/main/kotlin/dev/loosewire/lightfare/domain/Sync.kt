@@ -88,6 +88,35 @@ object SyncQueue {
     fun pending(marks: List<SyncMark>): List<SyncMark> =
         marks.filter { it.state == SyncState.QUEUED || it.state == SyncState.TOMBSTONE }
 
+    /**
+     * The dates with no weight mark of any state, oldest first, at most [limit]. A rejected or
+     * pushed mark still means the date was handled: only a date that has never been marked is
+     * selected for its derived `weight:<date>` reference, so no day is duplicated or re-pushed.
+     */
+    fun unmarkedWeights(
+        dates: List<String>,
+        marks: List<SyncMark>,
+        limit: Int,
+    ): List<String> {
+        if (limit <= 0) return emptyList()
+        val marked = marks.asSequence()
+            .filter { it.kind == SyncKind.WEIGHT }
+            .map { it.ref.removePrefix("weight:") }
+            .toSet()
+        return dates.distinct().sorted().filter { it !in marked }.take(limit)
+    }
+
+    /**
+     * Weight references whose date no longer has a row. They are deleted rather than retried: a
+     * queued mark cannot be sent once its value is gone.
+     */
+    fun orphanWeightRefs(marks: List<SyncMark>, storedDates: Set<String>): List<String> =
+        marks.asSequence()
+            .filter { it.kind == SyncKind.WEIGHT }
+            .filter { it.ref.removePrefix("weight:") !in storedDates }
+            .map { it.ref }
+            .toList()
+
     fun prunable(
         marks: List<SyncMark>,
         now: Long,
@@ -197,7 +226,7 @@ object SyncStatusLine {
         if (view.rejectedCount > 0) {
             return "${view.rejectedCount} REJECTED — ${view.firstRejectionReason ?: "UNKNOWN"}"
         }
-        if (view.pending > 0) return "${view.pending} ENTRIES PENDING"
+        if (view.pending > 0) return "${view.pending} PENDING"
         view.lastSuccessDay?.let { return "SYNCED $it" }
         return "ON"
     }

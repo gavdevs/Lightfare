@@ -28,6 +28,14 @@ class QuickAddTest {
     }
 
     @Test
+    fun aPastDayOpensTheChooserAndTodayOpensTheClockMeal() {
+        assertEquals(null, QuickAdd.mealFor("2026-12-11", today = "2026-12-13", clockMeal = Meals.DINNER))
+        assertEquals(Meals.DINNER, QuickAdd.mealFor("2026-12-13", today = "2026-12-13", clockMeal = Meals.DINNER))
+        // Only today or earlier is reachable; a future date still opens the clock meal.
+        assertEquals(Meals.DINNER, QuickAdd.mealFor("2026-12-14", today = "2026-12-13", clockMeal = Meals.DINNER))
+    }
+
+    @Test
     fun everyRowCarriesItsOwnMark() {
         assertEquals(
             listOf(
