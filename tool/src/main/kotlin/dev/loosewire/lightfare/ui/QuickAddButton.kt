@@ -98,10 +98,12 @@ fun PanelScaffold(
 
 /**
  * The plus's one action: quick add for this hour's meal, pushed above the calling panel. A diary
- * day passes its own date so food lands on the day on screen; every other panel keeps today.
+ * day passes its own date so food lands on the day on screen; every other panel keeps today. A day
+ * before today opens the add flow's chooser instead of a meal, so a weigh-in can be logged for it.
  */
 fun SimpleLightScreen<*>.quickAdd(history: PanelHistory, date: String = DayKey.today()) {
+    val today = DayKey.today()
     navigateTo(
-        { AddScreen(it, date, Meals.forClock(), history.push(Panel.ADD)) },
+        { AddScreen(it, date, QuickAdd.mealFor(date, today, Meals.forClock()), history.push(Panel.ADD)) },
     )
 }

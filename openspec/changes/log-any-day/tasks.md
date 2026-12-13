@@ -65,7 +65,7 @@ npx -y @fission-ai/openspec@latest validate log-any-day --strict
 
 ## 7. A past day's chooser (owner decision, 2026-12-13)
 
-- [ ] the diary's floating plus on a date before today opens the chooser (`ADD TO · <day>`), not a meal
-- [ ] the meal the clock is in still opens on today, from the diary and from every other panel
-- [ ] the rule is pure and JVM-tested (date, today, clock-meal in; meal or null out)
-- [ ] the `WEIGH IN` row is reachable on a past day and writes that date
+- [x] the diary's floating plus on a date before today opens the chooser (`ADD TO · <day>`), not a meal
+- [x] the meal the clock is in still opens on today, from the diary and from every other panel
+- [x] the rule is pure and JVM-tested (date, today, clock-meal in; meal or null out)
+- [x] the `WEIGH IN` row is reachable on a past day and writes that date
